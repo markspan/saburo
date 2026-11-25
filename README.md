@@ -90,7 +90,7 @@ the model, so its output can never disagree with it.
 | `python saburo.py` | `out/stl/`, `out/saburo_assembly.step`, `out/report.json`; exit status 1 if a check fails | ~20 s |
 | `python -m pytest tests` | nothing: fast numeric checks | ~3 s |
 | `python render.py` | `out/preview_*.png` | ~15 s |
-| `python drawings.py` | `drawings/*.pdf` | ~35 s |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~225 builds) on all cores | ~4 min on 2 cores |
 | `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~30 s |
 
 Times are from the machine that built this version; yours will differ.
@@ -108,7 +108,15 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 Each part sheet also lists the parameters of `saburo.py` that set that part's
 shape or position, by name (`group.field`, as in the code) and value. The
 list is exact: every part is built through a recorder that notes each
-parameter it reads. The last sheet, `parameters.pdf`, lists all 87
+parameter it reads.
+
+Green tags P1, P2, ... in the views mark where each listed parameter acts.
+They are found, not drawn by hand: `drawings.py` rebuilds the part with only
+that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
+the original. The tag sits on the region that changed (at most two places
+per parameter), in the view that shows it best; a moved face is shown
+edge-on, so the view says where along the part it is. A parameter that only
+moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 87
 parameters with value, unit, meaning (the comment beside each one in
 `saburo.py`) and the sheets they appear on; values read only by the
 checks, the dummies or the report say "not on a part".

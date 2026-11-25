@@ -6,7 +6,8 @@ from dataclasses import replace
 
 import pytest
 
-from saburo import Insert, Layout, Params, mesh_report, parameter_docs, recorded, support_report
+from saburo import (Insert, Layout, Params, mesh_report, parameter_docs, parameter_effect, recorded,
+                    support_report)
 
 P = Params()
 L = Layout(P)
@@ -73,3 +74,17 @@ def test_recorder_sees_what_a_part_reads():
     _, used = recorded(P, lambda ins: ins.plate_retainer())
     assert {"mech.post_y", "mech.post_r", "mech.retainer_t"} <= used
     assert not any(name.startswith("mech.miter") for name in used)
+
+
+def test_parameter_effect_finds_where_a_value_acts():
+    """Nudging post_r changes the retainer bar at both post holes; the
+    carrier thickness only moves the bar."""
+    def build(ins):
+        """The part under test."""
+        return ins.plate_retainer()
+
+    base = build(Insert(P)).val()
+    holes = parameter_effect(P, "mech.post_r", build, base)
+    assert holes.kind == "regions"
+    assert sorted(round(abs(centre[1])) for centre, _ in holes.regions) == [14, 14]
+    assert parameter_effect(P, "mech.carrier_t", build, base).kind == "position"

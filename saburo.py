@@ -1402,6 +1402,139 @@ def parameter_docs(p: Params = V1) -> list[ParamDoc]:
     return docs
 
 
+def nudged(p: Params, name: str, delta: float) -> Params:
+    """``p`` with one parameter ("group.field") changed by ``delta``."""
+    group, fld = name.split(".")
+    values = getattr(p, group)
+    return dataclasses.replace(p, **{group: dataclasses.replace(values, **{fld: getattr(values, fld) + delta})})
+
+
+@dataclass(frozen=True)
+class Effect:
+    """Where one parameter acts on one part (see ``parameter_effect``)."""
+
+    kind: str          # "regions": acts at ``regions``; "position": only moves the part; "none"
+    regions: tuple = ()  # ((centre x, y, z), (xmin, ymin, zmin, xmax, ymax, zmax)), largest first
+
+
+def _face_key(face: cq.Face) -> tuple:
+    """A face's type, area and centre, rounded: equal keys = unchanged face."""
+    c = face.Center()
+    return (face.geomType(), round(face.Area(), 3), round(c.x, 2), round(c.y, 2), round(c.z, 2))
+
+
+def _face_keys(shape: cq.Shape) -> list[tuple]:
+    """Sorted face keys of a shape: equal lists = same faces."""
+    return sorted(_face_key(f) for f in shape.Faces())
+
+
+def _solid_regions(base: cq.Shape, other: cq.Shape) -> list[tuple[cq.Vector, tuple, float]]:
+    """Where two shapes differ, exactly: the solids of base - other and
+    other - base, as (centre, bounding box, volume)."""
+    return [(r.Center(), _bbox_tuple(r), r.Volume())
+            for r in base.cut(other).Solids() + other.cut(base).Solids() if r.Volume() > 1e-4]
+
+
+def _union_box(boxes: list[tuple[float, ...]]) -> tuple[float, ...] | None:
+    """Bounding box around several (xmin, ymin, zmin, xmax, ymax, zmax) boxes."""
+    if not boxes:
+        return None
+    return tuple(min(b[i] for b in boxes) for i in range(3)) + tuple(max(b[i] for b in boxes) for i in range(3, 6))
+
+
+def _face_regions(base: cq.Shape, other: cq.Shape, gap: float = 5.0) -> list[tuple[cq.Vector, tuple, float]]:
+    """Where two shapes differ, from their faces alone (far cheaper than
+    booleans on lofted gear teeth). Faces of either shape without an equal
+    in the other are grouped while their centres are within ``gap``.
+
+    Per group: if its bounding box moved on some sides (a face lengthened
+    or shifted), the region is the most-moved side and its size the volume
+    swept (side area x shift), as a boolean would give. Otherwise (teeth
+    reshaped in place) it is the group's area-weighted centre, ranked by
+    area but below any group that moved. Returns (centre, box, size).
+    """
+    keys_base, keys_other = set(_face_keys(base)), set(_face_keys(other))
+    changed = ([(fc, 0) for fc in base.Faces() if _face_key(fc) not in keys_other]
+               + [(fc, 1) for fc in other.Faces() if _face_key(fc) not in keys_base])
+    groups: list[list[tuple[cq.Face, int, cq.Vector]]] = []
+    for fc, origin in changed:
+        c = fc.Center()
+        near = [g for g in groups if any((c - gc).Length < gap for _, _, gc in g)]
+        groups = [g for g in groups if all(g is not n for n in near)] + [[(fc, origin, c)] + [m for n in near for m in n]]
+    out = []
+    for g in groups:
+        before, after = (_union_box([_bbox_tuple(fc) for fc, o, _ in g if o == k]) for k in (0, 1))
+        box = _union_box([b for b in (before, after) if b])
+        area = sum(fc.Area() for fc, _, _ in g)
+        centre = sum((c.multiply(fc.Area()) for fc, _, c in g), cq.Vector()).multiply(1 / area)
+        size, best = 1e-6 * area, 0.0
+        if before and after:
+            for i in range(6):
+                shift = abs(before[i] - after[i])
+                if shift < 1e-6:
+                    continue
+                a, b = (k for k in range(3) if k != i % 3)
+                swept = (box[a + 3] - box[a]) * (box[b + 3] - box[b]) * shift
+                size += swept
+                if swept > best:
+                    best = swept
+                    mid = [(box[k] + box[k + 3]) / 2 for k in range(3)]
+                    mid[i % 3] = (before[i] + after[i]) / 2
+                    centre = cq.Vector(*mid)
+        out.append((centre, box, size))
+    return out
+
+
+def parameter_effect(p: Params, name: str, build: Callable[[Insert], cq.Workplane], base: cq.Shape,
+                     max_regions: int = 2) -> Effect:
+    """Where parameter ``name`` acts on the part that ``build`` makes.
+
+    The part is rebuilt with only that parameter nudged (0.1 mm, 1 degree,
+    or the smallest count step the model accepts) and compared with
+    ``base``, the part as built. If the result is ``base`` moved as a
+    whole, the parameter only positions the part ("position"). Otherwise
+    the regions that differ are where it acts: exact solid differences, or
+    for parts with lofted (B-spline) faces the changed faces, which is far
+    faster there. The largest region is kept, plus up to ``max_regions - 1``
+    more that are at least a quarter of its size and 10 mm away (e.g. both
+    knob bearings for the bore size).
+    """
+    group, fld = name.split(".")
+    value = getattr(getattr(p, group), fld)
+    steps = (1, 2, 4, -1) if isinstance(value, int) else (1.0, -1.0) if fld.endswith("_deg") else (0.1, -0.1)
+    exact = all(fc.geomType() != "BSPLINE" for fc in base.Faces())
+    base_keys = _face_keys(base)
+    for step in steps:
+        try:
+            other = build(Insert(nudged(p, name, step))).val()
+        except Exception:                   # the model rejects this value (e.g. teeth that no longer divide)
+            continue
+        other_keys = _face_keys(other)
+        if other_keys == base_keys:         # no change at this value: try the other direction
+            continue
+        if _face_keys(base.translate(other.Center() - base.Center())) == other_keys:
+            return Effect("position")
+        regions = _solid_regions(base, other) if exact else _face_regions(base, other)
+        if regions:
+            break
+    else:
+        return Effect("none")
+    regions.sort(key=lambda r: -r[2])
+    kept: list[tuple[cq.Vector, tuple, float]] = []
+    for r in regions:
+        if len(kept) == max_regions or r[2] < 0.25 * regions[0][2]:
+            break
+        if all((r[0] - k[0]).Length >= 10 for k in kept):
+            kept.append(r)
+    return Effect("regions", tuple((c.toTuple(), box) for c, box, _ in kept))
+
+
+def _bbox_tuple(shape: cq.Shape) -> tuple[float, ...]:
+    """Bounding box as (xmin, ymin, zmin, xmax, ymax, zmax)."""
+    b = shape.BoundingBox()
+    return (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)
+
+
 # --------------------------------------------------------------------------- #
 # Checks and export
 # --------------------------------------------------------------------------- #

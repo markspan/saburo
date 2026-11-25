@@ -17,7 +17,11 @@ Each sheet contains
   position relative to the part datum;
 * gear data for gear-carrying parts;
 * the parameters of saburo.py that set the part's shape or position, by
-  name and value (recorded while the part is built, so the list is exact);
+  name and value (recorded while the part is built, so the list is exact),
+  each tagged P1, P2, ... in the view that shows best where it acts. The
+  place is found, not drawn by hand: the part is rebuilt with only that
+  parameter nudged and compared with the original (``parameter_effect``);
+  parameters that only move the whole part are marked "pos";
 * an isometric view (not to scale) and a title block.
 
 The last sheet lists every parameter: name, value, unit, meaning (the
@@ -38,7 +42,11 @@ from __future__ import annotations
 import datetime as dt
 import itertools
 import math
+import multiprocessing
 import textwrap
+import time
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,7 +65,7 @@ from OCP.TopoDS import TopoDS
 
 import cadquery as cq
 
-from saburo import Insert, Layout, ParamDoc, Params, parameter_docs, recorded
+from saburo import Effect, Insert, Layout, ParamDoc, Params, parameter_docs, parameter_effect, recorded
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "drawings"
@@ -70,6 +78,7 @@ NOTE_CHARS = 80                        # note lines wrap at this width (fits the
 MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
 PARAM_ROW_H = 3.4                      # parameter list on a part sheet: row height, mm
 PARAM_SHEET_ROW_H = 4.4                # the parameter sheet: row height, mm
+TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
 TXT = 7.0                              # points (~2.5 mm)
@@ -422,14 +431,17 @@ def sheet_ranges(numbers: list[int]) -> str:
     return ", ".join(out)
 
 
-def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], param_sheet: int) -> float:
-    """List the part's parameters (name and value) in two columns under
-    ``y_top`` in the right-hand column, as far down as the sheet allows;
-    anything that does not fit is left to the parameter sheet. Returns the
+def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], param_sheet: int,
+                    tags: dict[str, str]) -> float:
+    """List the part's parameters (tag, name and value) in two columns
+    under ``y_top`` in the right-hand column, as far down as the sheet
+    allows; anything that does not fit is left to the parameter sheet.
+    ``tags`` maps a parameter to its view tag ("P3") or "pos". Returns the
     y below the list."""
     sh.text(x, y_top, "Parameters (saburo.py)", weight="bold")
-    sh.text(x + TABLE_W - 2, y_top, f"mm unless marked · all on sheet {param_sheet}", size=TXT - 2.2,
-            ha="right", color="0.35")
+    y_top -= 3.4
+    sh.text(x, y_top, f"P1, P2...: where it acts, tagged in the views  ·  pos: only positions the part  ·  "
+            f"mm unless marked  ·  all on sheet {param_sheet}", size=TXT - 2.4, color="0.35")
     room = int((y_top - 2.0 - (MARGIN + 2.0)) / PARAM_ROW_H)            # rows that fit
     shown = params if len(params) <= 2 * room else params[:2 * room - 1]
     per_col = max(1, math.ceil((len(shown) + (len(shown) < len(params))) / 2))
@@ -437,7 +449,9 @@ def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], p
     for i, d in enumerate(shown):
         col, row = divmod(i, per_col)
         xx, yy = x + col * col_w, y_top - 2.0 - (row + 1) * PARAM_ROW_H
-        sh.text(xx + 0.6, yy + 0.9, d.name, size=TXT - 1.8)
+        sh.text(xx + 0.6, yy + 0.9, tags.get(d.name, ""), size=TXT - 1.8, weight="bold",
+                color=TAG_COLOUR if tags.get(d.name, "pos") != "pos" else "0.45")
+        sh.text(xx + 6.6, yy + 0.9, d.name, size=TXT - 1.8)
         sh.text(xx + col_w - 2.5, yy + 0.9, value_text(d), size=TXT - 1.8, ha="right")
         sh.line([(xx, yy), (xx + col_w - 1.5, yy)], lw=LW_THIN * 0.6, color="0.65")
     if len(shown) < len(params):
@@ -474,6 +488,74 @@ def draw_title_block(sh: Sheet, x1: float, title: str, file_label: str, scale_la
     cell(3, lo, "License", "GPL-3.0-or-later", size=TXT - 0.5)
 
 
+def best_view(bbox: tuple[float, ...], part_areas: list[float]) -> int:
+    """Index (into VIEWS) of the view to tag a region in.
+
+    A region thinner than 0.5 mm is a face that moved: it is shown edge-on,
+    so the view says where along the part it sits, in the larger of the two
+    views that have the thin axis in their plane (``part_areas``: the part's
+    projected area per view). Any other region goes to the view that shows
+    its bounding box largest.
+    """
+    dims = [bbox[k + 3] - bbox[k] for k in range(3)]
+    thin = min(range(3), key=lambda k: dims[k])
+    if dims[thin] < 0.5:
+        return max((i for i, v in enumerate(VIEWS) if abs(v[1][thin]) < 0.5), key=lambda i: part_areas[i])
+    corners = [(x, y, z) for x in (bbox[0], bbox[3]) for y in (bbox[1], bbox[4]) for z in (bbox[2], bbox[5])]
+
+    def area(i: int) -> float:
+        """Area of the region's bounding box seen in view i."""
+        pts = [to_view(c, VIEWS[i][1], VIEWS[i][2]) for c in corners]
+        return (max(q[0] for q in pts) - min(q[0] for q in pts)) * (max(q[1] for q in pts) - min(q[1] for q in pts))
+
+    return max(range(len(VIEWS)), key=area)
+
+
+def free_spot(ax: float, ay: float, w: float, h: float, taken: list[tuple], cell: tuple) -> tuple:
+    """A box (x0, y0, x1, y1) of size w x h near the point (ax, ay), inside
+    ``cell`` and clear of every box in ``taken``; tries rings of growing
+    radius. Falls back to the first try."""
+    tries = [(ax + r * math.cos(math.radians(a)), ay + r * math.sin(math.radians(a)))
+             for r in (4.0, 6.5, 9.0, 12.0, 15.0) for a in (45, 135, 315, 225, 90, 270, 0, 180)]
+    for x, y in tries:
+        box = (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        inside = cell[0] <= box[0] and box[2] <= cell[2] and cell[1] <= box[1] and box[3] <= cell[3]
+        clear = not any(box[0] < t[2] and t[0] < box[2] and box[1] < t[3] and t[1] < box[3] for t in taken)
+        if inside and clear:
+            return box
+    x, y = tries[0]
+    return (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+
+
+def draw_tags(sh: Sheet, effects: dict[str, Effect], tags: dict[str, str], views: list[tuple],
+              part_areas: list[float]) -> None:
+    """Green tag per parameter region: a dot where it acts, a leader and the
+    tag, placed in the view that shows the region best (``views``: per VIEWS
+    entry, its page mapping and cell box; ``part_areas``: the part's
+    projected area per view)."""
+    taken: list[tuple] = []
+    for name, tag in tags.items():
+        if tag == "pos":
+            continue
+        spots: list[tuple[int, float, float]] = []
+        for centre, bbox in effects[name].regions:
+            i = best_view(bbox, part_areas)
+            P, cell = views[i]
+            ax, ay = P(to_view(centre, VIEWS[i][1], VIEWS[i][2]))
+            if any(v == i and math.dist((ax, ay), (sx, sy)) < 4 for v, sx, sy in spots):
+                continue                 # mirror pair seen end-on: one label is enough
+            spots.append((i, ax, ay))
+            w, h = 1.05 * len(tag) + 1.0, 2.6
+            box = free_spot(ax, ay, w, h, taken, cell)
+            taken.append(box)
+            bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            sh.line([(ax, ay), (bx, by)], lw=LW_THIN, color=TAG_COLOUR)
+            sh.ax.plot([ax], [ay], marker="o", ms=1.4, color=TAG_COLOUR, zorder=5)
+            sh.ax.text(bx, by, tag, fontsize=TXT - 2, ha="center", va="center", color=TAG_COLOUR,
+                       weight="bold", family=["DejaVu Sans"],
+                       bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": TAG_COLOUR, "lw": 0.3}, zorder=6)
+
+
 def placer(cx: float, cy: float, mx: float, my: float, scale: float):
     """Map view coordinates to page mm: the view point (mx, my) lands on the
     page point (cx, cy), at ``scale``."""
@@ -481,7 +563,7 @@ def placer(cx: float, cy: float, mx: float, my: float, scale: float):
 
 
 def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: int,
-              pdf: PdfPages, params: list[ParamDoc], param_sheet: int) -> None:
+              pdf: PdfPages, params: list[ParamDoc], param_sheet: int, effects: dict[str, Effect]) -> None:
     """Draw one part's sheet and save it (own PDF plus combined set).
 
     Sheet layout: the drawing area (left) is split 2 x 2. Three orthographic
@@ -490,8 +572,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     the isometric fills the fourth cell, scaled to fit. The right-hand column
     holds the part table, gear data, the bore/boss table, the notes and the
     part's parameters (``params``, the full list being on sheet
-    ``param_sheet``); the title block runs along the bottom of the drawing
-    area.
+    ``param_sheet``), tagged in the views where ``effects`` says they act;
+    the title block runs along the bottom of the drawing area.
     """
     shape = wp.val()
     bb = shape.BoundingBox()
@@ -515,9 +597,12 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
     cells = [(0, 1), (0, 0), (1, 1)]     # (col, row) for the three views; iso in (1, 0)
     x_area0, y_area0 = MARGIN + 2, MARGIN + TITLE_H + 2
+    view_maps = []                       # per view: page mapping and cell box, for the tags
     for (vname, vdir, xdir, vis, hid, ext), (col, row) in zip(projs, cells, strict=True):
         P = placer(x_area0 + (col + 0.5) * area_w / 2 + 8, y_area0 + (row + 0.5) * area_h / 2 + 4,
                    (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2, s)
+        view_maps.append((P, (x_area0 + col * area_w / 2, y_area0 + row * area_h / 2,
+                              x_area0 + (col + 1) * area_w / 2, y_area0 + (row + 1) * area_h / 2)))
         for pl in hid:
             sh.line([P(q) for q in pl], lw=LW_HID, ls=(0, (3, 1.5)), color="0.35")
         for pl in vis:
@@ -586,8 +671,17 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
                 y -= 4.4 if k == 0 else 3.6
                 sh.text(tx + 1, y, ("• " if k == 0 else "   ") + line, size=TXT - 1.3)
 
+    tags, n = {}, 0
+    for d in params:                     # P1, P2, ... in list order; "pos" for pure moves
+        kind = effects[d.name].kind
+        if kind == "regions":
+            n += 1
+            tags[d.name] = f"P{n}"
+        elif kind == "position":
+            tags[d.name] = "pos"
+    draw_tags(sh, effects, tags, view_maps, [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs])
     if params:
-        draw_param_list(sh, tx, y - 6, params, param_sheet)
+        draw_param_list(sh, tx, y - 6, params, param_sheet, tags)
 
     draw_title_block(sh, tx - 2, meta.title, f"{name}.stl  ·  saburo.py  ·  Saburō v1 (三郎)",
                      f"{num}:{den}  (on A3)", sheet_no, n_sheets)
@@ -653,25 +747,57 @@ def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], na
     sh.save(pdf, OUT / "parameters.pdf")
 
 
+def part_builder(name: str) -> Callable[[Insert], cq.Workplane]:
+    """How part ``name`` is built for its sheet (the fork test at its own
+    origin, every other part in assembly position)."""
+    if name == "fork_test":
+        return lambda ins: ins.fork_test()
+    return lambda ins: ins.part_builders()[name]()
+
+
+_BUILT: dict[str, cq.Shape] = {}      # per worker process: parts as built, by name
+
+
+def analyse(job: tuple[str, str]) -> tuple[str, str, Effect]:
+    """Where parameter ``job[1]`` acts on part ``job[0]``. Runs in a worker
+    process; each worker builds a part once and keeps it."""
+    part, name = job
+    p = Params()
+    if part not in _BUILT:
+        _BUILT[part] = part_builder(part)(Insert(p)).val()
+    return part, name, parameter_effect(p, name, part_builder(part), _BUILT[part])
+
+
 def main() -> None:
     """Draw every printed part (fork test at its own origin) and the
     parameter sheet, into drawings/<part>.pdf, drawings/parameters.pdf and
-    the combined drawings/saburo_v1_drawings.pdf. Each part is built on its
-    own through ``recorded``, which notes the parameters it reads."""
+    the combined drawings/saburo_v1_drawings.pdf. Which parameters a part
+    reads comes from building it through ``recorded``; where each acts
+    comes from ``parameter_effect``, one job per part parameter, in
+    parallel on all cores."""
     OUT.mkdir(exist_ok=True)
     p = Params()
     meta, docs = part_meta(p), parameter_docs(p)
     names = list(Insert(p).part_builders())
     parts, used = {}, {}
     for name in names:
-        build = (lambda ins: ins.fork_test()) if name == "fork_test" else (lambda ins, n=name: ins.part_builders()[n]())
-        parts[name], used[name] = recorded(p, build)
+        parts[name], used[name] = recorded(p, part_builder(name))
+    jobs = [(name, param) for name in names for param in sorted(used[name])]
+    effects: dict[str, dict[str, Effect]] = {name: {} for name in names}
+    # Fresh ("spawn") workers: a forked copy of this process would inherit
+    # OpenCASCADE's thread pool in a broken state and can hang.
+    start = time.time()
+    with ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn")) as pool:
+        for k, (name, param, effect) in enumerate(pool.map(analyse, jobs), 1):
+            effects[name][param] = effect
+            if k % 25 == 0 or k == len(jobs):
+                print(f"  analysed {k}/{len(jobs)} part parameters ({time.time() - start:.0f} s)", flush=True)
     n_sheets = len(names) + 1                           # the parameter sheet comes last
     sheets_using = {d.name: [i for i, n in enumerate(names, 1) if d.name in used[n]] for d in docs}
     with PdfPages(OUT / "saburo_v1_drawings.pdf") as pdf:
         for i, name in enumerate(names, 1):
             draw_part(name, parts[name], meta[name], i, n_sheets, pdf,
-                      [d for d in docs if d.name in used[name]], n_sheets)
+                      [d for d in docs if d.name in used[name]], n_sheets, effects[name])
             print(f"  {i:2d}/{n_sheets} {name}")
         draw_parameters(docs, sheets_using, names, n_sheets, n_sheets, pdf)
         print(f"  {n_sheets:2d}/{n_sheets} parameters")
