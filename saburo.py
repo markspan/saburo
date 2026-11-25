@@ -470,6 +470,9 @@ def axis_x(wp: cq.Workplane, sign: int, x: float, y: float, z: float) -> cq.Work
 
 
 class Insert:
+    CAPSTAN_HUB_R = 1.5  # capstan hub: runs in the +Y bracket, carries the glued gear
+    RETAINER_T = 1.0     # pressure plate retaining washer
+
     def __init__(self, p: Params = Params()):
         self.p = p
         self.L = Layout(p)
@@ -482,10 +485,18 @@ class Insert:
         x = side * rx
         r = cyl_y(m.roller_r, -L.bracket_y0 + 0.3, L.bracket_y0 - 0.3, x, rz)
         if side < 0:
-            g = axis_y(spur_gear(m.roller_gear_teeth, m.roller_gear_m, 1.5), +1, x, L.gear_y0, rz)
-            hub = cyl_y(1.8, L.bracket_y0 - 0.3, L.gear_y0, x, rz)
-            r = r.union(g).union(hub)
+            # hub runs through the +Y bracket; the gear is glued on afterwards
+            # (a one-piece roller+gear could not pass the bracket)
+            hub = cyl_y(self.CAPSTAN_HUB_R, L.bracket_y0 - 0.3, L.gear_y0 + 1.5, x, rz)
+            r = r.union(hub)
         return r.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -40, 40, x, rz))
+
+    def capstan_gear(self) -> cq.Workplane:
+        """Spur gear glued onto the capstan hub, outboard of the +Y bracket."""
+        L, m = self.L, self.p.mech
+        rx, rz = L.roller_c
+        g = axis_y(spur_gear(m.roller_gear_teeth, m.roller_gear_m, 1.5), +1, -rx, L.gear_y0, rz)
+        return g.cut(cyl_y(self.CAPSTAN_HUB_R + 0.02, L.gear_y0 - 1, L.gear_y0 + 3, -rx, rz))
 
     def detent_wheel(self) -> cq.Workplane:
         L, m = self.L, self.p.mech
@@ -512,8 +523,18 @@ class Insert:
         for y in (-9.0, 9.0):
             bow = cyl_y(r, y - 1.6, y + 1.6, 0, zc).cut(cyl_y(r - 0.8, y - 2, y + 2, 0, zc))
             plate = plate.union(bow.intersect(box(-c, c, y - 2, y + 2, L.plate_z1, L.plate_z1 + s + 1)))
-        post = cq.Workplane("XY").circle(1.4).extrude(m.carrier_z0 + m.carrier_t - L.plate_z1 - 0.3)
+        # post runs up through the carrier and carries the retaining washer
+        post_top = m.carrier_z0 + m.carrier_t + 0.5 + self.RETAINER_T
+        post = cq.Workplane("XY").circle(1.4).extrude(post_top - L.plate_z1)
         return plate.union(post.translate((0, 0, L.plate_z1)))
+
+    def plate_retainer(self) -> cq.Workplane:
+        """Washer glued on the post top: keeps the sprung plate captive when the
+        insert is out of the back (0.5 mm travel, less than the bow preload)."""
+        m = self.p.mech
+        z0 = m.carrier_z0 + m.carrier_t + 0.5
+        return (cq.Workplane("XY").circle(3.2).circle(1.4).extrude(self.RETAINER_T)
+                .translate((0, 0, z0)))
 
     def plate_carrier(self) -> cq.Workplane:
         L, s, m = self.L, self.p.shell, self.p.mech
@@ -626,7 +647,7 @@ class Insert:
         for sgn in (-1, 1):
             y0, y1 = sorted((sgn * L.bracket_y0, sgn * L.bracket_y1))
             br = box(side * (rx - 2.6), side * (s.wall_x - 0.35), y0, y1, 0.6, s.shell_top_z + 0.5)
-            hole = 1.95 if (side < 0 and sgn > 0) else (m.axle_d + m.bore_clear) / 2  # capstan hub bearing
+            hole = (self.CAPSTAN_HUB_R + 0.15) if (side < 0 and sgn > 0) else (m.axle_d + m.bore_clear) / 2  # capstan hub bearing
             plate = plate.union(br.cut(cyl_y(hole, -45, 45, side * rx, rz)))
         return plate
 
@@ -732,7 +753,9 @@ class Insert:
             "body": self.body(),
             "pressure_plate": self.pressure_plate(),
             "plate_carrier": self.plate_carrier(),
+            "plate_retainer": self.plate_retainer(),
             "capstan_roller": self.roller(-1),
+            "capstan_gear": self.capstan_gear(),
             "idler_roller": self.roller(+1),
             "detent_wheel": self.detent_wheel(),
             "takeup_spool": self.takeup_spool(),
@@ -761,7 +784,9 @@ EXPECTED = {
         ("pressure_plate", "plate_carrier"),           # spring preload
         ("takeup_spool", "advance_shaft"),             # miter mesh
         ("rewind_fork", "rewind_shaft"),               # crown/pinion mesh
-        ("capstan_roller", "detent_wheel"),            # spur mesh
+        ("capstan_gear", "detent_wheel"),              # spur mesh
+        ("capstan_gear", "capstan_roller"),            # glued on the hub
+        ("plate_retainer", "pressure_plate"),          # glued on the post
         ("detent_wheel", "body"),                      # pawl preload
         ("takeup_spool", "DUMMY_takeup_full"),         # film on its spool
         ("rewind_fork", "DUMMY_cassette"),             # tines in the spool end

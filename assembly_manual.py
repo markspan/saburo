@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Saburo: IKEA-style assembly manual generator.
+# Copyright (C) 2026 Mark Span
+"""
+Generate a picture-first assembly manual (A4 landscape PDF) for the Saburo
+insert, straight from the CadQuery model.
+
+Every step shows the parts already fitted in grey and the new parts in black,
+drawn at an exploded position with motion arrows to where they go. Hardware
+(2 mm steel rod) is drawn at 1:1 on the parts page so it can be measured off
+the printout. Captions are kept to a few words.
+
+Usage: ``python assembly_manual.py`` -> manual/saburo_assembly_manual.pdf
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.HLRAlgo import HLRAlgo_Projector
+from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
+
+import cadquery as cq
+
+from drawings import _discretise
+from saburo import Insert, Layout, Params
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "manual"
+W, H = 297.0, 210.0                       # A4 landscape, mm
+FONT = ["DejaVu Sans", "Noto Sans CJK JP"]
+GREY, BLACK, GREEN, RED = "0.62", "0.05", "#1f9e4a", "#c0392b"
+
+
+# --------------------------------------------------------------------------- #
+# Projection
+# --------------------------------------------------------------------------- #
+
+
+def unit(v):
+    n = math.sqrt(sum(c * c for c in v))
+    return tuple(c / n for c in v)
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+@dataclass(frozen=True)
+class View:
+    """Parallel projection: ``eye`` points from the model towards the viewer,
+    ``up`` is the model direction that should point up on the page."""
+
+    eye: tuple
+    up: tuple = (0, 0, 1)
+
+    @property
+    def d(self):
+        return unit(self.eye)
+
+    @property
+    def x(self):
+        return unit(cross(self.up, self.d))
+
+    @property
+    def y(self):
+        return cross(self.d, self.x)
+
+    def to2d(self, p):
+        return (sum(a * b for a, b in zip(p, self.x)), sum(a * b for a, b in zip(p, self.y)))
+
+    def lines(self, shape: cq.Shape):
+        ax = gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*self.d), gp_Dir(*self.x))
+        algo = HLRBRep_Algo()
+        algo.Add(shape.wrapped)
+        algo.Projector(HLRAlgo_Projector(ax))
+        algo.Update()
+        algo.Hide()
+        h = HLRBRep_HLRToShape(algo)
+        return _discretise(h.VCompound()) + _discretise(h.OutLineVCompound())
+
+
+REAR = View((0.55, -0.85, 0.95))                 # looking into the open rear
+FRONT = View((0.55, -0.85, -0.95), up=(0, 0, -1))  # insert upside down: lens side up
+
+
+# --------------------------------------------------------------------------- #
+# Page helpers
+# --------------------------------------------------------------------------- #
+
+
+class Page:
+    def __init__(self):
+        self.fig = plt.figure(figsize=(W / 25.4, H / 25.4))
+        self.ax = self.fig.add_axes([0, 0, 1, 1])
+        self.ax.set_xlim(0, W)
+        self.ax.set_ylim(0, H)
+        self.ax.set_aspect("equal")
+        self.ax.axis("off")
+
+    def text(self, x, y, s, size=9, ha="left", va="baseline", weight="normal", color="k", z=7):
+        self.ax.text(x, y, s, fontsize=size, ha=ha, va=va, weight=weight, color=color, family=FONT, zorder=z)
+
+    def step_no(self, n, x=14, y=H - 26):
+        self.text(x, y, str(n), size=44, weight="bold")
+
+    def badge(self, x, y, n, r=3.6):
+        self.ax.add_patch(Circle((x, y), r, fc="white", ec="k", lw=0.8, zorder=5))
+        self.text(x, y, str(n), size=8, ha="center", va="center_baseline", weight="bold", z=8)
+
+    def arrow(self, a, b, color=BLACK, lw=0.8, dashed=True):
+        self.ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=9, lw=lw, color=color,
+                                          ls=(0, (3, 2)) if dashed else "-", zorder=6))
+
+    def save(self, pdf):
+        pdf.savefig(self.fig)
+        plt.close(self.fig)
+
+
+class Scene:
+    """Collects groups of shapes, projects them with one view and fits them
+    into a box on the page with a common scale."""
+
+    def __init__(self, view: View):
+        self.view = view
+        self.groups: list[tuple[list, str, float]] = []
+        self.points: list[tuple] = []       # 3D points for arrows / badges
+
+    def add(self, shapes, color=GREY, lw=0.35):
+        lines = []
+        for s in shapes:
+            lines += self.view.lines(s.val() if isinstance(s, cq.Workplane) else s)
+        self.groups.append((lines, color, lw))
+
+    def draw(self, page: Page, box, arrows=(), badges=()):
+        x0, y0, x1, y1 = box
+        pts = [q for lines, *_ in self.groups for pl in lines for q in pl]
+        pts += [self.view.to2d(p) for a in arrows for p in a] + [self.view.to2d(p) for p, _ in badges]
+        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+        s = min((x1 - x0) / (max(xs) - min(xs)), (y1 - y0) / (max(ys) - min(ys))) * 0.92
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+
+        def P(q):
+            return (cx + (q[0] - mx) * s, cy + (q[1] - my) * s)
+
+        for lines, color, lw in self.groups:
+            for pl in lines:
+                xy = [P(q) for q in pl]
+                page.ax.plot(*zip(*xy), color=color, lw=lw, solid_capstyle="round")
+        for a, b in arrows:
+            page.arrow(P(self.view.to2d(a)), P(self.view.to2d(b)))
+        for p, n in badges:                      # badge just beside the part, with a leader
+            u, v = P(self.view.to2d(p))
+            page.ax.plot([u, u + 6], [v, v + 6], color="k", lw=0.4, zorder=4)
+            page.badge(u + 6, v + 6, n)
+        return s
+
+
+def moved(wp: cq.Workplane, v) -> cq.Workplane:
+    return wp.translate(v)
+
+
+def centre(wp: cq.Workplane):
+    c = wp.val().BoundingBox().center
+    return (c.x, c.y, c.z)
+
+
+def add(a, b, k=1.0):
+    return tuple(x + k * y for x, y in zip(a, b))
+
+
+# --------------------------------------------------------------------------- #
+# Hardware
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class Rod:
+    key: str
+    length: float
+    use: str
+
+
+def rods(ins: Insert) -> list[Rod]:
+    """Ø2 steel rod pieces, lengths taken from the model (rounded up to 0.5)."""
+    L, s, m, f = ins.L, ins.p.shell, ins.p.mech, ins.p.film
+
+    def r(x):
+        return math.ceil(x * 2) / 2
+
+    wall_out = lambda side, z: s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)  # noqa: E731
+    return [
+        Rod("A", r(2 * L.bracket_y1), "idler roller"),
+        Rod("B", r(L.bracket_y1 + L.gear_y0 + 1.5), "capstan roller"),
+        Rod("C", r(wall_out(+1, m.takeup_z) - wall_out(-1, m.takeup_z)), "take-up spool"),
+        Rod("D", r(abs(wall_out(-1, m.cassette_z) - (L.crown_face_y + 0.5))), "rewind fork pin"),
+        Rod("E", 5.0, "detent wheel pin"),
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# Pages
+# --------------------------------------------------------------------------- #
+
+
+def cover_page(pdf, ins, parts):
+    pg = Page()
+    sc = Scene(REAR)
+    sc.add([w for k, w in parts.items() if k not in ("fork_test",)], color=BLACK, lw=0.4)
+    sc.draw(pg, (60, 30, 240, 165))
+    pg.text(W / 2, H - 28, "SABURŌ  三郎", size=34, ha="center", weight="bold")
+    pg.text(W / 2, H - 40, "35 mm insert for the Bronica ETR E220 back", size=12, ha="center")
+    pg.text(W / 2, 16, "Assembly  ·  v1  ·  GPL-3.0-or-later  ·  github.com/markspan/saburo",
+            size=8, ha="center", color="0.35")
+    pg.save(pdf)
+
+
+NUM = {"body": 1, "idler_roller": 2, "capstan_roller": 3, "capstan_gear": 4, "detent_wheel": 5,
+       "advance_shaft": 6, "takeup_spool": 7, "knob_advance": 8, "rewind_fork": 9,
+       "rewind_shaft": 10, "knob_rewind": 11, "plate_carrier": 12, "pressure_plate": 13,
+       "plate_retainer": 14}
+
+
+def draw_glue(pg, x, y, k=1.0):
+    """Tiny CA-glue tube pictogram."""
+    pg.ax.add_patch(Rectangle((x, y), 7 * k, 3.2 * k, fc="white", ec="k", lw=0.7))
+    pg.ax.add_patch(Polygon([(x + 7 * k, y + 0.6 * k), (x + 10 * k, y + 1.4 * k), (x + 10 * k, y + 1.8 * k),
+                             (x + 7 * k, y + 2.6 * k)], closed=True, fc="k", lw=0))
+    pg.ax.add_patch(Circle((x + 11.2 * k, y + 1.6 * k), 0.7 * k, fc=GREEN, lw=0))
+
+
+def parts_page(pdf, ins, parts, rodlist):
+    pg = Page()
+    pg.text(14, H - 18, "Parts", size=18, weight="bold")
+    names = [k for k in NUM]
+    cols = 4
+    cw, ch = 48, 41
+    for i, name in enumerate(names):
+        c, r = i % cols, i // cols
+        x0, y1 = 14 + c * cw, H - 26 - r * ch
+        sc = Scene(REAR)
+        sc.add([parts[name]], color=BLACK, lw=0.35)
+        sc.draw(pg, (x0 + 4, y1 - ch + 8, x0 + cw - 4, y1 - 2))
+        pg.badge(x0 + 4, y1 - 4, NUM[name])
+        pg.text(x0 + cw - 4, y1 - ch + 6, "1×", size=9, ha="right", weight="bold")
+        pg.text(x0 + 4, y1 - ch + 3, f"{name}.stl", size=5.5, color="0.4")
+    # hardware column, 1:1
+    hx = 14 + cols * cw + 10
+    pg.text(hx, H - 18, "Ø2 steel rod  1:1", size=11, weight="bold")
+    y = H - 30
+    for rd in rodlist:
+        pg.ax.add_patch(Rectangle((hx, y), rd.length, 2.0, fc="0.75", ec="k", lw=0.5))
+        pg.text(hx, y + 3.4, f"{rd.key}   {rd.length:g} mm", size=8, weight="bold")
+        y -= 13
+    pg.text(hx, y + 2, "Check against a ruler: printed at 100 %.", size=6.5, color="0.35")
+    # tools
+    y -= 12
+    pg.text(hx, y, "Tools", size=11, weight="bold")
+    draw_glue(pg, hx, y - 10)
+    pg.text(hx + 16, y - 9, "CA glue", size=8)
+    pg.ax.add_patch(Rectangle((hx, y - 22), 12, 1.6, fc="0.4", lw=0))
+    pg.text(hx + 16, y - 22, "Ø2 drill (clean holes)", size=8)
+    pg.ax.plot([hx, hx + 4, hx + 8], [y - 32, y - 28, y - 32], color="k", lw=1.2)
+    pg.ax.plot([hx + 1, hx + 7], [y - 34, y - 34], color="k", lw=1.2)
+    pg.text(hx + 16, y - 33, "side cutter (rod)", size=8)
+    pg.save(pdf)
+
+
+@dataclass
+class Step:
+    n: int
+    view: View
+    new: list[tuple[str, tuple]]                    # (part name, explode vector)
+    rods: list[tuple[str, tuple, tuple]] = field(default_factory=list)   # (key, axis point, explode)
+    caption: str = ""
+    glue: bool = False
+    extra_lines: list[tuple[tuple, tuple]] = field(default_factory=list)
+
+
+def step_page(pdf, ins, parts, done: list[str], step: Step, rodmap):
+    pg = Page()
+    pg.step_no(step.n)
+    sc = Scene(step.view)
+    sc.add([parts[k] for k in done], color=GREY, lw=0.3)
+    arrows, badges = [], []
+    for name, ex in step.new:
+        wp = parts[name]
+        c = centre(wp)
+        sc.add([moved(wp, ex)], color=BLACK, lw=0.55)
+        if any(ex):
+            arrows.append((add(c, ex, 0.75), add(c, ex, 0.12)))
+        badges.append((add(c, ex), NUM[name]))
+    for key, (x, y0, y1, z), ex in step.rods:
+        rod = cq.Workplane("XZ", origin=(0, max(y0, y1), 0)).center(x, z).circle(1.0).extrude(abs(y1 - y0))
+        sc.add([moved(rod, ex)], color=BLACK, lw=0.55)
+        mid = (x, (y0 + y1) / 2, z)
+        arrows.append((add(mid, ex, 0.8), add(mid, ex, 0.15)))
+        badges.append((add(add(mid, ex), (0, (y1 - y0) / 2 + 3 if ex[1] >= 0 else -(y1 - y0) / 2 - 3, 0)), key))
+    sc.draw(pg, (40, 18, 230, H - 14), arrows=arrows, badges=badges)
+    # needed-parts box
+    bx, by = 238, H - 16
+    pg.ax.add_patch(Rectangle((bx, by - 10 - 9 * (len(step.new) + len(step.rods))), 48, 12 + 9 * (len(step.new) + len(step.rods)),
+                              fc="white", ec="k", lw=0.6))
+    yy = by - 8
+    for name, _ in step.new:
+        pg.badge(bx + 7, yy + 1.5, NUM[name])
+        pg.text(bx + 14, yy, "1×", size=9, weight="bold")
+        yy -= 9
+    for key, *_ in step.rods:
+        pg.badge(bx + 7, yy + 1.5, key)
+        pg.text(bx + 14, yy, f"1×  Ø2 × {rodmap[key]:g}", size=8, weight="bold")
+        yy -= 9
+    if step.glue:
+        draw_glue(pg, bx + 3, yy - 12, 1.2)
+    if step.caption:
+        pg.text(W / 2, 10, step.caption, size=9, ha="center", color="0.15")
+    pg.save(pdf)
+
+
+def film_page(pdf, ins, n):
+    """Film threading schematic (XZ section through the film)."""
+    L, p = ins.L, ins.p
+    m, f = p.mech, p.film
+    pg = Page()
+    pg.step_no(n)
+    s = 2.6
+    ox, oy = W / 2, 48
+
+    def P(x, z):
+        return (ox + x * s, oy + z * s)
+
+    # body outline (end plates) and plate
+    for sg in (-1, 1):
+        x_in, x_out = sg * L.end_inner_x, sg * L.end_outer_x
+        pg.ax.add_patch(Polygon([P(x_in, p.shell.shell_top_z), P(x_out, p.shell.shell_top_z),
+                                 P(x_out, 42), P(x_in, 42)], closed=True, fc="0.88", ec="0.5", lw=0.5))
+    pg.ax.add_patch(Polygon([P(-m.plate_half_x, L.plate_z0), P(m.plate_half_x, L.plate_z0),
+                             P(m.plate_half_x, L.plate_z1), P(-m.plate_half_x, L.plate_z1)], closed=True,
+                            fc="0.2", lw=0))
+    rx, rz = L.roller_c
+    for sg in (-1, 1):
+        pg.ax.add_patch(Circle(P(sg * rx, rz), m.roller_r * s, fc="0.8", ec="k", lw=0.6))
+    cx, cz = m.cassette_x, m.cassette_z
+    pg.ax.add_patch(Circle(P(cx, cz), f.cassette_r * s, fc="#cfe0f7", ec="k", lw=0.7))
+    pg.text(*P(cx, cz - 1.5), "135", size=11, ha="center", weight="bold")
+    tx, tz = m.takeup_x, m.takeup_z
+    pg.ax.add_patch(Circle(P(tx, tz), m.takeup_core_r * s, fc="0.85", ec="k", lw=0.7))
+    pg.badge(*P(tx, tz), NUM["takeup_spool"])
+    # film path (green), with direction arrows
+    r = m.roller_r + f.thickness
+    path = [P(cx + 6, cz - f.cassette_r - 0.5), P(rx, L.back_run_z)]
+    path += [P(rx + r * math.cos(a), rz + r * math.sin(a)) for a in [math.pi / 2 - k * math.pi / 12 for k in range(13)]]
+    path += [P(-rx + r * math.cos(a), rz + r * math.sin(a)) for a in [-math.pi / 2 - k * math.pi / 12 for k in range(13)]]
+    path += [P(tx - 2, tz - m.takeup_core_r)]
+    pg.ax.plot(*zip(*path), color=GREEN, lw=2.2, solid_capstyle="round")
+    for a, b in ((P(10, 0.1), P(-10, 0.1)), (P(rx - 3, L.back_run_z + 0.2), P(rx - 6, L.back_run_z + 0.6)),
+                 (P(-rx + 4, L.back_run_z + 1.5), P(-rx + 8, L.back_run_z + 3.5))):
+        pg.arrow(a, b, color=GREEN, lw=1.4, dashed=False)
+    pg.text(*P(0, -4.5), "emulsion → lens", size=8, ha="center", color="0.3")
+    pg.text(*P(0, 44), "lens side ↓      rear ↑", size=8, ha="center", color="0.3")
+    # click pictogram
+    pg.text(W - 20, 30, "→ ✓ click", size=12, ha="right", weight="bold", color=GREEN)
+    pg.text(W / 2, 10, "Cassette in (spool end into the fork first), film in front of the plate, "
+            "around both rollers, leader into the slot. Wind until it clicks.", size=9, ha="center")
+    pg.save(pdf)
+
+
+def finish_page(pdf, ins, parts, n):
+    pg = Page()
+    pg.step_no(n)
+    # left: insert going into the shell (schematic shell box + insert)
+    sc = Scene(REAR)
+    allp = [w for k, w in parts.items() if k != "fork_test"]
+    sc.add([cq.Workplane("XY").box(74, 76, 2).translate((0, 1, -1.5))], color=GREY, lw=0.5)
+    sc.add([moved(w, (0, 0, 30)) for w in allp], color=BLACK, lw=0.35)
+    sc.draw(pg, (20, 40, 150, 175), arrows=[((0, 0, 50), (0, 0, 12))])
+    pg.text(85, 32, "shell (E220)", size=8, ha="center", color="0.35")
+    # right: three pictograms
+    x = 175
+    pg.ax.add_patch(Rectangle((x, 140), 30, 10, fc="0.15", lw=0))
+    pg.ax.add_patch(Rectangle((x + 8, 141), 14, 8, fc="white", ec="k", lw=0.5, hatch="////"))
+    pg.text(x + 36, 143, "tape the gear slot", size=9)
+    pg.text(x, 108, "×2", size=24, weight="bold")
+    pg.text(x + 36, 112, "camera: multiple-exposure", size=9)
+    pg.text(x, 74, "↻  ✓", size=22, weight="bold", color=GREEN)
+    pg.text(x + 36, 78, "one click = one frame", size=9)
+    pg.text(W / 2, 10, "Insert on the rails, close the door: the end-plate grooves take the door's edges.",
+            size=9, ha="center")
+    pg.save(pdf)
+
+
+def main() -> None:
+    OUT.mkdir(exist_ok=True)
+    ins = Insert(Params())
+    L, m = ins.L, ins.p.mech
+    parts = ins.printed_parts()
+    rodlist = rods(ins)
+    rodmap = {r.key: r.length for r in rodlist}
+    rx, rz = L.roller_c
+    s = ins.p.shell
+    wall = lambda side, z: s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)  # noqa: E731
+
+    steps = [
+        Step(1, REAR, [("idler_roller", (0, 0, 22))],
+             rods=[("A", (rx, -L.bracket_y1, L.bracket_y1, rz), (0, 40, 0))],
+             caption="Idler roller between the brackets, rod A through brackets and roller."),
+        Step(2, REAR, [("capstan_roller", (0, 0, 22)), ("capstan_gear", (0, 26, 8))],
+             rods=[("B", (-rx, -L.bracket_y1, L.gear_y0 + 1.5, rz), (0, 44, 0))],
+             caption="Hub through the bracket, rod B, then glue the gear onto the hub. No glue on the rod.",
+             glue=True),
+        Step(3, REAR, [("detent_wheel", (0, 0, 20))],
+             rods=[("E", (L.detent_c[0], L.gear_y0, L.gear_y0 + 5.0, L.detent_c[1]), (0, 22, 0))],
+             caption="Detent wheel on pin E; the teeth mesh with the capstan gear, the notch faces the pawl."),
+        Step(4, REAR, [("advance_shaft", (26, 0, 18)), ("takeup_spool", (0, 0, 34)), ("knob_advance", (-22, 0, 0))],
+             rods=[("C", (m.takeup_x, wall(-1, m.takeup_z), wall(+1, m.takeup_z), m.takeup_z), (0, 60, 0))],
+             caption="Shaft from the inside out, spool in, rod C through both walls, glue the knob on the flat.",
+             glue=True),
+        Step(5, REAR, [("rewind_fork", (0, 0, 30)), ("rewind_shaft", (-24, 0, 18)), ("knob_rewind", (22, 0, 0))],
+             rods=[("D", (m.cassette_x, wall(-1, m.cassette_z), L.crown_face_y + 0.5, m.cassette_z), (0, -30, 0))],
+             caption="Fork on pin D (glue the pin in the wall only), shaft from the inside out, glue the knob.",
+             glue=True),
+        Step(6, FRONT, [("pressure_plate", (0, 0, -26)), ("plate_carrier", (0, 0, -12)), ("plate_retainer", (0, 0, 6))],
+             caption="Post through the carrier, glue the washer on the post (not on the carrier), "
+                     "carrier tabs into the wall pockets.", glue=True),
+    ]
+    order = ["body"]
+    with PdfPages(OUT / "saburo_assembly_manual.pdf") as pdf:
+        cover_page(pdf, ins, parts)
+        parts_page(pdf, ins, parts, rodlist)
+        for st in steps:
+            step_page(pdf, ins, parts, order, st, rodmap)
+            order = order + [n for n, _ in st.new]
+            print(f"  step {st.n}")
+        film_page(pdf, ins, len(steps) + 1)
+        finish_page(pdf, ins, parts, len(steps) + 2)
+    print(f"wrote {OUT / 'saburo_assembly_manual.pdf'}")
+    for r in rodlist:
+        print(f"  rod {r.key}: {r.length:g} mm  ({r.use})")
+
+
+if __name__ == "__main__":
+    main()

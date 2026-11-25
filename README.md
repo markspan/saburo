@@ -30,9 +30,12 @@ About 22 frames per 36-exposure roll.
 * `saburo.py`: the model. `python saburo.py` rebuilds everything, runs the
   fit checks and writes `out/`.
 * `render.py`: preview PNGs.
+* `assembly_manual.py` -> `manual/saburo_assembly_manual.pdf`: picture-first
+  assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
+  threading, fitting into the back.
 * `drawings.py`: dimensioned technical drawings, generated from the model.
 * `drawings/<part>.pdf` and `drawings/saburo_v1_drawings.pdf`: one A3 sheet per
-  printed part (13 sheets) with three hidden-line views, overall dimensions,
+  printed part (15 sheets) with three hidden-line views, overall dimensions,
   a table of every bore and boss (Ø, axis, position from the part datum),
   gear data, notes and a title block.
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
@@ -61,8 +64,8 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 
 | Item | Qty | Use |
 |---|---|---|
-| 2 mm steel rod | ~4 x 80 mm | Rollers, take-up spool, rewind fork pin, detent wheel pin |
-| Cyanoacrylate | | Knobs on the D-flat shafts, capstan gear onto its rod |
+| 2 mm steel rod | A 41, B 43, C 59.5, D 4.5, E 5 mm | A idler roller, B capstan roller, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
+| Cyanoacrylate | | Knobs on the D-flat shafts, capstan gear on its hub, retaining washer on the plate post, fork pin in the wall |
 | Black flock or matte paint | | Inside of the body around the gate |
 
 ## Printing

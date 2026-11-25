@@ -119,7 +119,7 @@
       "expected": true
     },
     {
-      "a": "capstan_roller",
+      "a": "capstan_gear",
       "b": "detent_wheel",
       "volume_mm3": 0.395,
       "expected": true
