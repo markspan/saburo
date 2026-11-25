@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,6 +49,7 @@ import cadquery as cq
 from saburo import Insert, Layout, Params
 
 HERE = Path(__file__).resolve().parent
+NOTE_CHARS = 80                        # note lines wrap at this width (fits the side panel)
 OUT = HERE / "drawings"
 
 PAGE_W, PAGE_H = 420.0, 297.0          # A3 landscape, mm
@@ -112,14 +114,20 @@ def part_meta(p: Params) -> dict[str, Meta]:
     pinion = Gear("spur pinion", m.pinion_teeth, m.crown_m, 2.4, "crown wheel on rewind fork")
     return {
         "body": Meta("Body (end plates, side walls, brackets)", notes=[
-            "Print standing on an end plate; supports in the cover grooves only.",
+            "Print standing on the -X (advance) end plate. Supports under the +X end plate's "
+            "inner face, the roller brackets, the cassette cradle and the lip stop bar.",
+            "Ream both knob-shaft bearings with a 4.1 mm drill after printing.",
             "Grooves receive the cover's end edges: check the fit on the real cover first.",
-            "Roller and wheel axles: Ø2 steel rod.",
+            "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
         "pressure_plate": Meta("Pressure plate with bow springs", notes=[
             "Print face-down on a smooth bed. Face flat within 0.05.",
-            "Bows are arches: no support needed.", "Matte black."]),
-        "plate_carrier": Meta("Pressure plate carrier", notes=["End tabs push into the side-wall pockets."]),
+            "Bows are arches: no support needed.",
+            "Two posts: the plate cannot turn, so its notches stay on the sprocket teeth.",
+            "Matte black."]),
+        "plate_carrier": Meta("Pressure plate carrier", notes=[
+            "End tabs push into the side-wall pockets.",
+            "The plate's posts slide in the two holes."]),
         "capstan_roller": Meta("Capstan sprocket (metering)", material="resin (or PETG, 0.2 mm nozzle)",
                                notes=["4 teeth per perforation row, 0.8 high, 1.5 x 2.2 at the base.",
                                       "Tooth rows centred 13.84 either side of the roller centre (27.68 apart).",
@@ -128,24 +136,32 @@ def part_meta(p: Params) -> dict[str, Meta]:
         "capstan_gear": Meta("Capstan gear", material="PETG or resin",
                              notes=["Glued onto the capstan hub after the hub is through the bracket.",
                                     "Keep glue off the rod."], gears=[spur_cap]),
-        "plate_retainer": Meta("Pressure plate retaining washer", notes=[
-            "Glued onto the plate's post, above the carrier. Keep glue off the carrier.",
+        "plate_retainer": Meta("Pressure plate retainer bar", notes=[
+            "Glued onto both post tops, above the carrier. Keep glue off the carrier.",
             "Keeps the sprung plate captive when the insert is out of the back."]),
         "idler_roller": Meta("Idler roller (supply side U-turn)", material="PETG or resin",
                              notes=["Runs on Ø2 steel rod."]),
         "detent_wheel": Meta("Detent wheel (one notch = one frame)", material="PETG or resin",
-                             notes=["Runs on the body's stub axle (Ø2 steel pin)."], gears=[spur_det]),
+                             notes=["Runs on pin E (Ø2 steel), held by the yoke on both sides."],
+                             gears=[spur_det]),
         "takeup_spool": Meta("Take-up spool with miter gear", material="PETG",
                              notes=["Runs on Ø2 steel rod through both side walls.",
                                     "Slot takes the film leader."], gears=[miter]),
         "advance_shaft": Meta("Advance shaft with miter gear", material="PETG or resin",
-                              notes=["D-flat end takes the advance knob."],
+                              notes=["D-flat end takes the advance knob. Print standing.",
+                                     "Runs in the reamed Ø4.1 bore of the end plate and tube; "
+                                     "the miter's back face thrusts on the tube end."],
                               gears=[Gear("miter 1:1", m.miter_teeth, m.miter_m, m.miter_face, "take-up spool")]),
         "rewind_fork": Meta("Rewind fork with crown wheel", material="PETG or resin",
                             notes=["Tines enter the long end of the cassette spool: check with fork_test first.",
-                                   "Runs on Ø2 steel pin from the -Y side wall."], gears=[crown]),
+                                   "Runs on Ø2 steel pin D from the -Y side wall.",
+                                   "Fit after the rewind shaft: slide it into mesh from the -X side."],
+                            gears=[crown]),
         "rewind_shaft": Meta("Rewind shaft with pinion", material="PETG or resin",
-                             notes=["D-flat end takes the rewind knob."], gears=[pinion]),
+                             notes=["D-flat end takes the rewind knob. Print standing.",
+                                    "Pinion sits on the crown's +X radius (radial crown teeth).",
+                                    "Hub stops it on the reamed bearing; the knob stops it the other way."],
+                             gears=[pinion]),
         "knob_advance": Meta("Advance knob", notes=["Press or glue onto the D-flat."]),
         "knob_rewind": Meta("Rewind knob", notes=["Press or glue onto the D-flat."]),
         "fork_test": Meta("Fork test piece", material="any",
@@ -443,8 +459,9 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         sh.text(tx, y - 2, "Notes", weight="bold")
         y -= 3
         for n in meta.notes:
-            y -= 4.4
-            sh.text(tx + 1, y, "• " + n, size=TXT - 1.3)
+            for k, line in enumerate(textwrap.wrap(n, NOTE_CHARS)):
+                y -= 4.4 if k == 0 else 3.6
+                sh.text(tx + 1, y, ("• " if k == 0 else "   ") + line, size=TXT - 1.3)
 
     # title block
     tb_y0, tb_y1 = MARGIN, MARGIN + TITLE_H

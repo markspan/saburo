@@ -46,6 +46,11 @@ Design (all manual, no camera coupling)
 * Body: two end plates (outline = cover outer profile + 1 mm, groove = cover
   wall) joined by two side walls; roller brackets hang down from the end
   plates into the shell; the pressure plate is sprung from a carrier bar.
+* Supports: every turning part has two radial supports and an axial stop
+  each way. The knob shafts run in reamed bores (end plate plus a tube or a
+  boss); rods are glued at one end only; the plate has two posts so it
+  cannot turn. The cassette rides on its own spool, and a bar under its lip
+  stops it turning with the film. ``support_report`` checks the numbers.
 
 Coordinates (assembly frame, mm)
 --------------------------------
@@ -151,6 +156,9 @@ class Mech:
     crown_teeth: int = 26
     crown_m: float = 0.5
     pinion_teeth: int = 8
+    pinion_w: float = 2.4              # covers the crown's 2.2 mm tooth length
+    tine_len: float = 2.5              # rewind fork tines into the cassette spool
+    capstan_hub_r: float = 1.5         # runs in the +Y bracket, carries the glued gear
     wall: float = 1.6
     end_plate_out: float = 6.0         # solid end plate beyond the groove bottom
     plug_depth: float = 2.5            # how far the end plate reaches into the tunnel
@@ -161,6 +169,22 @@ class Mech:
     clearance: float = 0.3
     bore_clear: float = 0.15
     z_max: float = 35.6                # stay below the raised floor near the ends
+    # supports (README "Supports") -------------------------------------------
+    # Every turning part has two radial supports and a stop in both axial
+    # directions; support_report() checks the numbers below.
+    shaft_ream_d: float = 4.1          # knob-shaft bearings, reamed with a drill after printing
+    bearing_wall: float = 1.7          # wall around the knob-shaft bearings
+    axial_gap: float = 0.2             # play at each thrust face and between knob and end plate
+    play_limit_m: float = 0.25         # design rule: radial play at a gear <= this many modules
+    rewind_hub_r: float = 2.4          # pinion hub, outward stop on the rewind bearing
+    post_y: float = 14.0               # twin pressure-plate posts at (0, +-post_y): no rotation
+    post_r: float = 1.4
+    plate_travel: float = 0.5          # retainer gap; < bow_preload, so the bows stay loaded
+    retainer_t: float = 1.0            # retainer bar glued on the post tops
+    notch_clear: float = 0.8           # plate notch clearance around the teeth, each side
+    lip_gap: float = 0.5               # cassette lip to its stop bar (rotation before contact)
+    lip_bar_w: float = 2.5             # stop bar width along X
+    lip_bar_z0: float = 4.0            # stop bar underside: clear of the plate bows
 
 
 @dataclass(frozen=True)
@@ -301,6 +325,14 @@ class Layout:
         return (cx + d * math.sin(a), cz + d * math.cos(a))
 
     # film path ------------------------------------------------------------------
+    @property
+    def mouth_angle(self) -> float:
+        """Direction of the cassette mouth from the cassette axis (rad, XZ
+        plane): towards the idler roller, just above the film's back run."""
+        m = self.p.mech
+        ix, _ = self.roller_c
+        return math.atan2(self.back_run_z + 2 - m.cassette_z, ix - 2 - m.cassette_x)
+
     def film_path(self, n_arc: int = 24) -> tuple[list[tuple[float, float]], float]:
         """Film centreline in the XZ plane, cassette mouth -> idler -> gate ->
         sprocket -> take-up core, as (x, z) points; plus the sprocket wrap
@@ -314,7 +346,7 @@ class Layout:
         t2 = f.thickness / 2
         cx, cz = m.cassette_x, m.cassette_z
         ix, iz = self.roller_c
-        ang = math.atan2(self.back_run_z + 2 - cz, ix - 2 - cx)
+        ang = self.mouth_angle
         mouth = (cx + (f.cassette_r + f.mouth_depth) * math.cos(ang), cz + (f.cassette_r + f.mouth_depth) * math.sin(ang))
         a_edge = self.p.shell.inner_rail_x + self.p.shell.inner_rail_w / 2
         pulleys = [
@@ -369,6 +401,12 @@ class Layout:
         """Inner face of the capstan gear (outside the +Y roller bracket)."""
         return self.bracket_y1 + 0.3
 
+    @property
+    def detent_pin_y(self) -> tuple[float, float]:
+        """Detent pin E: from the yoke's second arm (in line with the roller
+        brackets, clear of the film edge) to the blind end in the first arm."""
+        return (self.bracket_y0, self.gear_y0 + 5.0)
+
     # brackets -----------------------------------------------------------------
     @property
     def bracket_y0(self) -> float:
@@ -422,13 +460,67 @@ class Layout:
         return 2.25 * self.p.mech.crown_m
 
     @property
+    def crown_r_in(self) -> float:
+        return self.crown_rp - 1.2
+
+    @property
+    def crown_r_out(self) -> float:
+        return self.crown_rp + 1.0
+
+    @property
     def pinion_rp(self) -> float:
         return self.p.mech.crown_m * self.p.mech.pinion_teeth / 2
 
     @property
     def rewind_axis(self) -> tuple[float, float]:
+        """(y, z) of the rewind shaft. A crown wheel's teeth are radial, so a
+        pinion meshes only where they run parallel to its axis: on the crown's
+        X radius. The shaft therefore runs at the crown's centre height, one
+        pinion pitch radius off the pitch plane."""
         pitch_plane = self.crown_face_y + self.crown_tooth_h / 2
-        return (pitch_plane + self.pinion_rp, self.p.mech.cassette_z + self.crown_rp)
+        return (pitch_plane + self.pinion_rp, self.p.mech.cassette_z)
+
+    @property
+    def pinion_x(self) -> float:
+        """Pinion centre: on the crown's +X radius, mid-tooth."""
+        return self.p.mech.cassette_x + (self.crown_r_in + self.crown_r_out) / 2
+
+    @property
+    def cassette_max_x(self) -> float:
+        """Furthest +X reach of the cassette (shell or lip tip corner). The
+        cassette goes in from the rear, so it sweeps everything above this."""
+        f, m = self.p.film, self.p.mech
+        a, w = self.mouth_angle, f.mouth_width / 2
+        lip = max((f.cassette_r + f.mouth_depth) * math.cos(a) - t * math.sin(a) for t in (-w, w))
+        return m.cassette_x + max(f.cassette_r, lip)
+
+    @property
+    def rewind_bearing_x0(self) -> float:
+        """Inner end of the rewind bearing. The shaft passes just beside the
+        cassette's end cap, so a full-round bearing can only start where the
+        cassette (lip included) cannot reach, in place or on its way in."""
+        f, m = self.p.film, self.p.mech
+        r_b = m.shaft_ream_d / 2 + m.bearing_wall
+        if self.rewind_axis[0] + r_b <= -(f.cassette_half_len + m.clearance):   # clear of the cassette
+            return self.rewind_hub_x0 + 2 * m.axial_gap
+        return self.cassette_max_x + m.clearance
+
+    @property
+    def rewind_hub_x0(self) -> float:
+        """Pinion hub starts just beyond the crown's outer edge."""
+        return self.p.mech.cassette_x + self.crown_r_out + self.p.mech.clearance
+
+    @property
+    def rewind_hub_r(self) -> float:
+        """Hub radius, limited so it passes the cassette end cap with clearance."""
+        f, m = self.p.film, self.p.mech
+        room = -(f.cassette_half_len + m.clearance) - self.rewind_axis[0]
+        return min(m.rewind_hub_r, room)
+
+    @property
+    def advance_gear_x(self) -> float:
+        """Back (big) face of the advance miter; its apex is on the take-up axis."""
+        return self.p.mech.takeup_x - self.miter_R
 
     # envelope -----------------------------------------------------------------
     @property
@@ -491,6 +583,12 @@ def spur_gear(teeth: int, module: float, thickness: float) -> cq.Workplane:
     return cq.Workplane("XY").polyline(involute_profile(teeth, module)).close().extrude(thickness)
 
 
+def half_pitch(gear: cq.Workplane, teeth: int) -> cq.Workplane:
+    """Turn a gear (axis +Z) by half a tooth pitch. The builders put a tooth
+    on +X; where two gears meet, one needs a gap there instead."""
+    return gear.rotate((0, 0, 0), (0, 0, 1), 180 / teeth)
+
+
 def miter_gear(teeth: int, module: float, face: float) -> cq.Workplane:
     """1:1 miter gear, axis +Z, big face at z = 0, apex at z = R (spur profile
     lofted towards the apex; standard approximation for printed miters)."""
@@ -536,6 +634,11 @@ def cyl_x(r: float, x0: float, x1: float, y: float, z: float) -> cq.Workplane:
     return cq.Workplane("YZ", origin=(lo, 0, 0)).center(y, z).circle(r).extrude(hi - lo)
 
 
+def cyl_z(r: float, z0: float, z1: float, x: float, y: float) -> cq.Workplane:
+    lo, hi = min(z0, z1), max(z0, z1)
+    return cq.Workplane("XY", origin=(0, 0, lo)).center(x, y).circle(r).extrude(hi - lo)
+
+
 def box(x0, x1, y0, y1, z0, z1) -> cq.Workplane:
     return cq.Workplane("XY").box(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)).translate(
         ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
@@ -557,14 +660,67 @@ def axis_x(wp: cq.Workplane, sign: int, x: float, y: float, z: float) -> cq.Work
 
 
 # --------------------------------------------------------------------------- #
+# Bearings and hardware
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class Journal:
+    """A knob-shaft bearing along X: one bore from x0 to x1 at (y, z),
+    carrying a gear centred at gear_x."""
+
+    name: str
+    y: float
+    z: float
+    x0: float
+    x1: float
+    gear_x: float
+    module: float
+
+    @property
+    def length(self) -> float:
+        return self.x1 - self.x0
+
+    @property
+    def overhang(self) -> float:
+        """Gear centre beyond the nearer bore end (0 if inside the bore)."""
+        return max(self.x0 - self.gear_x, self.gear_x - self.x1, 0.0)
+
+    def radial_play(self, clearance: float) -> float:
+        """Worst radial movement of the gear centre: the shaft shifts by the
+        clearance and tilts across the bore (clearance at both ends, opposite
+        sides), and the tilt is levered out to the gear."""
+        return clearance * (1 + 2 * self.overhang / self.length)
+
+
+@dataclass(frozen=True)
+class Rod:
+    """A piece of Ø2 steel rod along Y. Glued into the body at one place
+    only; the part it carries turns on it everywhere else."""
+
+    key: str
+    use: str
+    x: float
+    z: float
+    y0: float
+    y1: float
+    glue: str
+
+    @property
+    def length(self) -> float:
+        """Cut length: the model span rounded to 0.5 mm."""
+        return round(abs(self.y1 - self.y0) * 2) / 2
+
+    def solid(self, d: float) -> cq.Workplane:
+        return cyl_y(d / 2, self.y0, self.y1, self.x, self.z)
+
+
+# --------------------------------------------------------------------------- #
 # Parts (assembly coordinates)
 # --------------------------------------------------------------------------- #
 
 
 class Insert:
-    CAPSTAN_HUB_R = 1.5  # capstan hub: runs in the +Y bracket, carries the glued gear
-    RETAINER_T = 1.0     # pressure plate retaining washer
-
     def __init__(self, p: Params = Params()):
         self.p = p
         self.L = Layout(p)
@@ -591,7 +747,7 @@ class Insert:
                             .translate((cx, row * f.perf_row_y, cz)))
         # hub runs through the +Y bracket; the gear is glued on afterwards
         # (a one-piece sprocket+gear could not pass the bracket)
-        hub = cyl_y(self.CAPSTAN_HUB_R, L.bracket_y0 - 0.3, L.gear_y0 + 1.5, cx, cz)
+        hub = cyl_y(self.p.mech.capstan_hub_r, L.bracket_y0 - 0.3, L.gear_y0 + 1.5, cx, cz)
         r = r.union(hub)
         return r.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -40, 40, cx, cz))
 
@@ -600,7 +756,7 @@ class Insert:
         L, m = self.L, self.p.mech
         cx, cz = L.capstan_c
         g = axis_y(spur_gear(m.roller_gear_teeth, m.roller_gear_m, 1.5), +1, cx, L.gear_y0, cz)
-        return g.cut(cyl_y(self.CAPSTAN_HUB_R + 0.02, L.gear_y0 - 1, L.gear_y0 + 3, cx, cz))
+        return g.cut(cyl_y(self.p.mech.capstan_hub_r + 0.02, L.gear_y0 - 1, L.gear_y0 + 3, cx, cz))
 
     def detent_wheel(self) -> cq.Workplane:
         L, m = self.L, self.p.mech
@@ -616,15 +772,16 @@ class Insert:
 
     def pressure_plate(self) -> cq.Workplane:
         """Matte black plate pressing the film onto inner rails A only, with
-        two printed bow springs and a centre locating post."""
+        two printed bow springs and two locating posts. Two posts, not one:
+        the plate must not turn, or its notches leave the sprocket teeth."""
         L, m = self.L, self.p.mech
         hx, hy = m.plate_half_x, m.plate_half_y
         plate = box(-hx, hx, -hy, hy, L.plate_z0, L.plate_z1).edges("|Z").fillet(1.0)
         # notches at the -X end in both perforation rows, clear of the sprocket teeth
         f = self.p.film
         for row in (-1, 1):
-            y0 = row * f.perf_row_y - m.tooth_wy / 2 - 0.6
-            plate = plate.cut(box(-hx - 1, -m.plate_notch_x, y0, y0 + m.tooth_wy + 1.2, -1, 5))
+            y0 = row * f.perf_row_y - m.tooth_wy / 2 - m.notch_clear
+            plate = plate.cut(box(-hx - 1, -m.plate_notch_x, y0, y0 + m.tooth_wy + 2 * m.notch_clear, -1, 5))
         s = m.carrier_z0 - L.plate_z1 + m.bow_preload      # free bow height
         c = hx - 6.0
         r = (c * c + s * s) / (2 * s)
@@ -632,18 +789,27 @@ class Insert:
         for y in (-9.0, 9.0):
             bow = cyl_y(r, y - 1.6, y + 1.6, 0, zc).cut(cyl_y(r - 0.8, y - 2, y + 2, 0, zc))
             plate = plate.union(bow.intersect(box(-c, c, y - 2, y + 2, L.plate_z1, L.plate_z1 + s + 1)))
-        # post runs up through the carrier and carries the retaining washer
-        post_top = m.carrier_z0 + m.carrier_t + 0.5 + self.RETAINER_T
-        post = cq.Workplane("XY").circle(1.4).extrude(post_top - L.plate_z1)
-        return plate.union(post.translate((0, 0, L.plate_z1)))
+        # posts run up through the carrier and carry the retainer bar
+        post_top = self.retainer_z0 + m.retainer_t
+        for y in (-m.post_y, m.post_y):
+            plate = plate.union(cq.Workplane("XY").circle(m.post_r).extrude(post_top - L.plate_z1)
+                                .translate((0, y, L.plate_z1)))
+        return plate
+
+    @property
+    def retainer_z0(self) -> float:
+        m = self.p.mech
+        return m.carrier_z0 + m.carrier_t + m.plate_travel
 
     def plate_retainer(self) -> cq.Workplane:
-        """Washer glued on the post top: keeps the sprung plate captive when the
-        insert is out of the back (0.5 mm travel, less than the bow preload)."""
+        """Bar glued on both post tops: keeps the sprung plate captive when the
+        insert is out of the back."""
         m = self.p.mech
-        z0 = m.carrier_z0 + m.carrier_t + 0.5
-        return (cq.Workplane("XY").circle(3.2).circle(1.4).extrude(self.RETAINER_T)
-                .translate((0, 0, z0)))
+        half = m.post_y + m.post_r + m.wall
+        bar = box(-2.5, 2.5, -half, half, self.retainer_z0, self.retainer_z0 + m.retainer_t)
+        for y in (-m.post_y, m.post_y):
+            bar = bar.cut(cyl_z(m.post_r + 0.05, self.retainer_z0 - 1, self.retainer_z0 + 2, 0, y))
+        return bar
 
     def plate_carrier(self) -> cq.Workplane:
         L, s, m = self.L, self.p.shell, self.p.mech
@@ -653,7 +819,9 @@ class Insert:
         bar = box(-3, 3, yc - half, yc + half, z0, z1)
         for sgn in (-1, 1):   # end tabs that rise into the side-wall pockets
             bar = bar.union(box(-3, 3, yc + sgn * (half - 2.0), yc + sgn * half, z0, s.shell_top_z + 3.0))
-        return bar.cut(cq.Workplane("XY").circle(1.7).extrude(10).translate((0, 0, z0 - 1)))
+        for y in (-m.post_y, m.post_y):
+            bar = bar.cut(cyl_z(m.post_r + m.bore_clear, z0 - 1, z1 + 1, 0, y))
+        return bar
 
     # ---- spools ---------------------------------------------------------------
     def takeup_spool(self) -> cq.Workplane:
@@ -674,18 +842,18 @@ class Insert:
     def advance_shaft(self) -> cq.Workplane:
         L, m = self.L, self.p.mech
         ay, az = L.advance_axis
-        face_x = m.takeup_x - L.miter_R
-        g = axis_x(miter_gear(m.miter_teeth, m.miter_m, m.miter_face), +1, face_x, ay, az)
+        face_x = L.advance_gear_x
+        g = axis_x(half_pitch(miter_gear(m.miter_teeth, m.miter_m, m.miter_face), m.miter_teeth),
+                   +1, face_x, ay, az)
         return g.union(self._shaft(face_x, -L.end_outer_x, ay, az, -1))
 
     def rewind_fork(self) -> cq.Workplane:
         """Crown wheel beyond the long spool end, two tines into the spool."""
         L, f, m = self.L, self.p.film, self.p.mech
         cx, cz = m.cassette_x, m.cassette_z
-        rp = L.crown_rp
-        crown = crown_gear(m.crown_teeth, m.crown_m, rp - 1.2, rp + 1.0, 1.2)
+        crown = crown_gear(m.crown_teeth, m.crown_m, L.crown_r_in, L.crown_r_out, 1.2)
         crown = axis_y(crown, +1, cx, L.crown_face_y, cz)
-        tip = L.crown_face_y + 2.5
+        tip = L.crown_face_y + m.tine_len
         tines = cyl_y(f.spindle_bore_r - 0.25, L.crown_face_y, tip, cx, cz).cut(
             box(cx - 0.7, cx + 0.7, L.crown_face_y - 1, tip + 1, cz - 5, cz + 5))
         hub = cyl_y(1.8, L.crown_face_y - 1.2, self._wall_inner_y(-1, cz) + m.clearance, cx, cz)
@@ -693,10 +861,17 @@ class Insert:
         return body.cut(cyl_y((m.axle_d + m.bore_clear) / 2, L.crown_face_y + 0.5, -45, cx, cz))
 
     def rewind_shaft(self) -> cq.Workplane:
+        """Pinion on the crown's +X radius, then a hub whose end stops the
+        shaft on its bearing (the knob stops it the other way), then the
+        knob shaft through the +X end plate. Fitted from the inside, before
+        the fork."""
         L, m = self.L, self.p.mech
         ry, rz = L.rewind_axis
-        pin = axis_x(spur_gear(m.pinion_teeth, m.crown_m, 2.4), +1, m.cassette_x - 1.2, ry, rz)
-        return pin.union(self._shaft(m.cassette_x + 1.2, L.end_outer_x, ry, rz, +1))
+        x0 = L.pinion_x - m.pinion_w / 2
+        pin = axis_x(half_pitch(spur_gear(m.pinion_teeth, m.crown_m, m.pinion_w), m.pinion_teeth),
+                     +1, x0, ry, rz)
+        hub = cyl_x(L.rewind_hub_r, L.rewind_hub_x0, L.rewind_bearing_x0 - m.axial_gap, ry, rz)
+        return pin.union(hub).union(self._shaft(x0 + m.pinion_w, L.end_outer_x, ry, rz, +1))
 
     def _shaft(self, x_in: float, x_wall_out: float, y: float, z: float, d: int) -> cq.Workplane:
         """Knob shaft from x_in to 5 mm beyond the end plate's outer face, with
@@ -714,7 +889,7 @@ class Insert:
             (y, z), x0, d = L.advance_axis, -L.end_outer_x, -1
         else:
             (y, z), x0, d = L.rewind_axis, L.end_outer_x, +1
-        x0 += d * 0.6
+        x0 += d * m.axial_gap
         k = cyl_x(6.5, x0, x0 + d * 5.0, y, z)
         for i in range(16):
             a = 2 * math.pi * i / 16
@@ -728,7 +903,7 @@ class Insert:
         """Tiny print to check the tines against a real cassette spool end."""
         f = self.p.film
         disc = cq.Workplane("XY").circle(5).extrude(2)
-        tines = (cq.Workplane("XY").circle(f.spindle_bore_r - 0.25).extrude(2.5)
+        tines = (cq.Workplane("XY").circle(f.spindle_bore_r - 0.25).extrude(self.p.mech.tine_len)
                  .cut(box(-0.7, 0.7, -5, 5, -1, 5)).translate((0, 0, 2)))
         return disc.union(tines)
 
@@ -756,7 +931,7 @@ class Insert:
         for sgn in (-1, 1):
             y0, y1 = sorted((sgn * L.bracket_y0, sgn * L.bracket_y1))
             br = box(side * (rx - 2.6), side * (s.wall_x - 0.35), y0, y1, 0.6, s.shell_top_z + 0.5)
-            hole = (self.CAPSTAN_HUB_R + 0.15) if (side < 0 and sgn > 0) else (m.axle_d + m.bore_clear) / 2  # capstan hub bearing
+            hole = (self.p.mech.capstan_hub_r + 0.15) if (side < 0 and sgn > 0) else (m.axle_d + m.bore_clear) / 2  # capstan hub bearing
             plate = plate.union(br.cut(cyl_y(hole, -45, 45, side * rx, rz)))
         return plate
 
@@ -788,11 +963,9 @@ class Insert:
             yy = yc + sgn * (L.side_wall_y(s.shell_top_z) - m.clearance - m.wall)
             b = b.cut(box(-3.15, 3.15, min(yy, yy + sgn * 1.0) - 2.2 if sgn < 0 else yy - 2.2,
                           yy + 1.0 if sgn > 0 else yy + 2.2, s.shell_top_z - 1, s.shell_top_z + 3.2))
-        # detent wheel stub axle and pawl, from the -X end plate
+        # detent wheel yoke and pawl, from the -X end plate
         y0 = L.gear_y0
-        stub = cyl_y(1.6, y0 + 2.9, y0 + 4.5, dx, dz)
-        arm = box(dx - 1.0, -L.end_inner_x + 0.1, y0 + 4.3, y0 + 5.3, max(dz - 1.6, s.shell_top_z + 0.6), dz + 2.6)
-        b = b.union(stub.union(arm).cut(cyl_y(ax, y0, y0 + 5.0, dx, dz)))
+        b = b.union(self.detent_yoke())
         pz = dz + 5.0 + 0.45
         beam = box(-L.end_inner_x + 0.1, dx + 3.0, y0 + 1.5, y0 + 2.7, pz, pz + 0.8)
         bump = (cq.Workplane("XZ").polyline([(dx - 0.9, pz), (dx + 0.9, pz), (dx, pz - 0.75)])
@@ -806,12 +979,89 @@ class Insert:
         cradle = cradle.cut(cyl_y(f.hub_r + 0.3, y_c - 1, wall_y, cx, cz)).cut(
             box(cx - f.hub_r - 0.3, cx + f.hub_r + 0.3, y_c - 1, wall_y, cz, cz + 10))
         b = b.union(cradle)
-        # shaft holes through the end plates
-        ay, az = L.advance_axis
-        ry, rz = L.rewind_axis
-        b = b.cut(cyl_x(m.shaft_d / 2 + 0.15, -L.end_outer_x - 1, -L.end_inner_x + 1, ay, az))
-        b = b.cut(cyl_x(m.shaft_d / 2 + 0.15, L.end_inner_x - 1, L.end_outer_x + 1, ry, rz))
+        # cassette rotation stop, knob-shaft bearings (bored to the reamed size)
+        b = b.union(self.lip_stop()).union(self.bearing_housings())
+        for j in self.journals():
+            b = b.cut(cyl_x(m.shaft_ream_d / 2, j.x0 - 1, j.x1 + 1, j.y, j.z))
         return b
+
+    # ---- supports -------------------------------------------------------------------
+    def journals(self) -> list[Journal]:
+        """The two knob-shaft bearings. Advance: end plate plus a tube up to
+        the miter's back face. Rewind: end plate plus a boss as far in as
+        the cassette allows."""
+        L, m = self.L, self.p.mech
+        (ay, az), (ry, rz) = L.advance_axis, L.rewind_axis
+        return [
+            Journal("advance", ay, az, -L.end_outer_x, L.advance_gear_x - m.axial_gap,
+                    gear_x=L.advance_gear_x + L.miter_h / 2, module=m.miter_m),
+            Journal("rewind", ry, rz, L.rewind_bearing_x0, L.end_outer_x,
+                    gear_x=L.pinion_x, module=m.crown_m),
+        ]
+
+    def bearing_housings(self) -> cq.Workplane:
+        """Advance: a tube from the -X end plate whose end is the miter's
+        thrust face, webbed to the -Y side wall, trimmed clear of the take-up
+        miter. Rewind: a boss on the +X end plate; the pinion hub stops on it."""
+        L, m = self.L, self.p.mech
+        adv, rew = self.journals()
+        r_b = m.shaft_ream_d / 2 + m.bearing_wall
+        x_plate = L.end_inner_x + 0.1                      # overlap into the end plates
+        tube = cyl_x(r_b, -x_plate, adv.x1, adv.y, adv.z).union(
+            box(-x_plate, adv.x1, self._wall_inner_y(-1, adv.z) - 0.1, adv.y,
+                adv.z - m.wall / 2, adv.z + m.wall / 2))
+        tube = tube.cut(box(-60, 0, L.takeup_gear_y - m.clearance, 60, -10, 60))
+        boss = cyl_x(r_b, rew.x0, x_plate, rew.y, rew.z)
+        return tube.union(boss)
+
+    def detent_yoke(self) -> cq.Workplane:
+        """Two arms from the -X end plate hold pin E on both sides of the
+        detent wheel. The pin goes in from the film side through the second
+        arm and stops in a blind hole in the first."""
+        L, s, m = self.L, self.p.shell, self.p.mech
+        dx, dz = L.detent_c
+        y0 = L.gear_y0
+        pin_y0, pin_y1 = L.detent_pin_y
+        x_plate = -L.end_inner_x + 0.1
+        stub = cyl_y(1.6, y0 + 2.9, y0 + 4.5, dx, dz)       # first arm, outboard of the wheel
+        arm1 = box(dx - 1.0, x_plate, y0 + 4.3, y0 + 5.3, max(dz - 1.6, s.shell_top_z + 0.6), dz + 2.6)
+        y_arm2 = (pin_y0, y0 - m.clearance)                # second arm, between wheel and film edge
+        arm2 = box(dx, x_plate, *y_arm2, dz - 1.6, dz + 1.6).union(cyl_y(1.6, *y_arm2, dx, dz))
+        hole = cyl_y((m.axle_d + m.bore_clear) / 2, pin_y0 - 1, pin_y1, dx, dz)
+        return stub.union(arm1).union(arm2).cut(hole)
+
+    def lip_root(self) -> tuple[float, float]:
+        """(x, z) where the leading face of the cassette lip (its clockwise
+        side, seen from -Y) meets the shell."""
+        f, m = self.p.film, self.p.mech
+        a, w = self.L.mouth_angle, f.mouth_width / 2
+        return (m.cassette_x + f.cassette_r * math.cos(a) + w * math.sin(a),
+                m.cassette_z + f.cassette_r * math.sin(a) - w * math.cos(a))
+
+    def lip_stop(self) -> cq.Workplane:
+        """Bar under the cassette just ahead of its lip, across the aperture
+        and up to both side walls.
+
+        The shell rides on its own spool, which the fork and the cradle hold,
+        so it needs no other radial support (saddles would over-constrain
+        it). It does need a rotation stop: during advance the film drags the
+        lip clockwise onto this bar. During rewind the lip turns the other
+        way until it meets the +X end plate.
+        """
+        L, s, f, m = self.L, self.p.shell, self.p.film, self.p.mech
+        x1 = self.lip_root()[0] - m.lip_gap
+        x0 = x1 - m.lip_bar_w
+        r_c = f.cassette_r + m.clearance
+        z_top = m.cassette_z - math.sqrt(r_c ** 2 - (x0 - m.cassette_x) ** 2)   # shell lowest at x0
+        y_shell = f.cassette_half_len + m.clearance
+        y_ap = s.aperture_half_y - m.clearance
+        z_r0, z_r1 = s.shell_top_z + m.clearance, s.shell_top_z + m.clearance + 2 * m.wall
+        bar = box(x0, x1, -y_shell, y_shell, m.lip_bar_z0, z_top)
+        for sg in (-1, 1):
+            bar = bar.union(box(x0, x1, sg * y_shell, sg * y_ap, m.lip_bar_z0, z_r1))      # beside the shell
+            bar = bar.union(box(x0, x1, sg * (y_ap - 1.0), self._wall_inner_y(sg, z_r1) + sg * 0.1,
+                                z_r0, z_r1))                                            # risers to the walls
+        return bar
 
     # ---- dummies (not printed) ----------------------------------------------------
     def dummy_cassette(self) -> cq.Workplane:
@@ -821,8 +1071,7 @@ class Insert:
         c = cyl_y(f.cassette_r, -f.cassette_half_len, f.cassette_half_len, cx, cz)
         c = c.union(cyl_y(f.spindle_r, sg * f.cassette_half_len, sg * (f.cassette_half_len + f.spindle_len), cx, cz))
         c = c.union(cyl_y(f.hub_r, -sg * f.cassette_half_len, -sg * (f.cassette_half_len + f.hub_len), cx, cz))
-        rx, rz = self.L.roller_c
-        ang = math.degrees(math.atan2(self.L.back_run_z + 2 - cz, rx - 2 - cx))
+        ang = math.degrees(self.L.mouth_angle)
         mouth = box(f.cassette_r - 2, f.cassette_r + f.mouth_depth, -f.cassette_half_len, f.cassette_half_len,
                     -f.mouth_width / 2, f.mouth_width / 2)
         return c.union(mouth.rotate((0, 0, 0), (0, 1, 0), -ang).translate((cx, 0, cz)))
@@ -876,6 +1125,27 @@ class Insert:
             "fork_test": self.fork_test().translate((0, 0, 60)),
         }
 
+    def rods(self) -> list[Rod]:
+        """The five Ø2 steel rods, with where each one is glued."""
+        L, s, m = self.L, self.p.shell, self.p.mech
+        (rx, rz), (kx, kz), (dx, dz) = L.roller_c, L.capstan_c, L.detent_c
+
+        def wall_out(side: int, z: float) -> float:
+            return s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)
+
+        return [
+            Rod("A", "idler roller", rx, rz, -L.bracket_y1, L.bracket_y1, "one bracket"),
+            Rod("B", "capstan sprocket", kx, kz, -L.bracket_y1, L.gear_y0 + 1.5, "the bracket without the hub"),
+            Rod("C", "take-up spool", m.takeup_x, m.takeup_z,
+                wall_out(-1, m.takeup_z), wall_out(+1, m.takeup_z), "one side wall"),
+            Rod("D", "rewind fork", m.cassette_x, m.cassette_z,
+                wall_out(-1, m.cassette_z), L.crown_face_y + 0.5, "the side wall"),
+            Rod("E", "detent wheel", dx, dz, *L.detent_pin_y, "the yoke arm on the film side"),
+        ]
+
+    def hardware(self) -> dict[str, cq.Workplane]:
+        return {f"rod_{r.key}": r.solid(self.p.mech.axle_d) for r in self.rods()}
+
     def dummy_tooth_sweep(self) -> cq.Workplane:
         """Annulus swept by the sprocket teeth in both perforation rows."""
         L, f, m = self.L, self.p.film, self.p.mech
@@ -900,39 +1170,130 @@ class Insert:
 # Checks and export
 # --------------------------------------------------------------------------- #
 
-EXPECTED = {
-    frozenset(p) for p in (
-        ("pressure_plate", "plate_carrier"),           # spring preload
-        ("takeup_spool", "advance_shaft"),             # miter mesh
-        ("rewind_fork", "rewind_shaft"),               # crown/pinion mesh
-        ("capstan_gear", "detent_wheel"),              # spur mesh
-        ("capstan_gear", "capstan_roller"),            # glued on the hub
-        ("plate_retainer", "pressure_plate"),          # glued on the post
-        ("detent_wheel", "body"),                      # pawl preload
-        ("takeup_spool", "DUMMY_takeup_full"),         # film on its spool
-        ("rewind_fork", "DUMMY_cassette"),             # tines in the spool end
-        ("knob_advance", "advance_shaft"),
-        ("knob_rewind", "rewind_shaft"),
-        ("body", "DUMMY_shell_cover"),                 # end plates sit in/over the cover ends
-        ("capstan_roller", "DUMMY_tooth_sweep"),       # the teeth themselves
-        ("plate_carrier", "body"),                     # carrier tabs in their pockets
-    )
-}
+MESH_MAX_MM3 = 0.1   # phased gear pairs: only tooth-tip slivers may overlap
+
+# Intended contacts: pair -> largest allowed overlap (mm3), None = any.
+EXPECTED: dict[frozenset, float | None] = {frozenset(k): v for k, v in (
+    (("takeup_spool", "advance_shaft"), MESH_MAX_MM3),      # miter mesh
+    (("rewind_fork", "rewind_shaft"), MESH_MAX_MM3),        # crown/pinion mesh
+    (("capstan_gear", "detent_wheel"), MESH_MAX_MM3),       # spur mesh
+    (("pressure_plate", "plate_carrier"), None),            # spring preload
+    (("capstan_gear", "capstan_roller"), None),             # glued on the hub
+    (("plate_retainer", "pressure_plate"), None),           # glued on the posts
+    (("detent_wheel", "body"), None),                       # pawl preload
+    (("takeup_spool", "DUMMY_takeup_full"), None),          # film on its spool
+    (("rewind_fork", "DUMMY_cassette"), None),              # tines in the spool end
+    (("knob_advance", "advance_shaft"), None),
+    (("knob_rewind", "rewind_shaft"), None),
+    (("body", "DUMMY_shell_cover"), None),                  # end plates sit in/over the cover ends
+    (("capstan_roller", "DUMMY_tooth_sweep"), None),        # the teeth themselves
+    (("plate_carrier", "body"), None),                      # carrier tabs in their pockets
+    (("rod_C", "DUMMY_takeup_full"), None),                 # rod through the take-up roll
+    (("rod_D", "DUMMY_cassette"), None),                    # pin end inside the (solid) dummy spool
+)}
+
+
+def overlap(a: cq.Shape, b: cq.Shape) -> float:
+    """Intersection volume (mm3), skipping disjoint bounding boxes."""
+    ba, bb = a.BoundingBox(), b.BoundingBox()
+    if (ba.xmax < bb.xmin or bb.xmax < ba.xmin or ba.ymax < bb.ymin or bb.ymax < ba.ymin
+            or ba.zmax < bb.zmin or bb.zmax < ba.zmin):
+        return 0.0
+    return a.intersect(b).Volume()
 
 
 def interference_report(parts: dict[str, cq.Workplane], tol: float = 1e-3) -> list[dict]:
     solids = {k: v.val() for k, v in parts.items()}
     out = []
     for a, b in itertools.combinations(solids, 2):
-        ba, bb = solids[a].BoundingBox(), solids[b].BoundingBox()
-        if (ba.xmax < bb.xmin or bb.xmax < ba.xmin or ba.ymax < bb.ymin or bb.ymax < ba.ymin
-                or ba.zmax < bb.zmin or bb.zmax < ba.zmin):
-            continue
-        v = solids[a].intersect(solids[b]).Volume()
+        v = overlap(solids[a], solids[b])
         if v > tol:
+            key = frozenset({a, b})
+            limit = EXPECTED.get(key, 0.0)
             out.append({"a": a, "b": b, "volume_mm3": round(v, 3),
-                        "expected": frozenset({a, b}) in EXPECTED})
+                        "expected": key in EXPECTED and (limit is None or v <= limit)})
     return out
+
+
+def mesh_report(p: Params) -> list[dict]:
+    """Kinematics of every gear pair, from the layout. Overlap volume cannot
+    tell a working mesh from crossed teeth; the axes can."""
+    L, m = Layout(p), p.mech
+    out = []
+
+    def add(pair: str, ok: bool, detail: str) -> None:
+        out.append({"pair": pair, "ok": bool(ok), "detail": detail})
+
+    # spur pair: parallel axes (both Y), centre distance m (z1 + z2) / 2
+    a, a0 = math.dist(L.capstan_c, L.detent_c), m.roller_gear_m * (m.roller_gear_teeth + L.detent_teeth) / 2
+    add("capstan_gear / detent_wheel", abs(a - a0) < 1e-6, f"centre distance {a:.3f} (nominal {a0:.3f})")
+    # miter pair: axes X and Y, cone apexes coincide
+    ay, az = L.advance_axis
+    e = math.dist((L.advance_gear_x + L.miter_R, ay, az), (m.takeup_x, L.takeup_gear_y - L.miter_R, m.takeup_z))
+    add("advance_shaft / takeup_spool", e < 1e-6, f"cone apexes {e:.4f} apart")
+    # crown and pinion: the pinion axis (X) must cross the crown axis (Y), i.e.
+    # lie on a crown radius, with the pinion on the tooth ring, one pitch
+    # radius off the crown's pitch plane
+    ry, rz = L.rewind_axis
+    off, r = abs(rz - m.cassette_z), abs(L.pinion_x - m.cassette_x)
+    lift = ry - (L.crown_face_y + L.crown_tooth_h / 2)
+    add("rewind_shaft / rewind_fork",
+        off < 1e-6 and L.crown_r_in <= r <= L.crown_r_out and abs(lift - L.pinion_rp) < 1e-6,
+        f"pinion axis {off:.3f} off the crown centre, at crown radius {r:.2f} "
+        f"(teeth {L.crown_r_in:.1f}..{L.crown_r_out:.1f})")
+    return out
+
+
+def support_report(p: Params) -> list[dict]:
+    """Bearings and stops where position matters, against the rules in Mech."""
+    ins, L, f, m = Insert(p), Layout(p), p.film, p.mech
+    out = []
+    c = (m.shaft_ream_d - m.shaft_d) / 2                  # radial clearance after reaming
+    for j in ins.journals():
+        play, limit = j.radial_play(c), m.play_limit_m * j.module
+        out.append({"part": f"{j.name}_shaft", "ok": play <= limit,
+                    "bore_mm": [round(j.x0, 2), round(j.x1, 2)], "bore_length_mm": round(j.length, 1),
+                    "gear_overhang_mm": round(j.overhang, 1), "radial_play_at_gear_mm": round(play, 3),
+                    "limit_mm": round(limit, 3), "axial_play_mm": 2 * m.axial_gap})
+    # pressure plate on two posts: worst sideways shift of the notches from
+    # translation plus rotation, both within the post clearance
+    shift = m.bore_clear * math.hypot(1, m.plate_half_x / m.post_y)
+    out.append({"part": "pressure_plate", "ok": shift < m.notch_clear,
+                "notch_shift_mm": round(shift, 3), "notch_clear_mm": m.notch_clear})
+    # detent wheel: pin E held on both sides of the wheel
+    y0, y1 = L.detent_pin_y
+    out.append({"part": "detent_wheel", "ok": y0 < L.gear_y0 and y1 > L.gear_y0 + 2.7,
+                "pin_mm": [round(y0, 2), round(y1, 2)], "wheel_mm": [round(L.gear_y0, 2), round(L.gear_y0 + 2.7, 2)]})
+    return out
+
+
+def cassette_report(ins: Insert, body: cq.Workplane) -> dict:
+    """The body never blocks the cassette from above, and the shell turns
+    only a few degrees each way before something stops it."""
+    m = ins.p.mech
+    cas = ins.dummy_cassette()
+    obstacles = [body.val(), ins.rewind_shaft().val()]
+
+    def hits(wp: cq.Workplane) -> bool:
+        return any(overlap(wp.val(), o) > 1e-3 for o in obstacles)
+
+    def stop_deg(sign: int, max_deg: float = 30.0) -> float | None:
+        """Smallest rotation (deg) at which the shell meets something;
+        +1 = clockwise seen from -Y (the advance direction)."""
+        def turned(deg: float) -> cq.Workplane:
+            return cas.rotate((m.cassette_x, 0, m.cassette_z), (m.cassette_x, 1, m.cassette_z), sign * deg)
+        if not hits(turned(max_deg)):
+            return None
+        lo, hi = 0.0, max_deg
+        for _ in range(6):
+            mid = (lo + hi) / 2
+            lo, hi = (lo, mid) if hits(turned(mid)) else (mid, hi)
+        return round(hi, 1)
+
+    clear = not any(hits(cas.translate((0, 0, dz))) for dz in (0.5, 1, 2, 4, 8, 16))
+    cw, ccw = stop_deg(+1), stop_deg(-1)
+    return {"ok": clear and cw is not None and ccw is not None, "clear_from_above": clear,
+            "stop_advance_deg": cw, "stop_rewind_deg": ccw}
 
 
 def layout_report(p: Params) -> dict:
@@ -958,23 +1319,27 @@ def layout_report(p: Params) -> dict:
 
 
 def export_all(out: Path, p: Params = Params()) -> dict:
+    """Write STL per printed part, the STEP assembly (parts, rods, dummies)
+    and report.json with every check."""
     out.mkdir(parents=True, exist_ok=True)
     (out / "stl").mkdir(exist_ok=True)
     for old in (out / "stl").glob("*.stl"):
         old.unlink()
     ins = Insert(p)
-    parts, dummies = ins.printed_parts(), ins.dummies()
+    parts, rods, dummies = ins.printed_parts(), ins.hardware(), ins.dummies()
     for name, wp in parts.items():
         cq.exporters.export(wp, str(out / "stl" / f"{name}.stl"), tolerance=0.01, angularTolerance=0.1)
     assy = cq.Assembly(name="saburo")
     for name, wp in parts.items():
         col = (0.25, 0.25, 0.28) if name == "body" else (0.85, 0.55, 0.15)
         assy.add(wp, name=name, color=cq.Color(*col))
+    for name, wp in rods.items():
+        assy.add(wp, name=name, color=cq.Color(0.7, 0.7, 0.72))
     for name, wp in dummies.items():
         assy.add(wp, name=name, color=cq.Color(0.3, 0.6, 0.9, 0.35))
     assy.save(str(out / "saburo_assembly.step"))
     checked = {k: v for k, v in parts.items() if k != "fork_test"}
-    inter = interference_report({**checked, **dummies})
+    inter = interference_report({**checked, **rods, **dummies})
     # the end plates are meant to wrap the cover ends; everything of the body
     # inside the tunnel (|x| < cover_end_x - plug) must be clear of it
     L = Layout(p)
@@ -982,15 +1347,48 @@ def export_all(out: Path, p: Params = Params()) -> dict:
     v = parts["body"].intersect(inner_zone).val().intersect(dummies["DUMMY_shell_cover"].val()).Volume()
     inter.append({"a": "body (inside tunnel)", "b": "DUMMY_shell_cover", "volume_mm3": round(v, 3),
                   "expected": v < 1e-3})
-    report = {"params": asdict(p), "layout": layout_report(p), "interference": inter}
+    report = {
+        "params": asdict(p),
+        "layout": layout_report(p),
+        "rods": [{"key": r.key, "use": r.use, "length_mm": r.length, "glue": r.glue} for r in ins.rods()],
+        "checks": {
+            "interference": inter,
+            "meshes": mesh_report(p),
+            "supports": support_report(p),
+            "cassette": cassette_report(ins, parts["body"]),
+        },
+    }
     (out / "report.json").write_text(json.dumps(report, indent=2))
     return report
 
 
+def failures(report: dict) -> list[str]:
+    """Names of the checks that failed (empty when all pass)."""
+    c = report["checks"]
+    bad = [f"interference {r['a']} x {r['b']}" for r in c["interference"] if not r["expected"]]
+    bad += [f"mesh {r['pair']}" for r in c["meshes"] if not r["ok"]]
+    bad += [f"support {r['part']}" for r in c["supports"] if not r["ok"]]
+    bad += [] if c["cassette"]["ok"] else ["cassette"]
+    return bad
+
+
 if __name__ == "__main__":
+    import sys
+
     rep = export_all(HERE / "out")
+    c = rep["checks"]
     print(json.dumps(rep["layout"], indent=2))
-    bad = [r for r in rep["interference"] if not r["expected"]]
-    print(f"\nUnexpected interferences: {len(bad)}")
-    for r in rep["interference"]:
-        print(f"  {'ok ' if r['expected'] else '!! '}{r['a']:>18} x {r['b']:<20} {r['volume_mm3']:10.3f}")
+    print("\nInterference (!! = unexpected):")
+    for r in c["interference"]:
+        print(f"  {'ok ' if r['expected'] else '!! '}{r['a']:>20} x {r['b']:<20} {r['volume_mm3']:10.3f}")
+    print("\nGear meshes:")
+    for r in c["meshes"]:
+        print(f"  {'ok ' if r['ok'] else '!! '}{r['pair']:<30} {r['detail']}")
+    print("\nSupports:")
+    for r in c["supports"]:
+        print(f"  {'ok ' if r['ok'] else '!! '}" + ", ".join(f"{k}={v}" for k, v in r.items() if k != "ok"))
+    print(f"\nCassette: {c['cassette']}")
+    print("\nRods: " + ", ".join(f"{r['key']} {r['length_mm']:g} mm" for r in rep["rods"]))
+    bad = failures(rep)
+    print(f"\n{'ALL CHECKS PASS' if not bad else 'FAILED: ' + '; '.join(bad)}")
+    sys.exit(1 if bad else 0)

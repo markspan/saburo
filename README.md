@@ -16,19 +16,39 @@ before printing the whole body.**
 | Function | Implementation |
 |---|---|
 | Frame | Full gate 55.8 x 35 mm, perforations exposed. The shell's own aperture is the mask. A 24 x 54 gate/mask can be added later without changing the insert. |
-| Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17) presses the film onto rails A only, sprung by two printed bows from a carrier bar. |
+| Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17) presses the film onto rails A only, sprung by two printed bows from a carrier bar and located by two posts, so it cannot turn. |
 | Film path | Cassette (+X) -> U-turn idler roller (r 3, behind the film) -> across the gate -> U-turn capstan roller (-X) -> take-up (-X), both spools behind the pressure plate. Rollers touch the film base only. |
 | Metering | The -X U-turn roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film wraps it ~153 deg (1-2 teeth per row engaged) and drives it. A 12:39 spur pair (m0.4) turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the -X end in the perforation rows to clear the teeth. |
 | Advance | Knob on the -X end plate -> 1:1 miter pair (12T m0.6) -> take-up spool. About 1 to 1.6 knob turns per frame. |
-| Rewind | Knob on the +X end plate -> 8T pinion -> 26T crown wheel on the rewind fork. About 3.25 knob turns per spool turn. |
+| Rewind | Knob on the +X end plate -> 8T pinion -> 26T crown wheel on the rewind fork. A crown wheel's teeth are radial, so the pinion sits on the crown's +X radius, the only place where they run along its axis. About 3.25 knob turns per spool turn. |
 | Location in the back | End plates copy the cover's outer outline + 1 mm and carry a groove for the cover's end edge (light trap). The insert slides into the tunnel; the closing door clamps it. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
+## Supports
+
+Every turning part is held radially in two places and stopped axially both
+ways. `python saburo.py` checks the numbers (`checks` in `out/report.json`).
+
+| Part | Radial | Axial |
+|---|---|---|
+| Advance shaft | Ø4.1 reamed bore through the -X end plate and a tube up to the miter, 27.7 mm long. Play at the gear 0.05 mm (limit 0.25 module = 0.15). | Miter back face on the tube end; knob on the end plate. 0.4 mm play. |
+| Rewind shaft | Ø4.1 reamed bore through the +X end plate and a boss, 10.5 mm (the cassette, lip included, must pass the boss on its way in). Play at the pinion 0.12 mm (limit 0.125). | Pinion hub on the boss; knob on the end plate. 0.4 mm play. |
+| Idler, sprocket | Rods A and B in both brackets; the sprocket hub runs in the +Y bracket. | Bracket faces; the sprocket gear sits outside its bracket. |
+| Take-up spool | Rod C through both side walls. | Side walls. |
+| Detent wheel | Pin E in both arms of a yoke. | Yoke arms. |
+| Rewind fork | Pin D in the -Y wall, tines in the spool, whose other end sits in the cradle. | Side wall; spool end. |
+| Pressure plate | Two posts in the carrier: it slides but cannot turn. Notch shift at most 0.36 mm of the 0.8 mm clearance. | Bows; retainer bar. |
+| Cassette | Rides on its own spool (fork and cradle); no saddles, which would over-constrain it. | Turning: the film drags the lip onto a stop bar after 3.8 deg; during rewind it meets the +X end plate after 14.5 deg. |
+
+`python -m pytest tests` runs the fast checks (gear kinematics, bearing play,
+plate rotation, rods) in a couple of seconds.
+
 ## Files
 
-* `saburo.py`: the model. `python saburo.py` rebuilds everything, runs the
-  fit checks and writes `out/`.
+* `saburo.py`: the model. `python saburo.py` rebuilds everything, runs all
+  checks, writes `out/` and exits 1 if a check fails.
+* `tests/`: fast checks for pytest.
 * `render.py`: preview PNGs.
 * `assembly_manual.py` -> `manual/saburo_assembly_manual.pdf`: picture-first
   assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
@@ -41,11 +61,12 @@ About 22 frames per 36-exposure roll.
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
   digitised from the pencil tracing.
 * `measurements.md`: every measured value and how it was taken.
-* `out/saburo_assembly.step`: the assembly, with dummy cassette, full take-up
-  roll and shell/cover obstacle.
+* `out/saburo_assembly.step`: the assembly, with the steel rods, dummy
+  cassette, full take-up roll and shell/cover obstacle.
 * `out/stl/*.stl`: printable parts in assembly coordinates (re-orient in the
   slicer), including `fork_test.stl`.
-* `out/report.json`: parameters, layout and pairwise interference volumes.
+* `out/report.json`: parameters, layout, rods and every check (interference,
+  gear meshes, supports, cassette path and stops).
 
 Coordinates: origin at the aperture centre on the film plane; +X along the film
 towards the cassette, +Y towards the cover hinge (assumed), +Z to the rear.
@@ -64,15 +85,20 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 
 | Item | Qty | Use |
 |---|---|---|
-| 2 mm steel rod | A 41, B 43, C 60, D 4.5, E 5 mm | A idler roller, B capstan roller, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
-| Cyanoacrylate | | Knobs on the D-flat shafts, capstan gear on its hub, retaining washer on the plate post, fork pin in the wall |
+| 2 mm steel rod | A 41, B 42.5, C 59.5, D 4.5, E 7.5 mm | A idler roller, B capstan sprocket, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
+| 4.1 mm drill | | Ream the two knob-shaft bearings after printing |
+| Cyanoacrylate | | Knobs on the D-flats, capstan gear on its hub, retainer bar on the plate posts. Each rod at one end only: A in one bracket, B in the bracket without the hub, C in one side wall, D in the side wall, E in the yoke arm on the film side. Never where a part turns. |
 | Black flock or matte paint | | Inside of the body around the gate |
 
 ## Printing
 
 * PETG with a 0.2 mm nozzle, 0.08 to 0.12 mm layers for gears, rollers and the
   fork. Resin works better for the small gears (m0.45 and m0.5).
-* Body: matte black, standing on one end plate, supports in the groove only.
+* Body: matte black, standing on the -X (advance) end plate. It needs supports
+  under the +X end plate's inner face, the roller brackets, the cassette cradle
+  and the lip stop bar; tree supports reach them through the open rear.
+* Knob shafts standing. Ream both knob-shaft bearings with a 4.1 mm drill from
+  the outside: the bore fit sets the gear play.
 * Pressure plate: face-down on a smooth bed; the bows are arches and need no
   support. The face must be flat to within ~0.05 mm.
 * Print `fork_test.stl` first and try it in a real cassette (see below).
@@ -97,6 +123,9 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 5. Y extent of rails A and B (`Shell.rail_half_len`, assumed 24): the roller
    brackets pass over rail B with 0.5 mm clearance.
 6. Hinge side: confirm the bump on the traced outline is the hinge (sets +Y).
+7. Cassette lip: the stop bar sits 0.5 mm ahead of where the lip meets the
+   shell (lip modelled 8 mm wide, 3.8 mm deep, full length). Check that a real
+   cassette drops in and stops within a few degrees.
 
 ## Known risks
 
@@ -109,3 +138,7 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
   roller for a long time.
 * **Small sprocket teeth** (0.8 mm): print the sprocket in resin, or PETG with
   a 0.2 mm nozzle. Don't force the advance knob past the click.
+* **Rewind pinion play** is the tightest margin (0.12 of 0.125 mm). It needs
+  the reamed bore: each extra 0.05 mm of clearance adds 0.12 mm at the pinion.
+* **Straight crown teeth.** A crown wheel with straight radial teeth is fine for
+  a hand-turned rewind, not for force. Turn the rewind knob gently.

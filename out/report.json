@@ -66,6 +66,9 @@
       "crown_teeth": 26,
       "crown_m": 0.5,
       "pinion_teeth": 8,
+      "pinion_w": 2.4,
+      "tine_len": 2.5,
+      "capstan_hub_r": 1.5,
       "wall": 1.6,
       "end_plate_out": 6.0,
       "plug_depth": 2.5,
@@ -75,7 +78,20 @@
       "shaft_d": 4.0,
       "clearance": 0.3,
       "bore_clear": 0.15,
-      "z_max": 35.6
+      "z_max": 35.6,
+      "shaft_ream_d": 4.1,
+      "bearing_wall": 1.7,
+      "axial_gap": 0.2,
+      "play_limit_m": 0.25,
+      "rewind_hub_r": 2.4,
+      "post_y": 14.0,
+      "post_r": 1.4,
+      "plate_travel": 0.5,
+      "retainer_t": 1.0,
+      "notch_clear": 0.8,
+      "lip_gap": 0.5,
+      "lip_bar_w": 2.5,
+      "lip_bar_z0": 4.0
     }
   },
   "layout": {
@@ -113,64 +129,185 @@
     ],
     "rewind_axis_yz": [
       -22.14,
-      29.1
+      22.6
     ],
     "takeup_full_r": 10.11
   },
-  "interference": [
+  "rods": [
     {
-      "a": "body",
-      "b": "DUMMY_shell_cover",
-      "volume_mm3": 495.383,
-      "expected": true
+      "key": "A",
+      "use": "idler roller",
+      "length_mm": 41.0,
+      "glue": "one bracket"
     },
     {
-      "a": "pressure_plate",
-      "b": "plate_carrier",
-      "volume_mm3": 21.875,
-      "expected": true
+      "key": "B",
+      "use": "capstan sprocket",
+      "length_mm": 42.5,
+      "glue": "the bracket without the hub"
     },
     {
-      "a": "capstan_roller",
-      "b": "DUMMY_tooth_sweep",
-      "volume_mm3": 14.426,
-      "expected": true
+      "key": "C",
+      "use": "take-up spool",
+      "length_mm": 59.5,
+      "glue": "one side wall"
     },
     {
-      "a": "capstan_gear",
-      "b": "detent_wheel",
-      "volume_mm3": 0.019,
-      "expected": true
+      "key": "D",
+      "use": "rewind fork",
+      "length_mm": 4.5,
+      "glue": "the side wall"
     },
     {
-      "a": "takeup_spool",
-      "b": "advance_shaft",
-      "volume_mm3": 0.616,
-      "expected": true
-    },
-    {
-      "a": "takeup_spool",
-      "b": "DUMMY_takeup_full",
-      "volume_mm3": 3687.261,
-      "expected": true
-    },
-    {
-      "a": "rewind_fork",
-      "b": "rewind_shaft",
-      "volume_mm3": 1.407,
-      "expected": true
-    },
-    {
-      "a": "rewind_fork",
-      "b": "DUMMY_cassette",
-      "volume_mm3": 22.515,
-      "expected": true
-    },
-    {
-      "a": "body (inside tunnel)",
-      "b": "DUMMY_shell_cover",
-      "volume_mm3": 0.0,
-      "expected": true
+      "key": "E",
+      "use": "detent wheel",
+      "length_mm": 7.5,
+      "glue": "the yoke arm on the film side"
     }
-  ]
+  ],
+  "checks": {
+    "interference": [
+      {
+        "a": "body",
+        "b": "DUMMY_shell_cover",
+        "volume_mm3": 495.383,
+        "expected": true
+      },
+      {
+        "a": "pressure_plate",
+        "b": "plate_carrier",
+        "volume_mm3": 21.875,
+        "expected": true
+      },
+      {
+        "a": "capstan_roller",
+        "b": "DUMMY_tooth_sweep",
+        "volume_mm3": 14.426,
+        "expected": true
+      },
+      {
+        "a": "capstan_gear",
+        "b": "detent_wheel",
+        "volume_mm3": 0.019,
+        "expected": true
+      },
+      {
+        "a": "takeup_spool",
+        "b": "DUMMY_takeup_full",
+        "volume_mm3": 3687.261,
+        "expected": true
+      },
+      {
+        "a": "advance_shaft",
+        "b": "knob_advance",
+        "volume_mm3": 2.277,
+        "expected": true
+      },
+      {
+        "a": "rewind_fork",
+        "b": "rewind_shaft",
+        "volume_mm3": 0.069,
+        "expected": true
+      },
+      {
+        "a": "rewind_fork",
+        "b": "DUMMY_cassette",
+        "volume_mm3": 22.515,
+        "expected": true
+      },
+      {
+        "a": "rewind_shaft",
+        "b": "knob_rewind",
+        "volume_mm3": 2.277,
+        "expected": true
+      },
+      {
+        "a": "rod_C",
+        "b": "DUMMY_takeup_full",
+        "volume_mm3": 109.956,
+        "expected": true
+      },
+      {
+        "a": "rod_D",
+        "b": "DUMMY_cassette",
+        "volume_mm3": 1.1,
+        "expected": true
+      },
+      {
+        "a": "body (inside tunnel)",
+        "b": "DUMMY_shell_cover",
+        "volume_mm3": 0.0,
+        "expected": true
+      }
+    ],
+    "meshes": [
+      {
+        "pair": "capstan_gear / detent_wheel",
+        "ok": true,
+        "detail": "centre distance 10.200 (nominal 10.200)"
+      },
+      {
+        "pair": "advance_shaft / takeup_spool",
+        "ok": true,
+        "detail": "cone apexes 0.0000 apart"
+      },
+      {
+        "pair": "rewind_shaft / rewind_fork",
+        "ok": true,
+        "detail": "pinion axis 0.000 off the crown centre, at crown radius 6.40 (teeth 5.3..7.5)"
+      }
+    ],
+    "supports": [
+      {
+        "part": "advance_shaft",
+        "ok": true,
+        "bore_mm": [
+          -43.45,
+          -15.8
+        ],
+        "bore_length_mm": 27.7,
+        "gear_overhang_mm": 0.9,
+        "radial_play_at_gear_mm": 0.053,
+        "limit_mm": 0.15,
+        "axial_play_mm": 0.4
+      },
+      {
+        "part": "rewind_shaft",
+        "ok": true,
+        "bore_mm": [
+          32.99,
+          43.45
+        ],
+        "bore_length_mm": 10.5,
+        "gear_overhang_mm": 7.6,
+        "radial_play_at_gear_mm": 0.123,
+        "limit_mm": 0.125,
+        "axial_play_mm": 0.4
+      },
+      {
+        "part": "pressure_plate",
+        "ok": true,
+        "notch_shift_mm": 0.356,
+        "notch_clear_mm": 0.8
+      },
+      {
+        "part": "detent_wheel",
+        "ok": true,
+        "pin_mm": [
+          18.0,
+          25.7
+        ],
+        "wheel_mm": [
+          20.7,
+          23.4
+        ]
+      }
+    ],
+    "cassette": {
+      "ok": true,
+      "clear_from_above": true,
+      "stop_advance_deg": 3.8,
+      "stop_rewind_deg": 14.5
+    }
+  }
 }

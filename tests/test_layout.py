@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Fast checks of the Saburo layout and supports: numbers only, no CAD
+booleans, a few seconds. The geometric checks (interference, cassette
+path and stops) run with ``python saburo.py``, which exits 1 on failure."""
+from dataclasses import replace
+
+import pytest
+
+from saburo import Insert, Layout, Params, mesh_report, support_report
+
+P = Params()
+L = Layout(P)
+
+
+def test_one_click_is_one_frame():
+    assert L.detent_teeth == 39
+    assert L.frame_pitch == pytest.approx(61.75)
+
+
+def test_sprocket_wrap_engages_teeth():
+    assert L.film_path()[1] > 150
+
+
+@pytest.mark.parametrize("r", mesh_report(P), ids=lambda r: r["pair"])
+def test_gear_pair_can_mesh(r):
+    assert r["ok"], r["detail"]
+
+
+def test_mesh_check_catches_a_crossed_pinion(monkeypatch):
+    """v1 had the pinion on top of the crown (axis tangent, teeth crossed
+    at 90 degrees): the check must reject that layout."""
+    monkeypatch.setattr(Layout, "rewind_axis", property(
+        lambda self: (-22.14, self.p.mech.cassette_z + self.crown_rp)))
+    crown = next(r for r in mesh_report(P) if r["pair"].startswith("rewind"))
+    assert not crown["ok"]
+
+
+@pytest.mark.parametrize("r", support_report(P), ids=lambda r: r["part"])
+def test_support_within_limits(r):
+    assert r["ok"], r
+
+
+def test_rewind_bearing_needs_reaming():
+    """Unreamed (0.15 mm clearance) the rewind pinion has too much play."""
+    loose = replace(P, mech=replace(P.mech, shaft_ream_d=P.mech.shaft_d + 0.3))
+    rewind = next(r for r in support_report(loose) if r["part"] == "rewind_shaft")
+    assert not rewind["ok"]
+
+
+def test_every_rod_has_a_length_and_one_glue_spot():
+    rods = Insert(P).rods()
+    assert [r.key for r in rods] == list("ABCDE")
+    for r in rods:
+        assert r.length > 0 and r.glue

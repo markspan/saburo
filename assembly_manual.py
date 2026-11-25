@@ -32,7 +32,7 @@ from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 import cadquery as cq
 
 from drawings import _discretise
-from saburo import Insert, Layout, Params
+from saburo import Insert, Params, Rod
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "manual"
@@ -180,35 +180,6 @@ def add(a, b, k=1.0):
 
 
 # --------------------------------------------------------------------------- #
-# Hardware
-# --------------------------------------------------------------------------- #
-
-
-@dataclass
-class Rod:
-    key: str
-    length: float
-    use: str
-
-
-def rods(ins: Insert) -> list[Rod]:
-    """Ø2 steel rod pieces, lengths taken from the model (rounded up to 0.5)."""
-    L, s, m, f = ins.L, ins.p.shell, ins.p.mech, ins.p.film
-
-    def r(x):
-        return math.ceil(x * 2) / 2
-
-    wall_out = lambda side, z: s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)  # noqa: E731
-    return [
-        Rod("A", r(2 * L.bracket_y1), "idler roller"),
-        Rod("B", r(L.bracket_y1 + L.gear_y0 + 1.5), "capstan roller"),
-        Rod("C", r(wall_out(+1, m.takeup_z) - wall_out(-1, m.takeup_z)), "take-up spool"),
-        Rod("D", r(abs(wall_out(-1, m.cassette_z) - (L.crown_face_y + 0.5))), "rewind fork pin"),
-        Rod("E", 5.0, "detent wheel pin"),
-    ]
-
-
-# --------------------------------------------------------------------------- #
 # Pages
 # --------------------------------------------------------------------------- #
 
@@ -270,9 +241,11 @@ def parts_page(pdf, ins, parts, rodlist):
     pg.text(hx + 16, y - 9, "CA glue", size=8)
     pg.ax.add_patch(Rectangle((hx, y - 22), 12, 1.6, fc="0.4", lw=0))
     pg.text(hx + 16, y - 22, "Ø2 drill (clean holes)", size=8)
-    pg.ax.plot([hx, hx + 4, hx + 8], [y - 32, y - 28, y - 32], color="k", lw=1.2)
-    pg.ax.plot([hx + 1, hx + 7], [y - 34, y - 34], color="k", lw=1.2)
-    pg.text(hx + 16, y - 33, "side cutter (rod)", size=8)
+    pg.ax.add_patch(Rectangle((hx, y - 31.4), 12, 2.4, fc="0.4", lw=0))
+    pg.text(hx + 16, y - 31, "Ø4.1 drill (ream both knob bearings)", size=8)
+    pg.ax.plot([hx, hx + 4, hx + 8], [y - 42, y - 38, y - 42], color="k", lw=1.2)
+    pg.ax.plot([hx + 1, hx + 7], [y - 44, y - 44], color="k", lw=1.2)
+    pg.text(hx + 16, y - 43, "side cutter (rod)", size=8)
     pg.save(pdf)
 
 
@@ -417,35 +390,36 @@ def finish_page(pdf, ins, parts, n):
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     ins = Insert(Params())
-    L, m = ins.L, ins.p.mech
     parts = ins.printed_parts()
-    rodlist = rods(ins)
+    rodlist = ins.rods()
     rodmap = {r.key: r.length for r in rodlist}
-    rx, rz = L.roller_c
-    s = ins.p.shell
-    wall = lambda side, z: s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)  # noqa: E731
+    rod = {r.key: r for r in rodlist}
+
+    def place(r: Rod, explode: tuple) -> tuple:
+        return (r.key, (r.x, r.y0, r.y1, r.z), explode)
 
     steps = [
-        Step(1, REAR, [("idler_roller", (0, 0, 22))],
-             rods=[("A", (rx, -L.bracket_y1, L.bracket_y1, rz), (0, 40, 0))],
-             caption="Idler roller between the brackets, rod A through brackets and roller."),
+        Step(1, REAR, [("idler_roller", (0, 0, 22))], rods=[place(rod["A"], (0, 40, 0))],
+             caption="Idler roller between the brackets, rod A through both. Glue the rod in one bracket only.",
+             glue=True),
         Step(2, REAR, [("capstan_roller", (0, 0, 22)), ("capstan_gear", (0, 26, 8))],
-             rods=[("B", (L.capstan_c[0], -L.bracket_y1, L.gear_y0 + 1.5, L.capstan_c[1]), (0, 44, 0))],
-             caption="Hub through the bracket, rod B, then glue the gear onto the hub. No glue on the rod.",
-             glue=True),
-        Step(3, REAR, [("detent_wheel", (0, 0, 20))],
-             rods=[("E", (L.detent_c[0], L.gear_y0, L.gear_y0 + 5.0, L.detent_c[1]), (0, 22, 0))],
-             caption="Detent wheel on pin E; it meshes with the sprocket gear, the notch faces the pawl."),
+             rods=[place(rod["B"], (0, 44, 0))],
+             caption="Hub through the bracket, rod B in from the other side. "
+                     "Glue rod B in its bracket and the gear on the hub, nowhere else.", glue=True),
+        Step(3, REAR, [("detent_wheel", (0, 0, 20))], rods=[place(rod["E"], (0, -22, 0))],
+             caption="Wheel between the two arms, pin E in from the film side until it stops. "
+                     "Glue it in the near arm. The wheel meshes with the sprocket gear.", glue=True),
         Step(4, REAR, [("advance_shaft", (26, 0, 18)), ("takeup_spool", (0, 0, 34)), ("knob_advance", (-22, 0, 0))],
-             rods=[("C", (m.takeup_x, wall(-1, m.takeup_z), wall(+1, m.takeup_z), m.takeup_z), (0, 60, 0))],
-             caption="Shaft from the inside out, spool in, rod C through both walls, glue the knob on the flat.",
-             glue=True),
-        Step(5, REAR, [("rewind_fork", (0, 0, 30)), ("rewind_shaft", (-24, 0, 18)), ("knob_rewind", (22, 0, 0))],
-             rods=[("D", (m.cassette_x, wall(-1, m.cassette_z), L.crown_face_y + 0.5, m.cassette_z), (0, -30, 0))],
-             caption="Fork on pin D (glue the pin in the wall only), shaft from the inside out, glue the knob.",
+             rods=[place(rod["C"], (0, 60, 0))],
+             caption="Ream the bearing with the 4.1 drill. Shaft in from the inside, spool in,\n"
+                     "rod C through both walls (glue it in one wall), knob glued on the flat.", glue=True),
+        Step(5, REAR, [("rewind_shaft", (-24, 0, 18)), ("rewind_fork", (-8, 0, 30)), ("knob_rewind", (22, 0, 0))],
+             rods=[place(rod["D"], (0, -30, 0))],
+             caption="Ream the bearing. Shaft in from the inside until its hub stops. Fork in beside the pinion,\n"
+                     "slide it into mesh, pin D through the wall into the fork (glue in the wall). Knob on the flat.",
              glue=True),
         Step(6, FRONT, [("pressure_plate", (0, 0, -26)), ("plate_carrier", (0, 0, -12)), ("plate_retainer", (0, 0, 6))],
-             caption="Post through the carrier, glue the washer on the post (not on the carrier), "
+             caption="Both posts through the carrier, glue the bar on the posts (not on the carrier), "
                      "carrier tabs into the wall pockets.", glue=True),
     ]
     order = ["body"]
