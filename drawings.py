@@ -106,7 +106,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
     m = p.mech
     L = Layout(p)
     spur_cap = Gear("spur", m.roller_gear_teeth, m.roller_gear_m, 1.5, "detent wheel")
-    spur_det = Gear("spur", L.detent_teeth, m.roller_gear_m, 1.5, "capstan roller")
+    spur_det = Gear("spur", L.detent_teeth, m.roller_gear_m, 1.5, "capstan gear")
     miter = Gear("miter 1:1", m.miter_teeth, m.miter_m, m.miter_face)
     crown = Gear("crown", m.crown_teeth, m.crown_m, 2.2, "rewind pinion")
     pinion = Gear("spur pinion", m.pinion_teeth, m.crown_m, 2.4, "crown wheel on rewind fork")
@@ -120,9 +120,11 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Print face-down on a smooth bed. Face flat within 0.05.",
             "Bows are arches: no support needed.", "Matte black."]),
         "plate_carrier": Meta("Pressure plate carrier", notes=["End tabs push into the side-wall pockets."]),
-        "capstan_roller": Meta("Capstan roller (metering)", material="PETG or resin",
-                               notes=["Runs on Ø2 steel rod; hub runs in the +Y bracket.",
-                                      "Roller surface Ø6.00: sets the frame pitch, print accurately."]),
+        "capstan_roller": Meta("Capstan sprocket (metering)", material="resin (or PETG, 0.2 mm nozzle)",
+                               notes=["4 teeth per perforation row, 0.8 high, 1.5 x 2.2 at the base.",
+                                      "Tooth rows centred 13.84 either side of the roller centre (27.68 apart).",
+                                      "Runs on Ø2 steel rod; hub runs in the +Y bracket.",
+                                      "Tooth spacing sets the frame pitch: print accurately."]),
         "capstan_gear": Meta("Capstan gear", material="PETG or resin",
                              notes=["Glued onto the capstan hub after the hub is through the bracket.",
                                     "Keep glue off the rod."], gears=[spur_cap]),

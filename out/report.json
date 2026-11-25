@@ -24,6 +24,8 @@
       "width": 35.0,
       "thickness": 0.13,
       "roll_length": 1600.0,
+      "perf_pitch": 4.75,
+      "perf_row_y": 13.84,
       "cassette_r": 12.55,
       "cassette_half_len": 19.25,
       "spindle_len": 5.3,
@@ -35,22 +37,27 @@
       "mouth_width": 8.0
     },
     "mech": {
-      "frame_pitch_target": 61.0,
+      "frame_perfs": 13,
       "roller_r": 3.0,
-      "roller_gear_teeth": 10,
-      "roller_gear_m": 0.45,
-      "detent_teeth": 0,
-      "detent_angle_deg": 45.0,
+      "sprocket_teeth": 4,
+      "tooth_h": 0.8,
+      "tooth_w": 1.5,
+      "tooth_wy": 2.2,
+      "tooth_clear_b": 0.2,
+      "roller_gear_teeth": 12,
+      "roller_gear_m": 0.4,
+      "detent_angle_deg": 40.0,
       "plate_half_x": 30.1,
       "plate_half_y": 17.0,
+      "plate_notch_x": 28.4,
       "plate_t": 1.2,
       "bow_preload": 0.6,
       "carrier_z0": 7.0,
       "carrier_t": 2.5,
       "cassette_x": 19.0,
       "cassette_z": 22.6,
-      "takeup_x": -17.0,
-      "takeup_z": 20.5,
+      "takeup_x": -12.0,
+      "takeup_z": 17.0,
       "takeup_core_r": 6.0,
       "takeup_half_len": 17.8,
       "miter_m": 0.6,
@@ -86,9 +93,14 @@
       55.8,
       35.0
     ],
-    "frame_pitch_mm": 61.63,
-    "capstan_circumference_mm": 19.258,
-    "detent_teeth": 32,
+    "frame_pitch_mm": 61.75,
+    "sprocket_pitch_r": 3.024,
+    "sprocket_wrap_deg": 152.6,
+    "capstan_centre": [
+      -32.54,
+      4.06
+    ],
+    "detent_teeth": 39,
     "frames_per_36exp": 22,
     "roller_centre": [
       33.15,
@@ -97,7 +109,7 @@
     "back_run_z": 6.46,
     "advance_axis_yz": [
       -22.0,
-      20.5
+      17.0
     ],
     "rewind_axis_yz": [
       -22.14,
@@ -119,9 +131,15 @@
       "expected": true
     },
     {
+      "a": "capstan_roller",
+      "b": "DUMMY_tooth_sweep",
+      "volume_mm3": 14.426,
+      "expected": true
+    },
+    {
       "a": "capstan_gear",
       "b": "detent_wheel",
-      "volume_mm3": 0.395,
+      "volume_mm3": 0.019,
       "expected": true
     },
     {

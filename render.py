@@ -48,8 +48,6 @@ ax.set_title("Saburo v1, rear 3/4 view (body translucent, blue = dummy cassette)
 fig.tight_layout(); fig.savefig(OUT / "preview_iso.png"); plt.close(fig)
 
 # ---- XZ sections ------------------------------------------------------------------
-rx, rz = L.roller_c
-r = p.mech.roller_r + p.film.thickness / 2
 fig, axs = plt.subplots(2, 1, figsize=(11, 10), dpi=130)
 for ax, y, title in zip(axs, (0.0, -22.0), ("film path, y = 0", "gear trains, y = -22")):
     for name, m in meshes.items():
@@ -61,14 +59,8 @@ for ax, y, title in zip(axs, (0.0, -22.0), ("film path, y = 0", "gear trains, y 
                     alpha=0.25 if name.startswith("DUMMY_shell") else (0.45 if name.startswith("DUMMY_t") else 0.9),
                     lw=0.3, ec="k")
     if y == 0.0:
-        th_r = np.linspace(-math.pi / 2, math.pi / 2, 30)
-        th_l = np.linspace(math.pi / 2, 3 * math.pi / 2, 30)
-        g = dict(c="lime", lw=1.4)
-        ax.plot([-rx, rx], [0.065, 0.065], **g)
-        ax.plot(rx + r * np.cos(th_r), rz + r * np.sin(th_r), **g)
-        ax.plot(-rx + r * np.cos(th_l), rz + r * np.sin(th_l), **g)
-        ax.plot([rx, p.mech.cassette_x + 9], [L.back_run_z, L.back_run_z + 2.5], **g)
-        ax.plot([-rx, p.mech.takeup_x - 4], [L.back_run_z, p.mech.takeup_z - p.mech.takeup_core_r], **g)
+        fp, _ = L.film_path()
+        ax.plot([q[0] for q in fp], [q[1] for q in fp], c="lime", lw=1.4)
     ax.axhline(0, c="grey", lw=0.5, ls=":")
     ax.set_aspect("equal"); ax.set_xlim(-48, 48); ax.set_ylim(-3, 46)
     ax.set_title(f"XZ section, {title} (green: film; red: shell and cover)")

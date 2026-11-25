@@ -18,7 +18,7 @@ before printing the whole body.**
 | Frame | Full gate 55.8 x 35 mm, perforations exposed. The shell's own aperture is the mask. A 24 x 54 gate/mask can be added later without changing the insert. |
 | Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17) presses the film onto rails A only, sprung by two printed bows from a carrier bar. |
 | Film path | Cassette (+X) -> U-turn idler roller (r 3, behind the film) -> across the gate -> U-turn capstan roller (-X) -> take-up (-X), both spools behind the pressure plate. Rollers touch the film base only. |
-| Metering | The -X U-turn roller is a capstan (180 deg wrap). 10:32 spur pair to a detent wheel: one click per frame, pitch 61.6 mm (55.8 frame + 5.8 gap). |
+| Metering | The -X U-turn roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film wraps it ~153 deg (1-2 teeth per row engaged) and drives it. A 12:39 spur pair (m0.4) turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the -X end in the perforation rows to clear the teeth. |
 | Advance | Knob on the -X end plate -> 1:1 miter pair (12T m0.6) -> take-up spool. About 1 to 1.6 knob turns per frame. |
 | Rewind | Knob on the +X end plate -> 8T pinion -> 26T crown wheel on the rewind fork. About 3.25 knob turns per spool turn. |
 | Location in the back | End plates copy the cover's outer outline + 1 mm and carry a groove for the cover's end edge (light trap). The insert slides into the tunnel; the closing door clamps it. No lock features. |
@@ -64,7 +64,7 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 
 | Item | Qty | Use |
 |---|---|---|
-| 2 mm steel rod | A 41, B 43, C 59.5, D 4.5, E 5 mm | A idler roller, B capstan roller, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
+| 2 mm steel rod | A 41, B 43, C 60, D 4.5, E 5 mm | A idler roller, B capstan roller, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
 | Cyanoacrylate | | Knobs on the D-flat shafts, capstan gear on its hub, retaining washer on the plate post, fork pin in the wall |
 | Black flock or matte paint | | Inside of the body around the gate |
 
@@ -107,6 +107,5 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 * **Tight U-turns.** The film bends at r = 3 mm at both ends. This is tighter
   than a typical take-up core; expect some curl on frames left sitting on a
   roller for a long time.
-* **Capstan metering** relies on friction. With a 180 deg wrap it should not
-  slip, but check the frame spacing on a test roll and tune
-  `Mech.frame_pitch_target` or `Mech.roller_r` if needed.
+* **Small sprocket teeth** (0.8 mm): print the sprocket in resin, or PETG with
+  a 0.2 mm nozzle. Don't force the advance knob past the click.

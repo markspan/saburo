@@ -33,9 +33,12 @@ Design (all manual, no camera coupling)
 * At each X end the film makes a tight U-turn (r = 3 mm) around a roller that
   sits behind the film, so only the film base touches it, and runs back
   inward behind the pressure plate to the cassette (+X) and take-up (-X).
-* Metering: the -X U-turn roller is a friction capstan (180 deg wrap). Through
-  a 10:32 spur pair it turns a detent wheel once per frame (one click).
-  A toothed sprocket cannot be used here: its teeth would hit rail B.
+* Metering: the -X U-turn roller is a 4-tooth sprocket engaging both
+  perforation rows (~153 deg wrap: 1-2 teeth engaged per row; the film
+  drives it, so the load is only the detent). It sits ~1 mm higher than a plain roller so
+  a tooth at the bottom of the turn clears rail B. A 12:39 spur pair turns the
+  detent wheel once per 13 perforations (61.75 mm): one click per frame,
+  positive and slip-free.
 * Advance: knob on the -X end plate -> 1:1 miter pair -> take-up spool.
 * Rewind: knob on the +X end plate -> pinion -> crown wheel on the rewind fork,
   which engages the cassette spool. (A miter pair does not fit: there is no
@@ -102,6 +105,8 @@ class Film:
     width: float = 35.0
     thickness: float = 0.13
     roll_length: float = 1600.0
+    perf_pitch: float = 4.75
+    perf_row_y: float = 13.84          # perforation row centre (rows 24.89 apart, inner edges)
     cassette_r: float = 12.55          # 25.1 mm shell
     cassette_half_len: float = 19.25
     spindle_len: float = 5.3
@@ -117,22 +122,27 @@ class Film:
 class Mech:
     """Insert mechanism (free design choices)."""
 
-    frame_pitch_target: float = 61.0   # 55.8 frame + ~5 mm gap
-    roller_r: float = 3.0              # U-turn rollers (film bend radius)
-    roller_gear_teeth: int = 10
-    roller_gear_m: float = 0.45
-    detent_teeth: int = 0              # 0 = derive from frame_pitch_target
-    detent_angle_deg: float = 45.0
+    frame_perfs: int = 13              # 13 x 4.75 = 61.75 mm pitch: 55.8 frame + 5.95 gap
+    roller_r: float = 3.0              # idler U-turn roller (film bend radius)
+    sprocket_teeth: int = 4            # capstan sprocket, per perforation row
+    tooth_h: float = 0.8               # radial height above the hub
+    tooth_w: float = 1.5               # along the film at the base (perforation 1.98)
+    tooth_wy: float = 2.2              # across the film at the base (perforation 2.79)
+    tooth_clear_b: float = 0.2         # tooth tip above rail B at the bottom of the turn
+    roller_gear_teeth: int = 12        # capstan gear; detent = 12 * 13 / 4 = 39
+    roller_gear_m: float = 0.4
+    detent_angle_deg: float = 40.0
     plate_half_x: float = 30.1
     plate_half_y: float = 17.0
+    plate_notch_x: float = 28.4        # plate stops here in the perforation rows (-X end)
     plate_t: float = 1.2
     bow_preload: float = 0.6
     carrier_z0: float = 7.0
     carrier_t: float = 2.5
     cassette_x: float = 19.0
     cassette_z: float = 22.6
-    takeup_x: float = -17.0
-    takeup_z: float = 20.5
+    takeup_x: float = -12.0          # low and inward: maximises sprocket wrap (~153 deg)
+    takeup_z: float = 17.0
     takeup_core_r: float = 6.0
     takeup_half_len: float = 17.8
     miter_m: float = 0.6
@@ -247,30 +257,112 @@ class Layout:
     def back_run_z(self) -> float:
         return self.roller_c[1] + self.p.mech.roller_r + self.p.film.thickness
 
-    # metering ---------------------------------------------------------------
+    # metering: toothed capstan sprocket --------------------------------------
     @property
-    def capstan_circ(self) -> float:
-        r = self.p.mech.roller_r + self.p.film.thickness / 2
-        return 2 * math.pi * r
+    def sprocket_rp(self) -> float:
+        """Pitch radius: one turn = sprocket_teeth perforations (film neutral axis)."""
+        return self.p.mech.sprocket_teeth * self.p.film.perf_pitch / (2 * math.pi)
+
+    @property
+    def sprocket_rhub(self) -> float:
+        return self.sprocket_rp - self.p.film.thickness / 2
+
+    @property
+    def sprocket_tip_r(self) -> float:
+        return self.sprocket_rhub + self.p.mech.tooth_h
+
+    @property
+    def capstan_c(self) -> tuple[float, float]:
+        """-X sprocket centre (x is negative). Raised so a tooth at the bottom
+        of the turn clears rail B; pulled in so a tooth at the outer side
+        clears the shell wall."""
+        s, m = self.p.shell, self.p.mech
+        z = s.outer_rail_step + m.tooth_clear_b + self.sprocket_tip_r
+        x = s.wall_x - 0.25 - self.sprocket_tip_r
+        return (-x, z)
 
     @property
     def detent_teeth(self) -> int:
         m = self.p.mech
-        if m.detent_teeth:
-            return m.detent_teeth
-        return round(m.frame_pitch_target / self.capstan_circ * m.roller_gear_teeth)
+        n = m.roller_gear_teeth * m.frame_perfs / m.sprocket_teeth
+        assert abs(n - round(n)) < 1e-9, "roller_gear_teeth * frame_perfs must be divisible by sprocket_teeth"
+        return int(round(n))
 
     @property
     def frame_pitch(self) -> float:
-        return self.capstan_circ * self.detent_teeth / self.p.mech.roller_gear_teeth
+        return self.p.mech.frame_perfs * self.p.film.perf_pitch
 
     @property
     def detent_c(self) -> tuple[float, float]:
         m = self.p.mech
         d = m.roller_gear_m * (m.roller_gear_teeth + self.detent_teeth) / 2
         a = math.radians(m.detent_angle_deg)
-        rx, rz = self.roller_c
-        return (-rx + d * math.sin(a), rz + d * math.cos(a))
+        cx, cz = self.capstan_c
+        return (cx + d * math.sin(a), cz + d * math.cos(a))
+
+    # film path ------------------------------------------------------------------
+    def film_path(self, n_arc: int = 24) -> tuple[list[tuple[float, float]], float]:
+        """Film centreline in the XZ plane, cassette mouth -> idler -> gate ->
+        sprocket -> take-up core, as (x, z) points; plus the sprocket wrap
+        angle in degrees.
+
+        Built from belt tangents: each pulley is (centre, radius, s) with s = +1
+        for counter-clockwise travel around it and -1 for clockwise (seen with
+        +X right and +Z up). Points are pulleys of radius 0.
+        """
+        f, m = self.p.film, self.p.mech
+        t2 = f.thickness / 2
+        cx, cz = m.cassette_x, m.cassette_z
+        ix, iz = self.roller_c
+        ang = math.atan2(self.back_run_z + 2 - cz, ix - 2 - cx)
+        mouth = (cx + (f.cassette_r + f.mouth_depth) * math.cos(ang), cz + (f.cassette_r + f.mouth_depth) * math.sin(ang))
+        a_edge = self.p.shell.inner_rail_x + self.p.shell.inner_rail_w / 2
+        pulleys = [
+            (mouth, 0.0, 1),
+            ((ix, iz), m.roller_r + t2, -1),
+            ((a_edge, t2), 0.0, 1),
+            ((-a_edge, t2), 0.0, 1),
+            (self.capstan_c, self.sprocket_rhub + t2, -1),
+            ((m.takeup_x, m.takeup_z), m.takeup_core_r + t2, +1),
+        ]
+
+        def tangent(p1, p2):
+            (c1, r1, s1), (c2, r2, s2) = p1, p2
+            dx, dz = c2[0] - c1[0], c2[1] - c1[1]
+            dist = math.hypot(dx, dz)
+            k = s2 * r2 - s1 * r1
+            base = math.atan2(dz, dx)
+            best = None
+            for sign in (1, -1):
+                phi = base + sign * math.acos(max(-1.0, min(1.0, k / dist)))
+                left = (math.cos(phi), math.sin(phi))
+                q1 = (c1[0] - s1 * r1 * left[0], c1[1] - s1 * r1 * left[1])
+                q2 = (c2[0] - s2 * r2 * left[0], c2[1] - s2 * r2 * left[1])
+                u = (left[1], -left[0])                     # travel direction
+                if (q2[0] - q1[0]) * u[0] + (q2[1] - q1[1]) * u[1] > 0:
+                    best = (q1, q2)
+            return best
+
+        segs = [tangent(pulleys[i], pulleys[i + 1]) for i in range(len(pulleys) - 1)]
+        pts = [segs[0][0]]
+        wrap_sprocket = 0.0
+        for i, (q1, q2) in enumerate(segs):
+            if i > 0:                                   # arc on pulley i from previous exit to this entry
+                (c, r, sgn) = pulleys[i]
+                if r > 0:
+                    a0 = math.atan2(pts[-1][1] - c[1], pts[-1][0] - c[0])
+                    a1 = math.atan2(q1[1] - c[1], q1[0] - c[0])
+                    sweep = (a1 - a0) % (2 * math.pi) if sgn > 0 else -((a0 - a1) % (2 * math.pi))
+                    if i == 4:
+                        wrap_sprocket = abs(math.degrees(sweep))
+                    pts += [(c[0] + r * math.cos(a0 + sweep * k / n_arc), c[1] + r * math.sin(a0 + sweep * k / n_arc))
+                            for k in range(1, n_arc + 1)]
+            pts.append(q2)
+        c, r, _ = pulleys[-1]                            # a quarter turn on the take-up core
+        a0 = math.atan2(pts[-1][1] - c[1], pts[-1][0] - c[0])
+        pts += [(c[0] + r * math.cos(a0 + math.pi / 2 * k / 8), c[1] + r * math.sin(a0 + math.pi / 2 * k / 8))
+                for k in range(1, 9)]
+        return pts, wrap_sprocket
 
     @property
     def gear_y0(self) -> float:
@@ -479,24 +571,36 @@ class Insert:
 
     # ---- film path ----------------------------------------------------------
     def roller(self, side: int) -> cq.Workplane:
-        """U-turn roller. side=-1 is the metering capstan with its gear."""
+        """U-turn roller. side=+1: plain idler. side=-1: the metering capstan,
+        a sprocket with ``sprocket_teeth`` teeth in each perforation row."""
         L, f, m = self.L, self.p.film, self.p.mech
-        rx, rz = L.roller_c
-        x = side * rx
-        r = cyl_y(m.roller_r, -L.bracket_y0 + 0.3, L.bracket_y0 - 0.3, x, rz)
-        if side < 0:
-            # hub runs through the +Y bracket; the gear is glued on afterwards
-            # (a one-piece roller+gear could not pass the bracket)
-            hub = cyl_y(self.CAPSTAN_HUB_R, L.bracket_y0 - 0.3, L.gear_y0 + 1.5, x, rz)
-            r = r.union(hub)
-        return r.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -40, 40, x, rz))
+        if side > 0:
+            rx, rz = L.roller_c
+            r = cyl_y(m.roller_r, -L.bracket_y0 + 0.3, L.bracket_y0 - 0.3, rx, rz)
+            return r.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -40, 40, rx, rz))
+        cx, cz = L.capstan_c
+        rh = L.sprocket_rhub
+        r = cyl_y(rh, -L.bracket_y0 + 0.3, L.bracket_y0 - 0.3, cx, cz)
+        # teeth: tapered blocks, base sunk 0.2 into the hub
+        tooth = (cq.Workplane("XY").rect(m.tooth_w, m.tooth_wy).workplane(offset=m.tooth_h + 0.2)
+                 .rect(m.tooth_w - 0.5, m.tooth_wy - 0.4).loft(ruled=True).translate((0, 0, rh - 0.2)))
+        for row in (-1, 1):
+            for i in range(m.sprocket_teeth):
+                ang = 360 * i / m.sprocket_teeth + 45.0     # no tooth straight down at rest
+                r = r.union(tooth.rotate((0, 0, 0), (0, 1, 0), ang)
+                            .translate((cx, row * f.perf_row_y, cz)))
+        # hub runs through the +Y bracket; the gear is glued on afterwards
+        # (a one-piece sprocket+gear could not pass the bracket)
+        hub = cyl_y(self.CAPSTAN_HUB_R, L.bracket_y0 - 0.3, L.gear_y0 + 1.5, cx, cz)
+        r = r.union(hub)
+        return r.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -40, 40, cx, cz))
 
     def capstan_gear(self) -> cq.Workplane:
         """Spur gear glued onto the capstan hub, outboard of the +Y bracket."""
         L, m = self.L, self.p.mech
-        rx, rz = L.roller_c
-        g = axis_y(spur_gear(m.roller_gear_teeth, m.roller_gear_m, 1.5), +1, -rx, L.gear_y0, rz)
-        return g.cut(cyl_y(self.CAPSTAN_HUB_R + 0.02, L.gear_y0 - 1, L.gear_y0 + 3, -rx, rz))
+        cx, cz = L.capstan_c
+        g = axis_y(spur_gear(m.roller_gear_teeth, m.roller_gear_m, 1.5), +1, cx, L.gear_y0, cz)
+        return g.cut(cyl_y(self.CAPSTAN_HUB_R + 0.02, L.gear_y0 - 1, L.gear_y0 + 3, cx, cz))
 
     def detent_wheel(self) -> cq.Workplane:
         L, m = self.L, self.p.mech
@@ -516,6 +620,11 @@ class Insert:
         L, m = self.L, self.p.mech
         hx, hy = m.plate_half_x, m.plate_half_y
         plate = box(-hx, hx, -hy, hy, L.plate_z0, L.plate_z1).edges("|Z").fillet(1.0)
+        # notches at the -X end in both perforation rows, clear of the sprocket teeth
+        f = self.p.film
+        for row in (-1, 1):
+            y0 = row * f.perf_row_y - m.tooth_wy / 2 - 0.6
+            plate = plate.cut(box(-hx - 1, -m.plate_notch_x, y0, y0 + m.tooth_wy + 1.2, -1, 5))
         s = m.carrier_z0 - L.plate_z1 + m.bow_preload      # free bow height
         c = hx - 6.0
         r = (c * c + s * s) / (2 * s)
@@ -643,7 +752,7 @@ class Insert:
         if side < 0:
             plate = plate.mirror("YZ")
         # roller brackets hang down into the shell, both sides of the film
-        rx, rz = L.roller_c
+        rx, rz = L.roller_c if side > 0 else (-L.capstan_c[0], L.capstan_c[1])
         for sgn in (-1, 1):
             y0, y1 = sorted((sgn * L.bracket_y0, sgn * L.bracket_y1))
             br = box(side * (rx - 2.6), side * (s.wall_x - 0.35), y0, y1, 0.6, s.shell_top_z + 0.5)
@@ -767,8 +876,20 @@ class Insert:
             "fork_test": self.fork_test().translate((0, 0, 60)),
         }
 
+    def dummy_tooth_sweep(self) -> cq.Workplane:
+        """Annulus swept by the sprocket teeth in both perforation rows."""
+        L, f, m = self.L, self.p.film, self.p.mech
+        cx, cz = L.capstan_c
+        ring = cq.Workplane("XY")
+        for row in (-1, 1):
+            y0 = row * f.perf_row_y - m.tooth_wy / 2
+            ring = ring.union(cyl_y(L.sprocket_tip_r, y0, y0 + m.tooth_wy, cx, cz)
+                              .cut(cyl_y(L.sprocket_rhub + 0.05, y0 - 1, y0 + m.tooth_wy + 1, cx, cz)))
+        return ring
+
     def dummies(self) -> dict[str, cq.Workplane]:
         return {
+            "DUMMY_tooth_sweep": self.dummy_tooth_sweep(),
             "DUMMY_cassette": self.dummy_cassette(),
             "DUMMY_takeup_full": self.dummy_takeup_roll(),
             "DUMMY_shell_cover": self.dummy_shell(),
@@ -793,6 +914,7 @@ EXPECTED = {
         ("knob_advance", "advance_shaft"),
         ("knob_rewind", "rewind_shaft"),
         ("body", "DUMMY_shell_cover"),                 # end plates sit in/over the cover ends
+        ("capstan_roller", "DUMMY_tooth_sweep"),       # the teeth themselves
         ("plate_carrier", "body"),                     # carrier tabs in their pockets
     )
 }
@@ -822,7 +944,9 @@ def layout_report(p: Params) -> dict:
         "original_overall_x_mm": p.shell.original_overall_x,
         "frame_mm": [2 * (p.shell.inner_rail_x - p.shell.inner_rail_w / 2), p.film.width],
         "frame_pitch_mm": round(L.frame_pitch, 2),
-        "capstan_circumference_mm": round(L.capstan_circ, 3),
+        "sprocket_pitch_r": round(L.sprocket_rp, 3),
+        "sprocket_wrap_deg": round(L.film_path()[1], 1),
+        "capstan_centre": [round(v, 2) for v in L.capstan_c],
         "detent_teeth": L.detent_teeth,
         "frames_per_36exp": int(36 * 38.0 // L.frame_pitch),
         "roller_centre": [round(v, 2) for v in L.roller_c],

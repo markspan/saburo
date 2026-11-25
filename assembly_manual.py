@@ -348,30 +348,45 @@ def film_page(pdf, ins, n):
                              P(m.plate_half_x, L.plate_z1), P(-m.plate_half_x, L.plate_z1)], closed=True,
                             fc="0.2", lw=0))
     rx, rz = L.roller_c
-    for sg in (-1, 1):
-        pg.ax.add_patch(Circle(P(sg * rx, rz), m.roller_r * s, fc="0.8", ec="k", lw=0.6))
+    pg.ax.add_patch(Circle(P(rx, rz), m.roller_r * s, fc="0.8", ec="k", lw=0.6))
+    kx, kz = L.capstan_c
+    pg.ax.add_patch(Circle(P(kx, kz), L.sprocket_rhub * s, fc="0.8", ec="k", lw=0.6))
+    for i in range(m.sprocket_teeth):                 # sprocket teeth (schematic)
+        a = math.radians(360 * i / m.sprocket_teeth + 45)
+        pg.ax.plot(*zip(P(kx + L.sprocket_rhub * math.cos(a), kz + L.sprocket_rhub * math.sin(a)),
+                        P(kx + L.sprocket_tip_r * math.cos(a), kz + L.sprocket_tip_r * math.sin(a))),
+                   color="k", lw=2.0)
     cx, cz = m.cassette_x, m.cassette_z
     pg.ax.add_patch(Circle(P(cx, cz), f.cassette_r * s, fc="#cfe0f7", ec="k", lw=0.7))
     pg.text(*P(cx, cz - 1.5), "135", size=11, ha="center", weight="bold")
     tx, tz = m.takeup_x, m.takeup_z
     pg.ax.add_patch(Circle(P(tx, tz), m.takeup_core_r * s, fc="0.85", ec="k", lw=0.7))
     pg.badge(*P(tx, tz), NUM["takeup_spool"])
+    pg.badge(*P(kx, kz), NUM["capstan_roller"])
     # film path (green), with direction arrows
-    r = m.roller_r + f.thickness
-    path = [P(cx + 6, cz - f.cassette_r - 0.5), P(rx, L.back_run_z)]
-    path += [P(rx + r * math.cos(a), rz + r * math.sin(a)) for a in [math.pi / 2 - k * math.pi / 12 for k in range(13)]]
-    path += [P(-rx + r * math.cos(a), rz + r * math.sin(a)) for a in [-math.pi / 2 - k * math.pi / 12 for k in range(13)]]
-    path += [P(tx - 2, tz - m.takeup_core_r)]
+    path = [P(x, z) for x, z in L.film_path()[0]]
     pg.ax.plot(*zip(*path), color=GREEN, lw=2.2, solid_capstyle="round")
-    for a, b in ((P(10, 0.1), P(-10, 0.1)), (P(rx - 3, L.back_run_z + 0.2), P(rx - 6, L.back_run_z + 0.6)),
-                 (P(-rx + 4, L.back_run_z + 1.5), P(-rx + 8, L.back_run_z + 3.5))):
-        pg.arrow(a, b, color=GREEN, lw=1.4, dashed=False)
+    fp = L.film_path()[0]                              # arrows along the computed path
+    seg = [math.dist(fp[i], fp[i + 1]) for i in range(len(fp) - 1)]
+    total, acc = sum(seg), 0.0
+    marks = iter([0.08, 0.45, 0.93])
+    nxt = next(marks)
+    for i, d in enumerate(seg):
+        if acc + d >= nxt * total and d > 0:
+            a, b = P(*fp[i]), P(*fp[i + 1])
+            ux, uy = (b[0] - a[0]) / (d * s), (b[1] - a[1]) / (d * s)
+            pg.arrow((a[0] - 4 * ux, a[1] - 4 * uy + 3.5), (a[0] + 4 * ux, a[1] + 4 * uy + 3.5),
+                     color=GREEN, lw=1.4, dashed=False)
+            nxt = next(marks, None)
+            if nxt is None:
+                break
+        acc += d
     pg.text(*P(0, -4.5), "emulsion → lens", size=8, ha="center", color="0.3")
     pg.text(*P(0, 44), "lens side ↓      rear ↑", size=8, ha="center", color="0.3")
     # click pictogram
     pg.text(W - 20, 30, "→ ✓ click", size=12, ha="right", weight="bold", color=GREEN)
-    pg.text(W / 2, 10, "Cassette in (spool end into the fork first), film in front of the plate, "
-            "around both rollers, leader into the slot. Wind until it clicks.", size=9, ha="center")
+    pg.text(W / 2, 10, "Cassette in (spool end into the fork first), film in front of the plate, around the roller "
+            "and over the sprocket teeth (both perforation rows), leader into the slot. Wind until it clicks.", size=9, ha="center")
     pg.save(pdf)
 
 
@@ -415,12 +430,12 @@ def main() -> None:
              rods=[("A", (rx, -L.bracket_y1, L.bracket_y1, rz), (0, 40, 0))],
              caption="Idler roller between the brackets, rod A through brackets and roller."),
         Step(2, REAR, [("capstan_roller", (0, 0, 22)), ("capstan_gear", (0, 26, 8))],
-             rods=[("B", (-rx, -L.bracket_y1, L.gear_y0 + 1.5, rz), (0, 44, 0))],
+             rods=[("B", (L.capstan_c[0], -L.bracket_y1, L.gear_y0 + 1.5, L.capstan_c[1]), (0, 44, 0))],
              caption="Hub through the bracket, rod B, then glue the gear onto the hub. No glue on the rod.",
              glue=True),
         Step(3, REAR, [("detent_wheel", (0, 0, 20))],
              rods=[("E", (L.detent_c[0], L.gear_y0, L.gear_y0 + 5.0, L.detent_c[1]), (0, 22, 0))],
-             caption="Detent wheel on pin E; the teeth mesh with the capstan gear, the notch faces the pawl."),
+             caption="Detent wheel on pin E; it meshes with the sprocket gear, the notch faces the pawl."),
         Step(4, REAR, [("advance_shaft", (26, 0, 18)), ("takeup_spool", (0, 0, 34)), ("knob_advance", (-22, 0, 0))],
              rods=[("C", (m.takeup_x, wall(-1, m.takeup_z), wall(+1, m.takeup_z), m.takeup_z), (0, 60, 0))],
              caption="Shaft from the inside out, spool in, rod C through both walls, glue the knob on the flat.",
