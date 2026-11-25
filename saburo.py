@@ -169,6 +169,29 @@ def _load_profile(name: str) -> np.ndarray:
     return np.loadtxt(HERE / "data" / f"{name}.csv", delimiter=",")
 
 
+PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
+
+
+def _simplify(pts: list[tuple[float, float]], tol: float) -> list[tuple[float, float]]:
+    """Ramer-Douglas-Peucker polyline simplification (keeps both end points).
+
+    The traced profiles have a vertex every 0.5 mm; simplifying them to within
+    ``tol`` removes pencil noise and the many tiny facets it would create in
+    the end plates, without changing the fit (tol << print tolerance).
+    """
+    if len(pts) < 3:
+        return pts
+    (x0, y0), (x1, y1) = pts[0], pts[-1]
+    dx, dy = x1 - x0, y1 - y0
+    norm = math.hypot(dx, dy) or 1e-12
+    dists = [abs(dy * (x - x0) - dx * (y - y0)) / norm for x, y in pts[1:-1]]
+    i = max(range(len(dists)), key=dists.__getitem__)
+    if dists[i] <= tol:
+        return [pts[0], pts[-1]]
+    i += 1
+    return _simplify(pts[: i + 1], tol)[:-1] + _simplify(pts[i:], tol)
+
+
 def profile_polygon(name: str, min_width: float, offset: float) -> list[tuple[float, float]]:
     """Closed (y, z) polygon of a traced cover profile, grown by ``offset``.
 
@@ -180,8 +203,8 @@ def profile_polygon(name: str, min_width: float, offset: float) -> list[tuple[fl
     t = t[(t[:, 2] - t[:, 1]) > min_width]
     z, y0, y1 = t[:, 0], t[:, 1] - offset, t[:, 2] + offset
     z_far = z[-1] + max(offset, 0.05)
-    left = list(zip(y0, z))
-    right = list(zip(y1, z))[::-1]
+    left = _simplify(list(zip(y0, z)), PROFILE_TOL)
+    right = _simplify(list(zip(y1, z)), PROFILE_TOL)[::-1]
     pts = left + [(y0[-1], z_far), (y1[-1], z_far)] + right
     out = [pts[0]]
     for q in pts[1:]:

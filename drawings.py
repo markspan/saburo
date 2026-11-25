@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Saburo: technical drawings generator.
+# Copyright (C) 2026 Mark Span
+"""
+Generate dimensioned technical drawings (A3 landscape PDF) for every printed
+part of the Saburo insert, straight from the CadQuery model in saburo.py, so
+the drawings always match the exported STLs.
+
+Each sheet contains
+* three orthographic views with hidden lines (HLR), each named by the side
+  it is seen from, so there is no first/third-angle ambiguity;
+* overall dimensions in every view;
+* every cylindrical feature (bores, bosses, shafts) labelled H1, H2, ... in the
+  view that looks along its axis, with a table of diameter, axis and centre
+  position relative to the part datum;
+* gear data for gear-carrying parts;
+* an isometric view (not to scale) and a title block.
+
+Datum: the minimum corner of the part's bounding box. All table coordinates
+are measured from it, in the assembly's axis directions (see README).
+
+Usage: ``python drawings.py`` -> drawings/<part>.pdf and drawings/saburo_v1_drawings.pdf
+"""
+from __future__ import annotations
+
+import datetime as dt
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+from OCP.GCPnts import GCPnts_QuasiUniformDeflection
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.HLRAlgo import HLRAlgo_Projector
+from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
+from OCP.TopAbs import TopAbs_EDGE
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopoDS import TopoDS
+
+import cadquery as cq
+
+from saburo import Insert, Layout, Params
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "drawings"
+
+PAGE_W, PAGE_H = 420.0, 297.0          # A3 landscape, mm
+MARGIN = 10.0
+TABLE_W = 112.0                        # right-hand column for tables
+TITLE_H = 34.0
+SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]
+LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
+TXT = 7.0                              # points (~2.5 mm)
+
+# Views: (name, direction from the part towards the eye, screen-x direction).
+# Verified with an asymmetric test body: no view is mirrored.
+VIEWS = [
+    ("View from −Y", (0, -1, 0), (1, 0, 0)),       # eye at -Y: X right, Z up
+    ("View from −Z (lens side)", (0, 0, -1), (1, 0, 0)),   # eye at -Z: X right, -Y up
+    ("View from +X", (1, 0, 0), (0, 1, 0)),        # eye at +X: Y right, Z up
+]
+ISO = ("Isometric (not to scale)", (1, -1, 1), (1, 1, 0))
+
+
+# --------------------------------------------------------------------------- #
+# Part metadata
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class Gear:
+    kind: str
+    teeth: int
+    module: float
+    face: float
+    note: str = ""
+
+    def rows(self) -> list[tuple[str, str]]:
+        dp = self.teeth * self.module
+        rows = [("Type", self.kind), ("Teeth", str(self.teeth)), ("Module", f"{self.module:g}"),
+                ("Pressure angle", "20°"), ("Pitch Ø", f"{dp:.2f}")]
+        if self.kind != "crown":
+            rows.append(("Tip Ø", f"{dp + 2 * self.module:.2f}"))
+        rows.append(("Face width", f"{self.face:g}"))
+        if self.note:
+            rows.append(("Mates with", self.note))
+        return rows
+
+
+@dataclass
+class Meta:
+    title: str
+    qty: int = 1
+    material: str = "PETG, matte black"
+    notes: list[str] = field(default_factory=list)
+    gears: list[Gear] = field(default_factory=list)
+
+
+def part_meta(p: Params) -> dict[str, Meta]:
+    m = p.mech
+    L = Layout(p)
+    spur_cap = Gear("spur", m.roller_gear_teeth, m.roller_gear_m, 1.5, "detent wheel")
+    spur_det = Gear("spur", L.detent_teeth, m.roller_gear_m, 1.5, "capstan roller")
+    miter = Gear("miter 1:1", m.miter_teeth, m.miter_m, m.miter_face)
+    crown = Gear("crown", m.crown_teeth, m.crown_m, 2.2, "rewind pinion")
+    pinion = Gear("spur pinion", m.pinion_teeth, m.crown_m, 2.4, "crown wheel on rewind fork")
+    return {
+        "body": Meta("Body (end plates, side walls, brackets)", notes=[
+            "Print standing on an end plate; supports in the cover grooves only.",
+            "Grooves receive the cover's end edges: check the fit on the real cover first.",
+            "Roller and wheel axles: Ø2 steel rod.",
+            "Inside surfaces around the gate: flock or matte black paint."]),
+        "pressure_plate": Meta("Pressure plate with bow springs", notes=[
+            "Print face-down on a smooth bed. Face flat within 0.05.",
+            "Bows are arches: no support needed.", "Matte black."]),
+        "plate_carrier": Meta("Pressure plate carrier", notes=["End tabs push into the side-wall pockets."]),
+        "capstan_roller": Meta("Capstan roller (metering) with spur gear", material="PETG or resin",
+                               notes=["Runs on Ø2 steel rod; hub runs in the +Y bracket.",
+                                      "Roller surface Ø6.00: sets the frame pitch, print accurately."],
+                               gears=[spur_cap]),
+        "idler_roller": Meta("Idler roller (supply side U-turn)", material="PETG or resin",
+                             notes=["Runs on Ø2 steel rod."]),
+        "detent_wheel": Meta("Detent wheel (one notch = one frame)", material="PETG or resin",
+                             notes=["Runs on the body's stub axle (Ø2 steel pin)."], gears=[spur_det]),
+        "takeup_spool": Meta("Take-up spool with miter gear", material="PETG",
+                             notes=["Runs on Ø2 steel rod through both side walls.",
+                                    "Slot takes the film leader."], gears=[miter]),
+        "advance_shaft": Meta("Advance shaft with miter gear", material="PETG or resin",
+                              notes=["D-flat end takes the advance knob."],
+                              gears=[Gear("miter 1:1", m.miter_teeth, m.miter_m, m.miter_face, "take-up spool")]),
+        "rewind_fork": Meta("Rewind fork with crown wheel", material="PETG or resin",
+                            notes=["Tines enter the long end of the cassette spool: check with fork_test first.",
+                                   "Runs on Ø2 steel pin from the -Y side wall."], gears=[crown]),
+        "rewind_shaft": Meta("Rewind shaft with pinion", material="PETG or resin",
+                             notes=["D-flat end takes the rewind knob."], gears=[pinion]),
+        "knob_advance": Meta("Advance knob", notes=["Press or glue onto the D-flat."]),
+        "knob_rewind": Meta("Rewind knob", notes=["Press or glue onto the D-flat."]),
+        "fork_test": Meta("Fork test piece", material="any",
+                          notes=["Push into the long end of a cassette spool.",
+                                 "Adjust Film.spindle_bore_r in saburo.py until it fits snugly."]),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Geometry: hidden-line projection and feature extraction
+# --------------------------------------------------------------------------- #
+
+
+def _discretise(compound) -> list[list[tuple[float, float]]]:
+    out = []
+    if compound is None or compound.IsNull():
+        return out
+    exp = TopExp_Explorer(compound, TopAbs_EDGE)
+    while exp.More():
+        edge = TopoDS.Edge_s(exp.Current())
+        curve = BRepAdaptor_Curve(edge)
+        try:
+            disc = GCPnts_QuasiUniformDeflection(curve, 0.005)
+            pts = [disc.Value(i) for i in range(1, disc.NbPoints() + 1)] if disc.IsDone() else []
+        except Exception:   # degenerate edge
+            pts = []
+        if len(pts) >= 2:
+            out.append([(q.X(), q.Y()) for q in pts])
+        exp.Next()
+    return out
+
+
+def project(shape: cq.Shape, view_dir, x_dir) -> tuple[list, list]:
+    """Visible and hidden 2D polylines of ``shape`` seen from ``view_dir``."""
+    ax = gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*view_dir), gp_Dir(*x_dir))
+    algo = HLRBRep_Algo()
+    algo.Add(shape.wrapped)
+    algo.Projector(HLRAlgo_Projector(ax))
+    algo.Update()
+    algo.Hide()
+    h = HLRBRep_HLRToShape(algo)
+    vis = _discretise(h.VCompound()) + _discretise(h.OutLineVCompound())
+    hid = _discretise(h.HCompound()) + _discretise(h.OutLineHCompound())
+    return vis, hid
+
+
+def to_view(p3, view_dir, x_dir) -> tuple[float, float]:
+    """Assembly point -> 2D coordinates of a view (same frame as ``project``)."""
+    z = view_dir
+    x = x_dir
+    y = (z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0])
+    return (sum(a * b for a, b in zip(p3, x)), sum(a * b for a, b in zip(p3, y)))
+
+
+@dataclass
+class Cyl:
+    diameter: float
+    axis: tuple[int, int, int]
+    centre: tuple[float, float, float]   # a point on the axis (assembly coords)
+    kind: str                            # "bore" or "boss"
+    span: tuple[float, float]            # extent along the axis
+    count: int = 1
+    tag: str = ""
+
+
+def cylinders(shape: cq.Shape) -> list[Cyl]:
+    """Axis-aligned cylindrical faces, deduplicated (same Ø, axis line)."""
+    found: list[Cyl] = []
+    for f in shape.Faces():
+        if f.geomType() != "CYLINDER":
+            continue
+        cyl = BRepAdaptor_Surface(f.wrapped).Cylinder()
+        d = cyl.Axis().Direction()
+        vec = (round(d.X()), round(d.Y()), round(d.Z()))
+        if sum(abs(c) for c in vec) != 1 or abs(abs(d.X()) + abs(d.Y()) + abs(d.Z()) - 1) > 1e-6:
+            continue
+        axis = tuple(abs(c) for c in vec)
+        loc = cyl.Location()
+        r = cyl.Radius()
+        if r < 0.45:
+            continue
+        # bore if the face normal points towards the axis
+        c = f.positionAt(0.5, 0.5)          # a point on the surface (centre of mass may lie on the axis)
+        n = f.normalAt(c)
+        ax_pt = (loc.X(), loc.Y(), loc.Z())
+        radial = [c.x - ax_pt[0], c.y - ax_pt[1], c.z - ax_pt[2]]
+        k = axis.index(1)
+        radial[k] = 0.0
+        kind = "bore" if (n.x * radial[0] + n.y * radial[1] + n.z * radial[2]) < 0 else "boss"
+        bb = f.BoundingBox()
+        span = [(bb.xmin, bb.xmax), (bb.ymin, bb.ymax), (bb.zmin, bb.zmax)][k]
+        centre = list(ax_pt)
+        centre[k] = 0.0
+        found.append(Cyl(round(2 * r, 2), axis, tuple(round(v, 2) for v in centre), kind, span))
+    # merge: same Ø, same axis line, same kind -> one entry spanning all
+    merged: list[Cyl] = []
+    for c in found:
+        for m in merged:
+            if (m.diameter == c.diameter and m.axis == c.axis and m.kind == c.kind
+                    and all(abs(a - b) < 0.02 for a, b in zip(m.centre, c.centre))):
+                m.span = (min(m.span[0], c.span[0]), max(m.span[1], c.span[1]))
+                break
+        else:
+            merged.append(c)
+    # group identical patterns (e.g. knurl grooves): same Ø, axis, kind, span
+    grouped: list[Cyl] = []
+    for c in merged:
+        for g in grouped:
+            if (g.diameter == c.diameter and g.axis == c.axis and g.kind == c.kind
+                    and abs(g.span[0] - c.span[0]) < 0.02 and abs(g.span[1] - c.span[1]) < 0.02
+                    and g.diameter < 2.0):
+                g.count += 1
+                break
+        else:
+            grouped.append(c)
+    grouped.sort(key=lambda c: (-c.diameter, c.axis, c.centre))
+    for i, c in enumerate(grouped, 1):
+        c.tag = f"H{i}"
+    return grouped
+
+
+# --------------------------------------------------------------------------- #
+# Sheet drawing primitives (page coordinates in mm)
+# --------------------------------------------------------------------------- #
+
+
+class Sheet:
+    def __init__(self):
+        self.fig = plt.figure(figsize=(PAGE_W / 25.4, PAGE_H / 25.4))
+        self.ax = self.fig.add_axes([0, 0, 1, 1])
+        self.ax.set_xlim(0, PAGE_W)
+        self.ax.set_ylim(0, PAGE_H)
+        self.ax.set_aspect("equal")
+        self.ax.axis("off")
+
+    def line(self, pts, lw=LW_VIS, ls="-", color="k"):
+        xs, ys = zip(*pts)
+        self.ax.plot(xs, ys, lw=lw, ls=ls, color=color, solid_capstyle="round")
+
+    def rect(self, x0, y0, x1, y1, lw=LW_VIS):
+        self.line([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], lw=lw)
+
+    def text(self, x, y, s, size=TXT, ha="left", va="baseline", rot=0, weight="normal", color="k"):
+        self.ax.text(x, y, s, fontsize=size, ha=ha, va=va, rotation=rot, weight=weight, color=color,
+                     family=["DejaVu Sans", "Noto Sans CJK JP"])   # CJK fallback for 三郎
+
+    def arrow(self, tip, tail):
+        self.ax.annotate("", xy=tip, xytext=tail,
+                         arrowprops=dict(arrowstyle="-|>", lw=LW_THIN, color="k",
+                                         shrinkA=0, shrinkB=0, mutation_scale=6))
+
+    def dim_h(self, x0, x1, y_obj, y_dim, value):
+        """Horizontal dimension between x0 and x1, objects at y_obj, line at y_dim."""
+        g = 1.5 * (1 if y_dim > y_obj else -1)
+        for x in (x0, x1):
+            self.line([(x, y_obj + g * 0.5), (x, y_dim + g)], lw=LW_THIN)
+        xm = (x0 + x1) / 2
+        self.arrow((x0, y_dim), (xm, y_dim))
+        self.arrow((x1, y_dim), (xm, y_dim))
+        self.text(xm, y_dim + 0.8, f"{value:.2f}", ha="center", va="bottom")
+
+    def dim_v(self, y0, y1, x_obj, x_dim, value):
+        g = 1.5 * (1 if x_dim > x_obj else -1)
+        for y in (y0, y1):
+            self.line([(x_obj + g * 0.5, y), (x_dim + g, y)], lw=LW_THIN)
+        ym = (y0 + y1) / 2
+        self.arrow((x_dim, y0), (x_dim, ym))
+        self.arrow((x_dim, y1), (x_dim, ym))
+        self.text(x_dim - 0.8, ym, f"{value:.2f}", ha="right", va="center", rot=90)
+
+    def table(self, x, y_top, title, rows, col_w=(48, 62), row_h=4.6, size=TXT - 0.5):
+        self.text(x, y_top, title, weight="bold", size=TXT)
+        y = y_top - 2.0
+        for r in rows:
+            y -= row_h
+            cx = x
+            for cell, w in zip(r, col_w):
+                self.text(cx + 0.8, y + 1.2, str(cell), size=size)
+                cx += w
+            self.line([(x, y), (x + sum(col_w), y)], lw=LW_THIN)
+        return y
+
+    def save(self, pdf: PdfPages, path: Path):
+        self.fig.savefig(path)
+        pdf.savefig(self.fig)
+        plt.close(self.fig)
+
+
+# --------------------------------------------------------------------------- #
+# One sheet per part
+# --------------------------------------------------------------------------- #
+
+
+def choose_scale(extents: list[tuple[float, float]], cell_w: float, cell_h: float) -> tuple[int, int]:
+    for num, den in SCALES:
+        s = num / den
+        if all(w * s <= cell_w and h * s <= cell_h for w, h in extents):
+            return num, den
+    return SCALES[-1]
+
+
+def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: int,
+              pdf: PdfPages, p: Params) -> None:
+    shape = wp.val()
+    bb = shape.BoundingBox()
+    datum = (bb.xmin, bb.ymin, bb.zmin)
+    cyls = cylinders(shape)
+
+    projs = []
+    for vname, vdir, xdir in VIEWS:
+        vis, hid = project(shape, vdir, xdir)
+        pts = [q for pl in vis + hid for q in pl]
+        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+        projs.append((vname, vdir, xdir, vis, hid, (min(xs), max(xs), min(ys), max(ys))))
+
+    area_w = PAGE_W - 2 * MARGIN - TABLE_W - 4
+    area_h = PAGE_H - 2 * MARGIN - TITLE_H - 4
+    cell_w, cell_h = area_w / 2 - 22, area_h / 2 - 22
+    num, den = choose_scale([(e[1] - e[0], e[3] - e[2]) for *_, e in projs], cell_w, cell_h)
+    s = num / den
+
+    sh = Sheet()
+    sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
+    cells = [(0, 1), (0, 0), (1, 1)]     # (col, row) for the three views; iso in (1, 0)
+    x_area0, y_area0 = MARGIN + 2, MARGIN + TITLE_H + 2
+    for (vname, vdir, xdir, vis, hid, ext), (col, row) in zip(projs, cells):
+        cx = x_area0 + (col + 0.5) * area_w / 2 + 8
+        cy = y_area0 + (row + 0.5) * area_h / 2 + 4
+        mx, my = (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2
+
+        def P(q):
+            return (cx + (q[0] - mx) * s, cy + (q[1] - my) * s)
+
+        for pl in hid:
+            sh.line([P(q) for q in pl], lw=LW_HID, ls=(0, (3, 1.5)), color="0.35")
+        for pl in vis:
+            sh.line([P(q) for q in pl], lw=LW_VIS)
+        x0, y0 = P((ext[0], ext[2]))
+        x1, y1 = P((ext[1], ext[3]))
+        sh.dim_h(x0, x1, y0, y0 - 8, ext[1] - ext[0])
+        sh.dim_v(y0, y1, x0, x0 - 8, ext[3] - ext[2])
+        sh.text((x0 + x1) / 2, y1 + 6, vname, ha="center", weight="bold")
+        # label cylindrical features seen end-on in this view
+        k = [abs(c) for c in vdir].index(1)
+        for c in cyls:
+            if c.axis.index(1) != k:
+                continue
+            u, v = P(to_view(c.centre, vdir, xdir))
+            sh.text(u + 0.6, v + 0.6, c.tag, size=TXT - 1.5, color="tab:blue")
+            sh.line([(u - 1.2, v), (u + 1.2, v)], lw=LW_THIN, color="tab:blue")
+            sh.line([(u, v - 1.2), (u, v + 1.2)], lw=LW_THIN, color="tab:blue")
+        # datum marker
+        dux, duy = P(to_view(datum, vdir, xdir))
+        sh.ax.plot([dux], [duy], marker="o", ms=2.5, mfc="white", mec="tab:red", mew=0.6)
+
+    # isometric
+    ivis, _ = project(shape, ISO[1], ISO[2])
+    pts = [q for pl in ivis for q in pl]
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    w, h = max(xs) - min(xs), max(ys) - min(ys)
+    si = min(cell_w / max(w, 1e-6), cell_h / max(h, 1e-6)) * 0.9
+    cx = x_area0 + 1.5 * area_w / 2 + 8
+    cy = y_area0 + 0.5 * area_h / 2 + 4
+    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    for pl in ivis:
+        sh.line([(cx + (q[0] - mx) * si, cy + (q[1] - my) * si) for q in pl], lw=LW_VIS * 0.8)
+    sh.text(cx, cy - cell_h / 2 - 8, ISO[0], ha="center", weight="bold")
+
+    # right-hand column: tables
+    tx = PAGE_W - MARGIN - TABLE_W
+    sh.line([(tx - 2, MARGIN), (tx - 2, PAGE_H - MARGIN)], lw=0.6)
+    y = PAGE_H - MARGIN - 6
+    rows = [("Overall X × Y × Z", f"{bb.xlen:.2f} × {bb.ylen:.2f} × {bb.zlen:.2f}"),
+            ("Datum (red ○) in assembly", f"({datum[0]:.2f}, {datum[1]:.2f}, {datum[2]:.2f})"),
+            ("Quantity", str(meta.qty)), ("Material", meta.material)]
+    y = sh.table(tx, y, "Part", rows) - 6
+    for g in meta.gears:
+        y = sh.table(tx, y, "Gear data", g.rows()) - 6
+    if cyls:
+        crow = [("Tag", "Ø", "Axis", "Kind", "Centre from datum", "Length")]
+        for c in cyls[:22]:
+            k = c.axis.index(1)
+            rel = [c.centre[i] - datum[i] for i in range(3)]
+            rel_s = ", ".join("—" if i == k else f"{rel[i]:.2f}" for i in range(3))
+            n = f" ×{c.count}" if c.count > 1 else ""
+            crow.append((c.tag, f"{c.diameter:.2f}{n}", "XYZ"[k], c.kind, f"({rel_s})", f"{c.span[1] - c.span[0]:.2f}"))
+        y = sh.table(tx, y, "Cylindrical features (bores and bosses)", crow,
+                     col_w=(9, 16, 9, 11, 47, 18), size=TXT - 1.3) - 2
+        if len(cyls) > 22:
+            sh.text(tx, y - 3, f"... {len(cyls) - 22} more, see the STEP file", size=TXT - 1.5)
+            y -= 6
+        sh.text(tx, y - 3, "Centre: (X, Y, Z) of the axis from the datum; — = along the axis.", size=TXT - 1.8)
+        y -= 9
+    if meta.notes:
+        sh.text(tx, y - 2, "Notes", weight="bold")
+        y -= 3
+        for n in meta.notes:
+            y -= 4.4
+            sh.text(tx + 1, y, "• " + n, size=TXT - 1.3)
+
+    # title block
+    tb_y0, tb_y1 = MARGIN, MARGIN + TITLE_H
+    tb_x0 = MARGIN
+    tb_x1 = tx - 2
+    sh.rect(tb_x0, tb_y0, tb_x1, tb_y1, lw=0.6)
+    sh.line([(tb_x0, tb_y0 + TITLE_H / 2), (tb_x1, tb_y0 + TITLE_H / 2)], lw=LW_THIN)
+    cols = [tb_x0, tb_x0 + 120, tb_x0 + 175, tb_x0 + 215, tb_x1]
+    for xc in cols[1:-1]:
+        sh.line([(xc, tb_y0), (xc, tb_y1)], lw=LW_THIN)
+    hi, lo = tb_y0 + TITLE_H * 0.75, tb_y0 + TITLE_H * 0.25
+
+    def cell(i, yy, label, value, size=TXT + 1, weight="normal"):
+        sh.text(cols[i] + 1.5, yy + 4.5, label, size=TXT - 2, color="0.35")
+        sh.text(cols[i] + 1.5, yy - 3.0, value, size=size, weight=weight)
+
+    cell(0, hi, "Part", meta.title, size=TXT + 2, weight="bold")
+    cell(0, lo, "File", f"{name}.stl  ·  saburo.py  ·  Saburō v1 (三郎)", size=TXT)
+    cell(1, hi, "Scale", f"{num}:{den}  (on A3)", size=TXT + 1)
+    cell(1, lo, "Units / tolerance", "mm  ·  ±0.2 unless noted", size=TXT - 0.5)
+    cell(2, hi, "Sheet", f"{sheet_no} / {n_sheets}")
+    cell(2, lo, "Date", dt.date.today().isoformat(), size=TXT)
+    cell(3, hi, "Author", "Mark Span", size=TXT)
+    cell(3, lo, "License", "GPL-3.0-or-later", size=TXT - 0.5)
+    sh.text(tb_x0 + 1.5, tb_y1 + 2.5,
+            "Views are named by the side they are seen from (assembly axes: X film path, Y across film, "
+            "Z to the rear). Hidden edges dashed. Generated from the CAD model: dimensions are model values.",
+            size=TXT - 1.8, color="0.3")
+    sh.save(pdf, OUT / f"{name}.pdf")
+
+
+def main() -> None:
+    OUT.mkdir(exist_ok=True)
+    p = Params()
+    ins = Insert(p)
+    parts = ins.printed_parts()
+    parts["fork_test"] = ins.fork_test()     # draw it at its own origin
+    meta = part_meta(p)
+    names = list(parts)
+    with PdfPages(OUT / "saburo_v1_drawings.pdf") as pdf:
+        for i, name in enumerate(names, 1):
+            draw_part(name, parts[name], meta[name], i, len(names), pdf, p)
+            print(f"  {i:2d}/{len(names)} {name}")
+    print(f"wrote {OUT}")
+
+
+if __name__ == "__main__":
+    main()

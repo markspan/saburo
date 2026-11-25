@@ -30,6 +30,11 @@ About 22 frames per 36-exposure roll.
 * `saburo.py`: the model. `python saburo.py` rebuilds everything, runs the
   fit checks and writes `out/`.
 * `render.py`: preview PNGs.
+* `drawings.py`: dimensioned technical drawings, generated from the model.
+* `drawings/<part>.pdf` and `drawings/saburo_v1_drawings.pdf`: one A3 sheet per
+  printed part (13 sheets) with three hidden-line views, overall dimensions,
+  a table of every bore and boss (Ø, axis, position from the part datum),
+  gear data, notes and a title block.
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
   digitised from the pencil tracing.
 * `measurements.md`: every measured value and how it was taken.
@@ -41,6 +46,16 @@ About 22 frames per 36-exposure roll.
 
 Coordinates: origin at the aperture centre on the film plane; +X along the film
 towards the cassette, +Y towards the cover hinge (assumed), +Z to the rear.
+
+## Drawings
+
+`python drawings.py` regenerates `drawings/` from the model, so the sheets always
+match the STLs. Views are named by the side they are seen from (assembly axes),
+which avoids any first/third-angle ambiguity. Each part's datum is the minimum
+corner of its bounding box (red circle on the sheet); the table lists that
+datum's position in the assembly. Bores and bosses are tagged H1, H2, ... in the
+view that looks along their axis. Dimensions are model values; general
+tolerance for printing is ±0.2 mm unless a note says otherwise.
 
 ## Hardware
 
