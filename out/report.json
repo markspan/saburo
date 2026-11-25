@@ -1,0 +1,158 @@
+{
+  "params": {
+    "shell": {
+      "inner_rail_x": 28.875,
+      "inner_rail_w": 1.95,
+      "outer_rail_x": 33.15,
+      "outer_rail_w": 1.8,
+      "outer_rail_step": 0.1,
+      "rail_half_len": 24.0,
+      "wall_x": 36.55,
+      "aperture_half_y": 21.0,
+      "cover_end_x": 37.2,
+      "cover_centre_y": 1.0,
+      "cover_rim_z": 7.85,
+      "cover_half_w_rim": 30.5,
+      "cover_half_w_floor": 29.22,
+      "cover_floor_z": 38.15,
+      "cover_floor_z_ends": 36.05,
+      "cover_end_chamfer_len": 4.0,
+      "shell_top_z": 9.2,
+      "original_overall_x": 91.4
+    },
+    "film": {
+      "width": 35.0,
+      "thickness": 0.13,
+      "roll_length": 1600.0,
+      "cassette_r": 12.55,
+      "cassette_half_len": 19.25,
+      "spindle_len": 5.3,
+      "spindle_r": 3.6,
+      "spindle_bore_r": 2.5,
+      "hub_len": 1.4,
+      "hub_r": 3.4,
+      "mouth_depth": 3.8,
+      "mouth_width": 8.0
+    },
+    "mech": {
+      "frame_pitch_target": 61.0,
+      "roller_r": 3.0,
+      "roller_gear_teeth": 10,
+      "roller_gear_m": 0.45,
+      "detent_teeth": 0,
+      "detent_angle_deg": 45.0,
+      "plate_half_x": 30.1,
+      "plate_half_y": 17.0,
+      "plate_t": 1.2,
+      "bow_preload": 0.6,
+      "carrier_z0": 7.0,
+      "carrier_t": 2.5,
+      "cassette_x": 19.0,
+      "cassette_z": 22.6,
+      "takeup_x": -17.0,
+      "takeup_z": 20.5,
+      "takeup_core_r": 6.0,
+      "takeup_half_len": 17.8,
+      "miter_m": 0.6,
+      "miter_teeth": 12,
+      "miter_face": 2.0,
+      "crown_teeth": 26,
+      "crown_m": 0.5,
+      "pinion_teeth": 8,
+      "wall": 1.6,
+      "end_plate_out": 6.0,
+      "plug_depth": 2.5,
+      "groove_clear": 0.25,
+      "outline_offset": 1.0,
+      "axle_d": 2.0,
+      "shaft_d": 4.0,
+      "clearance": 0.3,
+      "bore_clear": 0.15,
+      "z_max": 35.6
+    }
+  },
+  "layout": {
+    "body_bbox_mm": [
+      -43.45,
+      43.45,
+      -37.52,
+      39.52,
+      0.6,
+      42.5
+    ],
+    "overall_x_mm": 86.9,
+    "original_overall_x_mm": 91.4,
+    "frame_mm": [
+      55.8,
+      35.0
+    ],
+    "frame_pitch_mm": 61.63,
+    "capstan_circumference_mm": 19.258,
+    "detent_teeth": 32,
+    "frames_per_36exp": 22,
+    "roller_centre": [
+      33.15,
+      3.33
+    ],
+    "back_run_z": 6.46,
+    "advance_axis_yz": [
+      -22.0,
+      20.5
+    ],
+    "rewind_axis_yz": [
+      -22.14,
+      29.1
+    ],
+    "takeup_full_r": 10.11
+  },
+  "interference": [
+    {
+      "a": "body",
+      "b": "DUMMY_shell_cover",
+      "volume_mm3": 495.383,
+      "expected": true
+    },
+    {
+      "a": "pressure_plate",
+      "b": "plate_carrier",
+      "volume_mm3": 21.875,
+      "expected": true
+    },
+    {
+      "a": "capstan_roller",
+      "b": "detent_wheel",
+      "volume_mm3": 0.395,
+      "expected": true
+    },
+    {
+      "a": "takeup_spool",
+      "b": "advance_shaft",
+      "volume_mm3": 0.616,
+      "expected": true
+    },
+    {
+      "a": "takeup_spool",
+      "b": "DUMMY_takeup_full",
+      "volume_mm3": 3687.261,
+      "expected": true
+    },
+    {
+      "a": "rewind_fork",
+      "b": "rewind_shaft",
+      "volume_mm3": 1.407,
+      "expected": true
+    },
+    {
+      "a": "rewind_fork",
+      "b": "DUMMY_cassette",
+      "volume_mm3": 22.515,
+      "expected": true
+    },
+    {
+      "a": "body (inside tunnel)",
+      "b": "DUMMY_shell_cover",
+      "volume_mm3": 0.0,
+      "expected": true
+    }
+  ]
+}
