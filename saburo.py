@@ -83,17 +83,23 @@ one in ``Shell``) and rebuild; derived positions follow.
 """
 from __future__ import annotations
 
+import dataclasses
+import inspect
 import itertools
 import json
 import math
+import re
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TypeVar
 
 import cadquery as cq
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+T = TypeVar("T")
 
 # --------------------------------------------------------------------------- #
 # Parameters
@@ -104,10 +110,10 @@ HERE = Path(__file__).resolve().parent
 class Shell:
     """Measured E220 shell and cover geometry (see measurements.md)."""
 
-    inner_rail_x: float = 28.875
-    inner_rail_w: float = 1.95
-    outer_rail_x: float = 33.15
-    outer_rail_w: float = 1.80
+    inner_rail_x: float = 28.875       # inner rails A, centre |x| (edges 59.7 / 55.8 apart)
+    inner_rail_w: float = 1.95         # inner rail A width
+    outer_rail_x: float = 33.15        # outer rails B, centre |x| (edges 68.1 / 64.5 apart)
+    outer_rail_w: float = 1.80         # outer rail B width
     outer_rail_step: float = 0.10       # B top above A top (towards the rear)
     rail_half_len: float = 24.0         # ASSUMED: rails run to about |y| = 24
     wall_x: float = 36.55               # shell side walls, interior half-length
@@ -128,20 +134,20 @@ class Shell:
 class Film:
     """135 film and cassette (ISO 1007; cassette Ø per mraggett.wordpress.com)."""
 
-    width: float = 35.0
-    thickness: float = 0.13
-    roll_length: float = 1600.0
-    perf_pitch: float = 4.75
+    width: float = 35.0                # film width
+    thickness: float = 0.13            # film thickness, base and emulsion
+    roll_length: float = 1600.0        # 36 exposures and leader: sizes the full take-up roll
+    perf_pitch: float = 4.75           # perforation pitch (KS)
     perf_row_y: float = 13.84          # perforation row centre (rows 24.89 apart, inner edges)
     cassette_r: float = 12.55          # 25.1 mm shell
-    cassette_half_len: float = 19.25
-    spindle_len: float = 5.3
-    spindle_r: float = 3.6
+    cassette_half_len: float = 19.25   # half the shell length over the end caps (38.5)
+    spindle_len: float = 5.3           # long spool end beyond the shell (rewind fork side, -Y)
+    spindle_r: float = 3.6             # long spool end radius
     spindle_bore_r: float = 2.5        # MEASURE with the fork test print
-    hub_len: float = 1.4
-    hub_r: float = 3.4
-    mouth_depth: float = 3.8
-    mouth_width: float = 8.0
+    hub_len: float = 1.4               # short spool end beyond the shell (cradle side, +Y)
+    hub_r: float = 3.4                 # short spool end radius
+    mouth_depth: float = 3.8           # lip (felt mouth) beyond the shell; modelled as a box
+    mouth_width: float = 8.0           # lip width across the slot (modelled)
 
 
 @dataclass(frozen=True)
@@ -169,18 +175,18 @@ class Mech:
     carrier_z0: float = 7.0            # underside of the carrier bar (bows push against it)
     carrier_t: float = 2.5             # carrier bar thickness
     # spools -------------------------------------------------------------------
-    cassette_x: float = 19.0           # cassette axis (X, Z); the axis runs along Y
-    cassette_z: float = 22.6
+    cassette_x: float = 19.0           # cassette axis X position (the axis runs along Y)
+    cassette_z: float = 22.6           # cassette axis height behind the film plane
     takeup_x: float = -12.0            # low and inward: maximises sprocket wrap (~153 deg)
-    takeup_z: float = 17.0
+    takeup_z: float = 17.0             # take-up axis height behind the film plane
     takeup_core_r: float = 6.0         # take-up core radius (first turn of film)
     takeup_half_len: float = 17.8      # core half-length along Y (film 35 wide)
     # gears and drive ------------------------------------------------------------
     miter_m: float = 0.6               # advance: 1:1 miter pair, shaft (X) to take-up (Y)
-    miter_teeth: int = 12
+    miter_teeth: int = 12              # teeth on each miter
     miter_face: float = 2.0            # face width along the cone
     crown_teeth: int = 26              # rewind: crown wheel on the fork ...
-    crown_m: float = 0.5
+    crown_m: float = 0.5               # module of the crown wheel and its pinion
     pinion_teeth: int = 8              # ... driven by the pinion on the rewind shaft
     pinion_w: float = 2.4              # covers the crown's 2.2 mm tooth length
     tine_len: float = 2.5              # rewind fork tines into the cassette spool
@@ -195,7 +201,7 @@ class Mech:
     shaft_d: float = 4.0               # knob shafts (printed)
     clearance: float = 0.3             # general gap between parts that must not touch
     bore_clear: float = 0.15           # radial clearance: rod in a printed hole
-    z_max: float = 35.6                # stay below the raised floor near the ends
+    wall_top_gap: float = 0.45         # side walls stop this far below the cover's floor near its ends
     # supports (README "Supports") -------------------------------------------
     # Every turning part has two radial supports and a stop in both axial
     # directions; support_report() checks the numbers below.
@@ -1070,7 +1076,7 @@ class Insert:
         L, s, f, m = self.L, self.p.shell, self.p.film, self.p.mech
         b = self.end_plate(-1).union(self.end_plate(+1))
         # side walls between the plugs, following the tunnel interior
-        z0, z1 = s.shell_top_z, m.z_max
+        z0, z1 = s.shell_top_z, s.cover_floor_z_ends - m.wall_top_gap
         yc = s.cover_centre_y
         for side in (-1, 1):
             outer0 = yc + side * (L.side_wall_y(z0) - m.clearance)
@@ -1242,27 +1248,31 @@ class Insert:
         return [(yc - h0, z0), (yc - h1, z1 - inset), (yc + h1, z1 - inset), (yc + h0, z0)]
 
     # ---- collections ---------------------------------------------------------------
-    def printed_parts(self) -> dict[str, cq.Workplane]:
-        """Every printed part by STL name, in assembly position (the fork test
-        is moved clear of the assembly).
-        """
+    def part_builders(self) -> dict[str, Callable[[], cq.Workplane]]:
+        """Every printed part by STL name, as a builder, so one part can be
+        built on its own (the drawings record which parameters each reads).
+        The fork test is moved clear of the assembly."""
         return {
-            "body": self.body(),
-            "pressure_plate": self.pressure_plate(),
-            "plate_carrier": self.plate_carrier(),
-            "plate_retainer": self.plate_retainer(),
-            "capstan_roller": self.roller(-1),
-            "capstan_gear": self.capstan_gear(),
-            "idler_roller": self.roller(+1),
-            "detent_wheel": self.detent_wheel(),
-            "takeup_spool": self.takeup_spool(),
-            "advance_shaft": self.advance_shaft(),
-            "rewind_fork": self.rewind_fork(),
-            "rewind_shaft": self.rewind_shaft(),
-            "knob_advance": self.knob("advance"),
-            "knob_rewind": self.knob("rewind"),
-            "fork_test": self.fork_test().translate((0, 0, 60)),
+            "body": self.body,
+            "pressure_plate": self.pressure_plate,
+            "plate_carrier": self.plate_carrier,
+            "plate_retainer": self.plate_retainer,
+            "capstan_roller": lambda: self.roller(-1),
+            "capstan_gear": self.capstan_gear,
+            "idler_roller": lambda: self.roller(+1),
+            "detent_wheel": self.detent_wheel,
+            "takeup_spool": self.takeup_spool,
+            "advance_shaft": self.advance_shaft,
+            "rewind_fork": self.rewind_fork,
+            "rewind_shaft": self.rewind_shaft,
+            "knob_advance": lambda: self.knob("advance"),
+            "knob_rewind": lambda: self.knob("rewind"),
+            "fork_test": lambda: self.fork_test().translate((0, 0, 60)),
         }
+
+    def printed_parts(self) -> dict[str, cq.Workplane]:
+        """Every printed part by STL name, built, in assembly position."""
+        return {name: build() for name, build in self.part_builders().items()}
 
     def rods(self) -> list[Rod]:
         """The five Ø2 steel rods, with where each one is glued."""
@@ -1313,6 +1323,83 @@ class Insert:
             "DUMMY_takeup_full": self.dummy_takeup_roll(),
             "DUMMY_shell_cover": self.dummy_shell(),
         }
+
+
+# --------------------------------------------------------------------------- #
+# Parameter bookkeeping: names, meanings and who reads what
+# --------------------------------------------------------------------------- #
+
+PARAM_GROUPS = {"shell": "Shell: measured (measurements.md)",
+                "film": "Film and cassette: ISO 1007",
+                "mech": "Mech: design choices"}
+UNITS = {"mech.play_limit_m": "modules"}   # otherwise: int = count, *_deg = deg, float = mm
+
+
+class ParamRecorder:
+    """Stands in for ``Params`` and notes every parameter read through it,
+    as "group.name" (e.g. "mech.shaft_d"). Building a part with it shows
+    exactly which parameters set that part's shape or position."""
+
+    def __init__(self, target, used: set[str], group: str = ""):
+        """Wrap ``target`` (Params, or one group of it, named ``group``);
+        names read are added to ``used``."""
+        object.__setattr__(self, "_target", target)
+        object.__setattr__(self, "_used", used)
+        object.__setattr__(self, "_group", group)
+
+    def __getattr__(self, name: str):
+        """A group comes back wrapped; a parameter is noted and returned."""
+        value = getattr(self._target, name)
+        if not self._group:                                  # Params -> a recording group
+            return ParamRecorder(value, self._used, name)
+        self._used.add(f"{self._group}.{name}")
+        return value
+
+    def __setattr__(self, name: str, value) -> None:
+        """Parameters are frozen; so is their recorder."""
+        raise AttributeError("parameters are read-only")
+
+
+def recorded(p: Params, build: Callable[[Insert], T]) -> tuple[T, set[str]]:
+    """Run ``build`` on a fresh Insert for ``p``; return its result and the
+    names of the parameters it read."""
+    used: set[str] = set()
+    return build(Insert(ParamRecorder(p, used))), used
+
+
+@dataclass(frozen=True)
+class ParamDoc:
+    """One parameter as written in this file."""
+
+    name: str                  # "group.field", e.g. "mech.shaft_d"
+    value: float | int
+    unit: str                  # "mm", "deg", "modules", or "" for a count
+    meaning: str               # the comment beside the field
+    section: str               # PARAM_GROUPS title, or the Mech section comment
+
+
+def parameter_docs(p: Params = V1) -> list[ParamDoc]:
+    """Every parameter with its value, unit and meaning, in source order.
+    The meaning is the comment beside the field and the section is the
+    nearest ``# title ---`` line above it, so the drawings and the report
+    use this file's own words."""
+    field_line = re.compile(r"^\s+(\w+)\s*:[^=]+=[^#]+?(?:#\s*(.*))?$")
+    section_line = re.compile(r"^\s+#\s*([a-z][a-z ]*?)\s*(?:\(.*\))?\s*-{3,}\s*$")
+    docs = []
+    for group, title in PARAM_GROUPS.items():
+        obj = getattr(p, group)
+        meaning, section, current = {}, {}, title
+        for line in inspect.getsource(type(obj)).splitlines():
+            if m := section_line.match(line):
+                current = f"{title}, {m.group(1)}"
+            elif m := field_line.match(line):
+                meaning[m.group(1)], section[m.group(1)] = (m.group(2) or "").strip(), current
+        for fld in dataclasses.fields(obj):
+            v = getattr(obj, fld.name)
+            name = f"{group}.{fld.name}"
+            unit = UNITS.get(name, "" if isinstance(v, int) else "deg" if fld.name.endswith("_deg") else "mm")
+            docs.append(ParamDoc(name, v, unit, meaning[fld.name], section[fld.name]))
+    return docs
 
 
 # --------------------------------------------------------------------------- #
@@ -1486,13 +1573,29 @@ def layout_report(p: Params) -> dict:
 
 def export_all(out: Path, p: Params = V1) -> dict:
     """Write STL per printed part, the STEP assembly (parts, rods, dummies)
-    and report.json with every check."""
+    and report.json with every check.
+
+    Every part, the rods, the dummies, the checks and the layout report are
+    built through ``recorded``, so the report also says which parameters
+    each of them reads; a parameter that nothing reads fails the build.
+    """
     out.mkdir(parents=True, exist_ok=True)
     (out / "stl").mkdir(exist_ok=True)
     for old in (out / "stl").glob("*.stl"):
         old.unlink()
-    ins = Insert(p)
-    parts, rods, dummies = ins.printed_parts(), ins.hardware(), ins.dummies()
+    docs = parameter_docs(p)
+    used_by: dict[str, set[str]] = {d.name: set() for d in docs}
+
+    def run(consumer: str, build: Callable[[Insert], T]) -> T:
+        """Build through ``recorded`` and credit what it read to ``consumer``."""
+        result, used = recorded(p, build)
+        for name in used:
+            used_by[name].add(consumer)
+        return result
+
+    parts = {name: run(name, lambda ins, n=name: ins.part_builders()[n]()) for name in Insert(p).part_builders()}
+    rods = run("rods", lambda ins: ins.hardware())
+    dummies = run("dummies", lambda ins: ins.dummies())
     for name, wp in parts.items():
         cq.exporters.export(wp, str(out / "stl" / f"{name}.stl"), tolerance=0.01, angularTolerance=0.1)
     assy = cq.Assembly(name="saburo")
@@ -1513,16 +1616,21 @@ def export_all(out: Path, p: Params = V1) -> dict:
     v = parts["body"].intersect(inner_zone).val().intersect(dummies["DUMMY_shell_cover"].val()).Volume()
     inter.append({"a": "body (inside tunnel)", "b": "DUMMY_shell_cover", "volume_mm3": round(v, 3),
                   "expected": v < 1e-3})
+    checks = {
+        "interference": inter,
+        "meshes": run("checks", lambda ins: mesh_report(ins.p)),
+        "supports": run("checks", lambda ins: support_report(ins.p)),
+        "cassette": run("checks", lambda ins: cassette_report(ins, parts["body"])),
+    }
+    layout = run("report", lambda ins: layout_report(ins.p))
+    checks["unused_parameters"] = [name for name, users in used_by.items() if not users]
     report = {
         "params": asdict(p),
-        "layout": layout_report(p),
-        "rods": [{"key": r.key, "use": r.use, "length_mm": r.length, "glue": r.glue} for r in ins.rods()],
-        "checks": {
-            "interference": inter,
-            "meshes": mesh_report(p),
-            "supports": support_report(p),
-            "cassette": cassette_report(ins, parts["body"]),
-        },
+        "parameters": [{"name": d.name, "value": d.value, "unit": d.unit, "meaning": d.meaning,
+                        "used_by": sorted(used_by[d.name])} for d in docs],
+        "layout": layout,
+        "rods": [{"key": r.key, "use": r.use, "length_mm": r.length, "glue": r.glue} for r in Insert(p).rods()],
+        "checks": checks,
     }
     (out / "report.json").write_text(json.dumps(report, indent=2))
     return report
@@ -1535,6 +1643,7 @@ def failures(report: dict) -> list[str]:
     bad += [f"mesh {r['pair']}" for r in c["meshes"] if not r["ok"]]
     bad += [f"support {r['part']}" for r in c["supports"] if not r["ok"]]
     bad += [] if c["cassette"]["ok"] else ["cassette"]
+    bad += [f"parameter {name} is read by nothing" for name in c["unused_parameters"]]
     return bad
 
 
@@ -1553,6 +1662,7 @@ def main() -> int:
     for r in c["supports"]:
         print(f"  {'ok ' if r['ok'] else '!! '}" + ", ".join(f"{k}={v}" for k, v in r.items() if k != "ok"))
     print(f"\nCassette: {c['cassette']}")
+    print(f"Parameters: {len(rep['parameters'])}, read by nothing: {c['unused_parameters'] or 'none'}")
     print("\nRods: " + ", ".join(f"{r['key']} {r['length_mm']:g} mm" for r in rep["rods"]))
     bad = failures(rep)
     print(f"\n{'ALL CHECKS PASS' if not bad else 'FAILED: ' + '; '.join(bad)}")

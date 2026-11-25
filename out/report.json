@@ -78,7 +78,7 @@
       "shaft_d": 4.0,
       "clearance": 0.3,
       "bore_clear": 0.15,
-      "z_max": 35.6,
+      "wall_top_gap": 0.45,
       "shaft_ream_d": 4.1,
       "bearing_wall": 1.7,
       "axial_gap": 0.2,
@@ -94,6 +94,1100 @@
       "lip_bar_z0": 4.0
     }
   },
+  "parameters": [
+    {
+      "name": "shell.inner_rail_x",
+      "value": 28.875,
+      "unit": "mm",
+      "meaning": "inner rails A, centre |x| (edges 59.7 / 55.8 apart)",
+      "used_by": [
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.inner_rail_w",
+      "value": 1.95,
+      "unit": "mm",
+      "meaning": "inner rail A width",
+      "used_by": [
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.outer_rail_x",
+      "value": 33.15,
+      "unit": "mm",
+      "meaning": "outer rails B, centre |x| (edges 68.1 / 64.5 apart)",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.outer_rail_w",
+      "value": 1.8,
+      "unit": "mm",
+      "meaning": "outer rail B width",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.outer_rail_step",
+      "value": 0.1,
+      "unit": "mm",
+      "meaning": "B top above A top (towards the rear)",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "idler_roller",
+        "report",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "shell.rail_half_len",
+      "value": 24.0,
+      "unit": "mm",
+      "meaning": "ASSUMED: rails run to about |y| = 24",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.wall_x",
+      "value": 36.55,
+      "unit": "mm",
+      "meaning": "shell side walls, interior half-length",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "idler_roller",
+        "report",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "shell.aperture_half_y",
+      "value": 21.0,
+      "unit": "mm",
+      "meaning": "C bar to C bar = 42.0",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.cover_end_x",
+      "value": 37.2,
+      "unit": "mm",
+      "meaning": "cover tunnel 74.4 long",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "dummies",
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "shell.cover_centre_y",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "cover centre relative to aperture centre",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "shell.cover_rim_z",
+      "value": 7.85,
+      "unit": "mm",
+      "meaning": "top of the cover's high walls",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "shell.cover_half_w_rim",
+      "value": 30.5,
+      "unit": "mm",
+      "meaning": "61.0 inside at the rim",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "shell.cover_half_w_floor",
+      "value": 29.22,
+      "unit": "mm",
+      "meaning": "58.44 inside at the floor",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "shell.cover_floor_z",
+      "value": 38.15,
+      "unit": "mm",
+      "meaning": "inside floor, centre",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "shell.cover_floor_z_ends",
+      "value": 36.05,
+      "unit": "mm",
+      "meaning": "inside floor near the open ends",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.cover_end_chamfer_len",
+      "value": 4.0,
+      "unit": "mm",
+      "meaning": "ASSUMED: inner chamfers at the open ends",
+      "used_by": [
+        "body",
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.shell_top_z",
+      "value": 9.2,
+      "unit": "mm",
+      "meaning": "ASSUMED: where the end plates sit on the shell",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.original_overall_x",
+      "value": 91.4,
+      "unit": "mm",
+      "meaning": "whole back across the 220 insert end frames",
+      "used_by": [
+        "report"
+      ]
+    },
+    {
+      "name": "film.width",
+      "value": 35.0,
+      "unit": "mm",
+      "meaning": "film width",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "idler_roller",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "film.thickness",
+      "value": 0.13,
+      "unit": "mm",
+      "meaning": "film thickness, base and emulsion",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "idler_roller",
+        "pressure_plate",
+        "report",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "film.roll_length",
+      "value": 1600.0,
+      "unit": "mm",
+      "meaning": "36 exposures and leader: sizes the full take-up roll",
+      "used_by": [
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "film.perf_pitch",
+      "value": 4.75,
+      "unit": "mm",
+      "meaning": "perforation pitch (KS)",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "film.perf_row_y",
+      "value": 13.84,
+      "unit": "mm",
+      "meaning": "perforation row centre (rows 24.89 apart, inner edges)",
+      "used_by": [
+        "capstan_roller",
+        "dummies",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "film.cassette_r",
+      "value": 12.55,
+      "unit": "mm",
+      "meaning": "25.1 mm shell",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "film.cassette_half_len",
+      "value": 19.25,
+      "unit": "mm",
+      "meaning": "half the shell length over the end caps (38.5)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "knob_rewind",
+        "report",
+        "rewind_fork",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "film.spindle_len",
+      "value": 5.3,
+      "unit": "mm",
+      "meaning": "long spool end beyond the shell (rewind fork side, -Y)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "knob_rewind",
+        "report",
+        "rewind_fork",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "film.spindle_r",
+      "value": 3.6,
+      "unit": "mm",
+      "meaning": "long spool end radius",
+      "used_by": [
+        "checks",
+        "dummies"
+      ]
+    },
+    {
+      "name": "film.spindle_bore_r",
+      "value": 2.5,
+      "unit": "mm",
+      "meaning": "MEASURE with the fork test print",
+      "used_by": [
+        "fork_test",
+        "rewind_fork"
+      ]
+    },
+    {
+      "name": "film.hub_len",
+      "value": 1.4,
+      "unit": "mm",
+      "meaning": "short spool end beyond the shell (cradle side, +Y)",
+      "used_by": [
+        "checks",
+        "dummies"
+      ]
+    },
+    {
+      "name": "film.hub_r",
+      "value": 3.4,
+      "unit": "mm",
+      "meaning": "short spool end radius",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "film.mouth_depth",
+      "value": 3.8,
+      "unit": "mm",
+      "meaning": "lip (felt mouth) beyond the shell; modelled as a box",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "film.mouth_width",
+      "value": 8.0,
+      "unit": "mm",
+      "meaning": "lip width across the slot (modelled)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.frame_perfs",
+      "value": 13,
+      "unit": "",
+      "meaning": "13 x 4.75 = 61.75 mm pitch: 55.8 frame + 5.95 gap",
+      "used_by": [
+        "body",
+        "checks",
+        "detent_wheel",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.roller_r",
+      "value": 3.0,
+      "unit": "mm",
+      "meaning": "idler U-turn roller (film bend radius)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "idler_roller",
+        "report",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.sprocket_teeth",
+      "value": 4,
+      "unit": "",
+      "meaning": "capstan sprocket, per perforation row",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.tooth_h",
+      "value": 0.8,
+      "unit": "mm",
+      "meaning": "radial height above the hub",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.tooth_w",
+      "value": 1.5,
+      "unit": "mm",
+      "meaning": "along the film at the base (perforation 1.98)",
+      "used_by": [
+        "capstan_roller"
+      ]
+    },
+    {
+      "name": "mech.tooth_wy",
+      "value": 2.2,
+      "unit": "mm",
+      "meaning": "across the film at the base (perforation 2.79)",
+      "used_by": [
+        "capstan_roller",
+        "dummies",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.tooth_clear_b",
+      "value": 0.2,
+      "unit": "mm",
+      "meaning": "tooth tip above rail B at the bottom of the turn",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "dummies",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.roller_gear_teeth",
+      "value": 12,
+      "unit": "",
+      "meaning": "capstan gear; detent = 12 * 13 / 4 = 39",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "checks",
+        "detent_wheel",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.roller_gear_m",
+      "value": 0.4,
+      "unit": "mm",
+      "meaning": "module of the capstan gear / detent wheel pair",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "checks",
+        "detent_wheel",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.detent_angle_deg",
+      "value": 40.0,
+      "unit": "deg",
+      "meaning": "detent wheel direction from the capstan, +Z towards +X",
+      "used_by": [
+        "body",
+        "checks",
+        "detent_wheel",
+        "report",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.plate_half_x",
+      "value": 30.1,
+      "unit": "mm",
+      "meaning": "plate covers rails A (|x| 27.9..29.85) with margin",
+      "used_by": [
+        "checks",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.plate_half_y",
+      "value": 17.0,
+      "unit": "mm",
+      "meaning": "just inside the film width (35)",
+      "used_by": [
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.plate_notch_x",
+      "value": 28.4,
+      "unit": "mm",
+      "meaning": "plate stops here in the perforation rows (-X end)",
+      "used_by": [
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.plate_t",
+      "value": 1.2,
+      "unit": "mm",
+      "meaning": "plate thickness",
+      "used_by": [
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.bow_preload",
+      "value": 0.6,
+      "unit": "mm",
+      "meaning": "bow spring compression with film under the plate",
+      "used_by": [
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.carrier_z0",
+      "value": 7.0,
+      "unit": "mm",
+      "meaning": "underside of the carrier bar (bows push against it)",
+      "used_by": [
+        "plate_carrier",
+        "plate_retainer",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.carrier_t",
+      "value": 2.5,
+      "unit": "mm",
+      "meaning": "carrier bar thickness",
+      "used_by": [
+        "plate_carrier",
+        "plate_retainer",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.cassette_x",
+      "value": 19.0,
+      "unit": "mm",
+      "meaning": "cassette axis X position (the axis runs along Y)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "report",
+        "rewind_fork",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.cassette_z",
+      "value": 22.6,
+      "unit": "mm",
+      "meaning": "cassette axis height behind the film plane",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "knob_rewind",
+        "report",
+        "rewind_fork",
+        "rewind_shaft",
+        "rods"
+      ]
+    },
+    {
+      "name": "mech.takeup_x",
+      "value": -12.0,
+      "unit": "mm",
+      "meaning": "low and inward: maximises sprocket wrap (~153 deg)",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "dummies",
+        "report",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.takeup_z",
+      "value": 17.0,
+      "unit": "mm",
+      "meaning": "take-up axis height behind the film plane",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "dummies",
+        "knob_advance",
+        "report",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.takeup_core_r",
+      "value": 6.0,
+      "unit": "mm",
+      "meaning": "take-up core radius (first turn of film)",
+      "used_by": [
+        "dummies",
+        "report",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.takeup_half_len",
+      "value": 17.8,
+      "unit": "mm",
+      "meaning": "core half-length along Y (film 35 wide)",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "knob_advance",
+        "report",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.miter_m",
+      "value": 0.6,
+      "unit": "mm",
+      "meaning": "advance: 1:1 miter pair, shaft (X) to take-up (Y)",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "knob_advance",
+        "report",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.miter_teeth",
+      "value": 12,
+      "unit": "",
+      "meaning": "teeth on each miter",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "knob_advance",
+        "report",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.miter_face",
+      "value": 2.0,
+      "unit": "mm",
+      "meaning": "face width along the cone",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "report",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.crown_teeth",
+      "value": 26,
+      "unit": "",
+      "meaning": "rewind: crown wheel on the fork ...",
+      "used_by": [
+        "body",
+        "checks",
+        "report",
+        "rewind_fork",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.crown_m",
+      "value": 0.5,
+      "unit": "mm",
+      "meaning": "module of the crown wheel and its pinion",
+      "used_by": [
+        "body",
+        "checks",
+        "knob_rewind",
+        "report",
+        "rewind_fork",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.pinion_teeth",
+      "value": 8,
+      "unit": "",
+      "meaning": "... driven by the pinion on the rewind shaft",
+      "used_by": [
+        "body",
+        "checks",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.pinion_w",
+      "value": 2.4,
+      "unit": "mm",
+      "meaning": "covers the crown's 2.2 mm tooth length",
+      "used_by": [
+        "checks",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.tine_len",
+      "value": 2.5,
+      "unit": "mm",
+      "meaning": "rewind fork tines into the cassette spool",
+      "used_by": [
+        "fork_test",
+        "rewind_fork"
+      ]
+    },
+    {
+      "name": "mech.capstan_hub_r",
+      "value": 1.5,
+      "unit": "mm",
+      "meaning": "runs in the +Y bracket, carries the glued gear",
+      "used_by": [
+        "body",
+        "capstan_gear",
+        "capstan_roller",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.wall",
+      "value": 1.6,
+      "unit": "mm",
+      "meaning": "side-wall thickness (and other thin walls)",
+      "used_by": [
+        "body",
+        "plate_carrier",
+        "plate_retainer",
+        "report",
+        "rewind_fork",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.end_plate_out",
+      "value": 6.0,
+      "unit": "mm",
+      "meaning": "solid end plate beyond the groove bottom",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.plug_depth",
+      "value": 2.5,
+      "unit": "mm",
+      "meaning": "how far the end plate reaches into the tunnel",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.groove_clear",
+      "value": 0.25,
+      "unit": "mm",
+      "meaning": "cover edge in the end-plate groove, each side",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.outline_offset",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "end plate outline = cover outer + this",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.axle_d",
+      "value": 2.0,
+      "unit": "mm",
+      "meaning": "steel rod for spools/rollers/wheels",
+      "used_by": [
+        "body",
+        "capstan_roller",
+        "detent_wheel",
+        "idler_roller",
+        "report",
+        "rewind_fork",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.shaft_d",
+      "value": 4.0,
+      "unit": "mm",
+      "meaning": "knob shafts (printed)",
+      "used_by": [
+        "advance_shaft",
+        "checks",
+        "knob_advance",
+        "knob_rewind",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.clearance",
+      "value": 0.3,
+      "unit": "mm",
+      "meaning": "general gap between parts that must not touch",
+      "used_by": [
+        "body",
+        "checks",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "rewind_shaft",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.bore_clear",
+      "value": 0.15,
+      "unit": "mm",
+      "meaning": "radial clearance: rod in a printed hole",
+      "used_by": [
+        "body",
+        "capstan_roller",
+        "checks",
+        "detent_wheel",
+        "idler_roller",
+        "plate_carrier",
+        "report",
+        "rewind_fork",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.wall_top_gap",
+      "value": 0.45,
+      "unit": "mm",
+      "meaning": "side walls stop this far below the cover's floor near its ends",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.shaft_ream_d",
+      "value": 4.1,
+      "unit": "mm",
+      "meaning": "knob-shaft bearings, reamed with a drill after printing",
+      "used_by": [
+        "body",
+        "checks",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.bearing_wall",
+      "value": 1.7,
+      "unit": "mm",
+      "meaning": "wall around the knob-shaft bearings",
+      "used_by": [
+        "body",
+        "checks",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.axial_gap",
+      "value": 0.2,
+      "unit": "mm",
+      "meaning": "play at each thrust face and between knob and end plate",
+      "used_by": [
+        "body",
+        "checks",
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.play_limit_m",
+      "value": 0.25,
+      "unit": "modules",
+      "meaning": "design rule: radial play at a gear <= this many modules",
+      "used_by": [
+        "checks"
+      ]
+    },
+    {
+      "name": "mech.rewind_hub_r",
+      "value": 2.4,
+      "unit": "mm",
+      "meaning": "pinion hub, outward stop on the rewind bearing",
+      "used_by": [
+        "checks",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.post_y",
+      "value": 14.0,
+      "unit": "mm",
+      "meaning": "twin pressure-plate posts at (0, +-post_y): no rotation",
+      "used_by": [
+        "checks",
+        "plate_carrier",
+        "plate_retainer",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.post_r",
+      "value": 1.4,
+      "unit": "mm",
+      "meaning": "post radius (holes in the carrier add bore_clear)",
+      "used_by": [
+        "plate_carrier",
+        "plate_retainer",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.plate_travel",
+      "value": 0.5,
+      "unit": "mm",
+      "meaning": "retainer gap; < bow_preload, so the bows stay loaded",
+      "used_by": [
+        "plate_retainer",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.retainer_t",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "retainer bar glued on the post tops",
+      "used_by": [
+        "plate_retainer",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.notch_clear",
+      "value": 0.8,
+      "unit": "mm",
+      "meaning": "plate notch clearance around the teeth, each side",
+      "used_by": [
+        "checks",
+        "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.lip_gap",
+      "value": 0.5,
+      "unit": "mm",
+      "meaning": "cassette lip to its stop bar (rotation before contact)",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.lip_bar_w",
+      "value": 2.5,
+      "unit": "mm",
+      "meaning": "stop bar width along X",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.lip_bar_z0",
+      "value": 4.0,
+      "unit": "mm",
+      "meaning": "stop bar underside: clear of the plate bows",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    }
+  ],
   "layout": {
     "body_bbox_mm": [
       -43.45,
@@ -308,6 +1402,7 @@
       "clear_from_above": true,
       "stop_advance_deg": 3.8,
       "stop_rewind_deg": 14.5
-    }
+    },
+    "unused_parameters": []
   }
 }

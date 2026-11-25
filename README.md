@@ -57,10 +57,11 @@ plate rotation, rods) in a couple of seconds.
   assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
   threading, fitting into the back.
 * `drawings.py`: dimensioned technical drawings, generated from the model.
-* `drawings/<part>.pdf` and `drawings/saburo_v1_drawings.pdf`: one A3 sheet per
-  printed part (15 sheets) with three hidden-line views, overall dimensions,
-  a table of every bore and boss (Ø, axis, position from the part datum),
-  gear data, notes and a title block.
+* `drawings/<part>.pdf`, `drawings/parameters.pdf` and
+  `drawings/saburo_v1_drawings.pdf`: one A3 sheet per printed part (15) with
+  three hidden-line views, overall dimensions, a table of every bore and boss
+  (Ø, axis, position from the part datum), gear data, notes, the part's
+  parameters and a title block, plus the parameter sheet (16 sheets in all).
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
   digitised from the pencil tracing.
 * `measurements.md`: every measured value and how it was taken.
@@ -68,8 +69,9 @@ plate rotation, rods) in a couple of seconds.
   cassette, full take-up roll and shell/cover obstacle.
 * `out/stl/*.stl`: printable parts in assembly coordinates (re-orient in the
   slicer), including `fork_test.stl`.
-* `out/report.json`: parameters, layout, rods and every check (interference,
-  gear meshes, supports, cassette path and stops).
+* `out/report.json`: parameters (with what reads each one), layout, rods and
+  every check (interference, gear meshes, supports, cassette path and stops,
+  unused parameters).
 
 Coordinates: origin at the aperture centre on the film plane; +X along the film
 towards the cassette, +Y towards the cover hinge (assumed), +Z to the rear.
@@ -102,6 +104,14 @@ corner of its bounding box (red circle on the sheet); the table lists that
 datum's position in the assembly. Bores and bosses are tagged H1, H2, ... in the
 view that looks along their axis. Dimensions are model values; general
 tolerance for printing is ±0.2 mm unless a note says otherwise.
+
+Each part sheet also lists the parameters of `saburo.py` that set that part's
+shape or position, by name (`group.field`, as in the code) and value. The
+list is exact: every part is built through a recorder that notes each
+parameter it reads. The last sheet, `parameters.pdf`, lists all 87
+parameters with value, unit, meaning (the comment beside each one in
+`saburo.py`) and the sheets they appear on; values read only by the
+checks, the dummies or the report say "not on a part".
 
 ## Hardware
 

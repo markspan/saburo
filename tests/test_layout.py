@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from saburo import Insert, Layout, Params, mesh_report, support_report
+from saburo import Insert, Layout, Params, mesh_report, parameter_docs, recorded, support_report
 
 P = Params()
 L = Layout(P)
@@ -57,3 +57,19 @@ def test_every_rod_has_a_length_and_one_glue_spot():
     assert [r.key for r in rods] == list("ABCDE")
     for r in rods:
         assert r.length > 0 and r.glue
+
+
+def test_every_parameter_has_a_unit_and_a_meaning():
+    """The parameter sheet shows each comment from saburo.py: none may be blank."""
+    docs = parameter_docs(P)
+    assert len(docs) == len({d.name for d in docs}) == 87
+    for d in docs:
+        assert d.meaning, f"{d.name} has no comment in saburo.py"
+        assert d.unit in ("mm", "deg", "modules", ""), d
+
+
+def test_recorder_sees_what_a_part_reads():
+    """Building the plate retainer reads the post positions, not the gears."""
+    _, used = recorded(P, lambda ins: ins.plate_retainer())
+    assert {"mech.post_y", "mech.post_r", "mech.retainer_t"} <= used
+    assert not any(name.startswith("mech.miter") for name in used)
