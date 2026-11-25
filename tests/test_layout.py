@@ -13,16 +13,19 @@ L = Layout(P)
 
 
 def test_one_click_is_one_frame():
+    """The detent clicks once per 13 perforations: 61.75 mm, one frame."""
     assert L.detent_teeth == 39
     assert L.frame_pitch == pytest.approx(61.75)
 
 
 def test_sprocket_wrap_engages_teeth():
+    """The film wraps the sprocket far enough to keep teeth engaged."""
     assert L.film_path()[1] > 150
 
 
 @pytest.mark.parametrize("r", mesh_report(P), ids=lambda r: r["pair"])
 def test_gear_pair_can_mesh(r):
+    """Each gear pair's axes and pitch geometry allow it to drive."""
     assert r["ok"], r["detail"]
 
 
@@ -37,6 +40,7 @@ def test_mesh_check_catches_a_crossed_pinion(monkeypatch):
 
 @pytest.mark.parametrize("r", support_report(P), ids=lambda r: r["part"])
 def test_support_within_limits(r):
+    """Bearing play, plate rotation and pin support meet the design rules."""
     assert r["ok"], r
 
 
@@ -48,6 +52,7 @@ def test_rewind_bearing_needs_reaming():
 
 
 def test_every_rod_has_a_length_and_one_glue_spot():
+    """Rods A to E exist, have a cut length and exactly one glue spot."""
     rods = Insert(P).rods()
     assert [r.key for r in rods] == list("ABCDE")
     for r in rods:

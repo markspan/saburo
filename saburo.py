@@ -58,14 +58,35 @@ Origin: aperture centre on the film plane (top of inner rails A).
 +X along the film towards the cassette, +Y across the film towards the cover
 hinge (assumed, see measurements.md), +Z towards the rear of the camera.
 
-Run ``python saburo.py`` to rebuild all parts, run the fit checks and export
-STEP/STL plus report.json.
+Units are millimetres and degrees. A positive rotation about +Y turns
+clockwise as seen from -Y (the view of the XZ sections), which is the way
+the film drags the cassette shell during advance.
+
+Structure of this file
+----------------------
+1. Parameters: ``Shell`` (measured), ``Film`` (ISO 1007), ``Mech`` (design
+   choices), bundled in ``Params``; ``V1`` is the measured configuration.
+2. ``Layout``: positions shared by several parts (numbers only, no solids).
+3. Geometry helpers: gear profiles, primitive solids, axis mapping.
+4. ``Journal`` and ``Rod``: the knob-shaft bearings and the steel rods.
+5. ``Insert``: one method per part, plus collections.
+6. Checks and export: interference (rods included, gear meshes with a volume
+   limit), gear kinematics, supports, cassette path and stops; STL, STEP
+   and report.json.
+
+Usage
+-----
+``python saburo.py`` rebuilds every part, runs every check, writes ``out/``
+and exits with status 1 if a check fails. ``python -m pytest tests`` runs
+the fast numeric checks. Change a design value in ``Mech`` (or a measured
+one in ``Shell``) and rebuild; derived positions follow.
 """
 from __future__ import annotations
 
 import itertools
 import json
 import math
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -125,8 +146,10 @@ class Film:
 
 @dataclass(frozen=True)
 class Mech:
-    """Insert mechanism (free design choices)."""
+    """Insert mechanism: free design choices (mm and degrees). Positions are
+    in assembly coordinates (see the module docstring)."""
 
+    # metering ---------------------------------------------------------------
     frame_perfs: int = 13              # 13 x 4.75 = 61.75 mm pitch: 55.8 frame + 5.95 gap
     roller_r: float = 3.0              # idler U-turn roller (film bend radius)
     sprocket_teeth: int = 4            # capstan sprocket, per perforation row
@@ -135,39 +158,43 @@ class Mech:
     tooth_wy: float = 2.2              # across the film at the base (perforation 2.79)
     tooth_clear_b: float = 0.2         # tooth tip above rail B at the bottom of the turn
     roller_gear_teeth: int = 12        # capstan gear; detent = 12 * 13 / 4 = 39
-    roller_gear_m: float = 0.4
-    detent_angle_deg: float = 40.0
-    plate_half_x: float = 30.1
-    plate_half_y: float = 17.0
+    roller_gear_m: float = 0.4         # module of the capstan gear / detent wheel pair
+    detent_angle_deg: float = 40.0     # detent wheel direction from the capstan, +Z towards +X
+    # pressure plate -----------------------------------------------------------
+    plate_half_x: float = 30.1         # plate covers rails A (|x| 27.9..29.85) with margin
+    plate_half_y: float = 17.0         # just inside the film width (35)
     plate_notch_x: float = 28.4        # plate stops here in the perforation rows (-X end)
-    plate_t: float = 1.2
-    bow_preload: float = 0.6
-    carrier_z0: float = 7.0
-    carrier_t: float = 2.5
-    cassette_x: float = 19.0
+    plate_t: float = 1.2               # plate thickness
+    bow_preload: float = 0.6           # bow spring compression with film under the plate
+    carrier_z0: float = 7.0            # underside of the carrier bar (bows push against it)
+    carrier_t: float = 2.5             # carrier bar thickness
+    # spools -------------------------------------------------------------------
+    cassette_x: float = 19.0           # cassette axis (X, Z); the axis runs along Y
     cassette_z: float = 22.6
-    takeup_x: float = -12.0          # low and inward: maximises sprocket wrap (~153 deg)
+    takeup_x: float = -12.0            # low and inward: maximises sprocket wrap (~153 deg)
     takeup_z: float = 17.0
-    takeup_core_r: float = 6.0
-    takeup_half_len: float = 17.8
-    miter_m: float = 0.6
+    takeup_core_r: float = 6.0         # take-up core radius (first turn of film)
+    takeup_half_len: float = 17.8      # core half-length along Y (film 35 wide)
+    # gears and drive ------------------------------------------------------------
+    miter_m: float = 0.6               # advance: 1:1 miter pair, shaft (X) to take-up (Y)
     miter_teeth: int = 12
-    miter_face: float = 2.0
-    crown_teeth: int = 26
+    miter_face: float = 2.0            # face width along the cone
+    crown_teeth: int = 26              # rewind: crown wheel on the fork ...
     crown_m: float = 0.5
-    pinion_teeth: int = 8
+    pinion_teeth: int = 8              # ... driven by the pinion on the rewind shaft
     pinion_w: float = 2.4              # covers the crown's 2.2 mm tooth length
     tine_len: float = 2.5              # rewind fork tines into the cassette spool
     capstan_hub_r: float = 1.5         # runs in the +Y bracket, carries the glued gear
-    wall: float = 1.6
+    # body and fits ----------------------------------------------------------------
+    wall: float = 1.6                  # side-wall thickness (and other thin walls)
     end_plate_out: float = 6.0         # solid end plate beyond the groove bottom
     plug_depth: float = 2.5            # how far the end plate reaches into the tunnel
-    groove_clear: float = 0.25
+    groove_clear: float = 0.25         # cover edge in the end-plate groove, each side
     outline_offset: float = 1.0        # end plate outline = cover outer + this
     axle_d: float = 2.0                # steel rod for spools/rollers/wheels
-    shaft_d: float = 4.0               # knob shafts
-    clearance: float = 0.3
-    bore_clear: float = 0.15
+    shaft_d: float = 4.0               # knob shafts (printed)
+    clearance: float = 0.3             # general gap between parts that must not touch
+    bore_clear: float = 0.15           # radial clearance: rod in a printed hole
     z_max: float = 35.6                # stay below the raised floor near the ends
     # supports (README "Supports") -------------------------------------------
     # Every turning part has two radial supports and a stop in both axial
@@ -178,7 +205,7 @@ class Mech:
     play_limit_m: float = 0.25         # design rule: radial play at a gear <= this many modules
     rewind_hub_r: float = 2.4          # pinion hub, outward stop on the rewind bearing
     post_y: float = 14.0               # twin pressure-plate posts at (0, +-post_y): no rotation
-    post_r: float = 1.4
+    post_r: float = 1.4                # post radius (holes in the carrier add bore_clear)
     plate_travel: float = 0.5          # retainer gap; < bow_preload, so the bows stay loaded
     retainer_t: float = 1.0            # retainer bar glued on the post tops
     notch_clear: float = 0.8           # plate notch clearance around the teeth, each side
@@ -189,9 +216,15 @@ class Mech:
 
 @dataclass(frozen=True)
 class Params:
+    """Every model input: measured shell, film standard, design choices.
+    Frozen; make variants with ``dataclasses.replace`` (see tests/)."""
+
     shell: Shell = field(default_factory=Shell)
     film: Film = field(default_factory=Film)
     mech: Mech = field(default_factory=Mech)
+
+
+V1 = Params()   # the measured v1 configuration (all defaults)
 
 
 # --------------------------------------------------------------------------- #
@@ -200,6 +233,8 @@ class Params:
 
 
 def _load_profile(name: str) -> np.ndarray:
+    """Traced cover profile ``data/<name>.csv``: rows of (z, y_min, y_max),
+    the interior (or exterior) width of the cover at each height."""
     return np.loadtxt(HERE / "data" / f"{name}.csv", delimiter=",")
 
 
@@ -237,8 +272,8 @@ def profile_polygon(name: str, min_width: float, offset: float) -> list[tuple[fl
     t = t[(t[:, 2] - t[:, 1]) > min_width]
     z, y0, y1 = t[:, 0], t[:, 1] - offset, t[:, 2] + offset
     z_far = z[-1] + max(offset, 0.05)
-    left = _simplify(list(zip(y0, z)), PROFILE_TOL)
-    right = _simplify(list(zip(y1, z)), PROFILE_TOL)[::-1]
+    left = _simplify(list(zip(y0, z, strict=True)), PROFILE_TOL)
+    right = _simplify(list(zip(y1, z, strict=True)), PROFILE_TOL)[::-1]
     pts = left + [(y0[-1], z_far), (y1[-1], z_far)] + right
     out = [pts[0]]
     for q in pts[1:]:
@@ -256,15 +291,21 @@ def profile_polygon(name: str, min_width: float, offset: float) -> list[tuple[fl
 
 @dataclass(frozen=True)
 class Layout:
+    """Positions and sizes derived from the parameters: the axes, faces and
+    radii that several parts (and the checks) share. Numbers only, no
+    solids, so it is cheap; the tests use it directly."""
+
     p: Params
 
     # plate ------------------------------------------------------------------
     @property
     def plate_z0(self) -> float:
+        """Underside of the pressure plate: on the film, which lies on rails A (z = 0)."""
         return self.p.film.thickness
 
     @property
     def plate_z1(self) -> float:
+        """Top of the pressure plate."""
         return self.plate_z0 + self.p.mech.plate_t
 
     # U-turn rollers ---------------------------------------------------------
@@ -279,6 +320,7 @@ class Layout:
 
     @property
     def back_run_z(self) -> float:
+        """Top of the film where it runs over the idler roller; the cassette mouth aims just above it."""
         return self.roller_c[1] + self.p.mech.roller_r + self.p.film.thickness
 
     # metering: toothed capstan sprocket --------------------------------------
@@ -289,10 +331,12 @@ class Layout:
 
     @property
     def sprocket_rhub(self) -> float:
+        """Sprocket hub radius: puts the film's neutral axis on the pitch radius."""
         return self.sprocket_rp - self.p.film.thickness / 2
 
     @property
     def sprocket_tip_r(self) -> float:
+        """Sprocket tooth tip radius."""
         return self.sprocket_rhub + self.p.mech.tooth_h
 
     @property
@@ -307,6 +351,9 @@ class Layout:
 
     @property
     def detent_teeth(self) -> int:
+        """Detent wheel teeth for one wheel turn per frame: the capstan gear
+        turns frame_perfs / sprocket_teeth times per frame, so the wheel
+        needs that many times its teeth (must come out whole)."""
         m = self.p.mech
         n = m.roller_gear_teeth * m.frame_perfs / m.sprocket_teeth
         assert abs(n - round(n)) < 1e-9, "roller_gear_teeth * frame_perfs must be divisible by sprocket_teeth"
@@ -314,10 +361,13 @@ class Layout:
 
     @property
     def frame_pitch(self) -> float:
+        """Film advance per click: frame_perfs perforations."""
         return self.p.mech.frame_perfs * self.p.film.perf_pitch
 
     @property
     def detent_c(self) -> tuple[float, float]:
+        """Detent wheel centre (x, z): one centre distance from the capstan,
+        in the direction detent_angle_deg (from +Z towards +X)."""
         m = self.p.mech
         d = m.roller_gear_m * (m.roller_gear_teeth + self.detent_teeth) / 2
         a = math.radians(m.detent_angle_deg)
@@ -359,6 +409,8 @@ class Layout:
         ]
 
         def tangent(p1, p2):
+            """Belt tangent from pulley p1 to p2 in the travel direction:
+            (exit point on p1, entry point on p2)."""
             (c1, r1, s1), (c2, r2, s2) = p1, p2
             dx, dz = c2[0] - c1[0], c2[1] - c1[1]
             dist = math.hypot(dx, dz)
@@ -410,15 +462,18 @@ class Layout:
     # brackets -----------------------------------------------------------------
     @property
     def bracket_y0(self) -> float:
+        """Inner face of the roller brackets, just outside the film edge."""
         return self.p.film.width / 2 + 0.5
 
     @property
     def bracket_y1(self) -> float:
+        """Outer face of the roller brackets (2.4 mm thick)."""
         return self.bracket_y0 + 2.4
 
     # spools -------------------------------------------------------------------
     @property
     def takeup_full_r(self) -> float:
+        """Radius of a full roll on the take-up core (film area / pi + core area)."""
         f, m = self.p.film, self.p.mech
         return math.sqrt(f.roll_length * f.thickness / math.pi + m.takeup_core_r ** 2)
 
@@ -431,22 +486,28 @@ class Layout:
 
     @property
     def miter_R(self) -> float:
+        """Pitch radius of the miters at their big end."""
         return self.p.mech.miter_m * self.p.mech.miter_teeth / 2
 
     @property
     def miter_h(self) -> float:
+        """Axial length of a miter's toothed cone (face width x cos 45 deg)."""
         return self.p.mech.miter_face * math.cos(math.radians(45))
 
     @property
     def takeup_gear_y(self) -> float:
+        """Big face of the take-up miter, just beyond the core's -Y end."""
         return -(self.p.mech.takeup_half_len + 0.6)
 
     @property
     def advance_axis(self) -> tuple[float, float]:
+        """(y, z) of the advance shaft: one miter pitch radius beyond the
+        take-up gear, at take-up height, so the two cone apexes meet."""
         return (self.takeup_gear_y - self.miter_R, self.p.mech.takeup_z)
 
     @property
     def crown_rp(self) -> float:
+        """Crown wheel pitch radius."""
         return self.p.mech.crown_m * self.p.mech.crown_teeth / 2
 
     @property
@@ -457,18 +518,22 @@ class Layout:
 
     @property
     def crown_tooth_h(self) -> float:
+        """Crown tooth height (2.25 module), standing on the crown face."""
         return 2.25 * self.p.mech.crown_m
 
     @property
     def crown_r_in(self) -> float:
+        """Inner end of the crown teeth (radius)."""
         return self.crown_rp - 1.2
 
     @property
     def crown_r_out(self) -> float:
+        """Outer end of the crown teeth (radius)."""
         return self.crown_rp + 1.0
 
     @property
     def pinion_rp(self) -> float:
+        """Rewind pinion pitch radius."""
         return self.p.mech.crown_m * self.p.mech.pinion_teeth / 2
 
     @property
@@ -530,6 +595,7 @@ class Layout:
 
     @property
     def end_outer_x(self) -> float:
+        """Outer face of the end plates; the knobs sit just outside it."""
         s, m = self.p.shell, self.p.mech
         return s.cover_end_x + m.groove_clear + m.end_plate_out
 
@@ -553,11 +619,15 @@ def involute_profile(teeth: int, module: float, pa_deg: float = 20.0,
     rb, ra, rf = rp * math.cos(pa), rp + module, max(rp - 1.25 * module, 0.4 * rp)
 
     def inv(a: float) -> float:
+
+        """Involute function: tan(a) - a."""
         return math.tan(a) - a
 
     half = math.pi / (2 * teeth) - backlash / (2 * rp) + inv(pa)
 
     def theta(r: float) -> float:
+
+        """Half the tooth's angular width at radius r."""
         return half if r <= rb else half - inv(math.acos(rb / r))
 
     r0 = max(rb, rf)
@@ -625,21 +695,33 @@ def crown_gear(teeth: int, module: float, r_in: float, r_out: float,
 
 
 def cyl_y(r: float, y0: float, y1: float, x: float, z: float) -> cq.Workplane:
+
+
+    """Cylinder of radius r along Y from y0 to y1, axis through (x, z)."""
     lo, hi = min(y0, y1), max(y0, y1)
     return cq.Workplane("XZ", origin=(0, hi, 0)).center(x, z).circle(r).extrude(hi - lo)
 
 
 def cyl_x(r: float, x0: float, x1: float, y: float, z: float) -> cq.Workplane:
+
+
+    """Cylinder of radius r along X from x0 to x1, axis through (y, z)."""
     lo, hi = min(x0, x1), max(x0, x1)
     return cq.Workplane("YZ", origin=(lo, 0, 0)).center(y, z).circle(r).extrude(hi - lo)
 
 
 def cyl_z(r: float, z0: float, z1: float, x: float, y: float) -> cq.Workplane:
+
+
+    """Cylinder of radius r along Z from z0 to z1, axis through (x, y)."""
     lo, hi = min(z0, z1), max(z0, z1)
     return cq.Workplane("XY", origin=(0, 0, lo)).center(x, y).circle(r).extrude(hi - lo)
 
 
 def box(x0, x1, y0, y1, z0, z1) -> cq.Workplane:
+
+
+    """Axis-aligned box between two corners (corner order does not matter)."""
     return cq.Workplane("XY").box(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)).translate(
         ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
 
@@ -656,6 +738,9 @@ def axis_y(wp: cq.Workplane, sign: int, x: float, y: float, z: float) -> cq.Work
 
 
 def axis_x(wp: cq.Workplane, sign: int, x: float, y: float, z: float) -> cq.Workplane:
+
+
+    """Map a +Z-axis part so +Z points along sign*X, origin -> (x, y, z)."""
     return wp.rotate((0, 0, 0), (0, 1, 0), 90 if sign > 0 else -90).translate((x, y, z))
 
 
@@ -679,6 +764,7 @@ class Journal:
 
     @property
     def length(self) -> float:
+        """Bore length along X."""
         return self.x1 - self.x0
 
     @property
@@ -712,6 +798,8 @@ class Rod:
         return round(abs(self.y1 - self.y0) * 2) / 2
 
     def solid(self, d: float) -> cq.Workplane:
+
+        """The rod over its exact model span (STEP and interference check)."""
         return cyl_y(d / 2, self.y0, self.y1, self.x, self.z)
 
 
@@ -721,7 +809,13 @@ class Rod:
 
 
 class Insert:
-    def __init__(self, p: Params = Params()):
+    """The insert's parts as CadQuery solids in assembly coordinates (the
+    STLs are exported in place; re-orient them in the slicer). One method
+    per part; ``printed_parts``, ``hardware`` and ``dummies`` collect them,
+    and ``rods`` and ``journals`` describe the supports as data."""
+
+    def __init__(self, p: Params = V1):
+        """Parts for the parameters ``p`` (default: the measured v1 configuration)."""
         self.p = p
         self.L = Layout(p)
 
@@ -759,6 +853,12 @@ class Insert:
         return g.cut(cyl_y(self.p.mech.capstan_hub_r + 0.02, L.gear_y0 - 1, L.gear_y0 + 3, cx, cz))
 
     def detent_wheel(self) -> cq.Workplane:
+
+        """Detent wheel: 39T gear meshing with the capstan gear, plus a disc
+
+        with one notch for the pawl. One wheel turn per frame, so one click per frame.
+
+        """
         L, m = self.L, self.p.mech
         dx, dz = L.detent_c
         y0 = L.gear_y0
@@ -798,6 +898,7 @@ class Insert:
 
     @property
     def retainer_z0(self) -> float:
+        """Underside of the retainer bar: carrier top plus the plate's free travel."""
         m = self.p.mech
         return m.carrier_z0 + m.carrier_t + m.plate_travel
 
@@ -812,6 +913,12 @@ class Insert:
         return bar
 
     def plate_carrier(self) -> cq.Workplane:
+
+        """Bar across the tunnel that the bows push against. Its end tabs sit
+
+        in pockets in the side walls; the plate's two posts slide in its holes.
+
+        """
         L, s, m = self.L, self.p.shell, self.p.mech
         z0, z1 = m.carrier_z0, m.carrier_z0 + m.carrier_t
         half = L.side_wall_y(s.shell_top_z) - m.wall - m.clearance
@@ -825,7 +932,10 @@ class Insert:
 
     # ---- spools ---------------------------------------------------------------
     def takeup_spool(self) -> cq.Workplane:
-        L, f, m = self.L, self.p.film, self.p.mech
+        """Take-up core with the leader slot, the take-up miter at its -Y end
+        and hubs out to both side walls (axial stops). Runs on rod C.
+        """
+        L, m = self.L, self.p.mech
         tx, tz = m.takeup_x, m.takeup_z
         hl = m.takeup_half_len
         core = cyl_y(m.takeup_core_r, -hl, hl, tx, tz)
@@ -840,6 +950,12 @@ class Insert:
         return s.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -45, 45, tx, tz))
 
     def advance_shaft(self) -> cq.Workplane:
+
+        """Advance miter (phased to mesh) on the knob shaft. Runs in the
+
+        reamed -X bearing; the miter's back face thrusts on the tube end.
+
+        """
         L, m = self.L, self.p.mech
         ay, az = L.advance_axis
         face_x = L.advance_gear_x
@@ -884,6 +1000,12 @@ class Insert:
         return s.cut(flat)
 
     def knob(self, which: str) -> cq.Workplane:
+
+        """Knurled knob for ``which`` = 'advance' (-X end) or 'rewind' (+X end),
+
+        glued on the D-flat one axial_gap outside the end plate.
+
+        """
         L, m = self.L, self.p.mech
         if which == "advance":
             (y, z), x0, d = L.advance_axis, -L.end_outer_x, -1
@@ -909,6 +1031,7 @@ class Insert:
 
     # ---- body -------------------------------------------------------------------
     def _wall_inner_y(self, side: int, z: float) -> float:
+        """Inner face (y) of the side wall on ``side`` (+1 or -1) at height z."""
         s, m = self.p.shell, self.p.mech
         return s.cover_centre_y + side * (self.L.side_wall_y(z) - m.clearance - m.wall)
 
@@ -936,6 +1059,14 @@ class Insert:
         return plate
 
     def body(self) -> cq.Workplane:
+
+        """The one-piece body: end plates (cover groove, plug, roller brackets),
+
+        side walls, rod bores, carrier pockets, detent yoke and pawl, cassette
+
+        cradle and lip stop, and the knob-shaft bearings bored to the reamed size.
+
+        """
         L, s, f, m = self.L, self.p.shell, self.p.film, self.p.mech
         b = self.end_plate(-1).union(self.end_plate(+1))
         # side walls between the plugs, following the tunnel interior
@@ -1048,7 +1179,7 @@ class Insert:
         lip clockwise onto this bar. During rewind the lip turns the other
         way until it meets the +X end plate.
         """
-        L, s, f, m = self.L, self.p.shell, self.p.film, self.p.mech
+        s, f, m = self.p.shell, self.p.film, self.p.mech
         x1 = self.lip_root()[0] - m.lip_gap
         x0 = x1 - m.lip_bar_w
         r_c = f.cassette_r + m.clearance
@@ -1065,6 +1196,9 @@ class Insert:
 
     # ---- dummies (not printed) ----------------------------------------------------
     def dummy_cassette(self) -> cq.Workplane:
+        """135 cassette as an obstacle (not printed): shell, long spool end at
+        -Y, short hub at +Y, and a box-shaped lip at the mouth angle.
+        """
         f, m = self.p.film, self.p.mech
         cx, cz = m.cassette_x, m.cassette_z
         sg = self.L.spindle_sign
@@ -1077,13 +1211,15 @@ class Insert:
         return c.union(mouth.rotate((0, 0, 0), (0, 1, 0), -ang).translate((cx, 0, cz)))
 
     def dummy_takeup_roll(self) -> cq.Workplane:
+
+        """A full roll of film on the take-up core (obstacle)."""
         m = self.p.mech
         return cyl_y(self.L.takeup_full_r, -17.5, 17.5, m.takeup_x, m.takeup_z)
 
     def dummy_shell(self) -> cq.Workplane:
         """Rails A/B, shell walls up to the shell top, and the rear cover
         (outside the traced tunnel profile) as one obstacle solid."""
-        s, m = self.p.shell, self.p.mech
+        s = self.p.shell
         r = cq.Workplane("XY")
         for sg in (-1, 1):
             r = r.union(box(sg * (s.inner_rail_x - s.inner_rail_w / 2), sg * (s.inner_rail_x + s.inner_rail_w / 2),
@@ -1107,6 +1243,9 @@ class Insert:
 
     # ---- collections ---------------------------------------------------------------
     def printed_parts(self) -> dict[str, cq.Workplane]:
+        """Every printed part by STL name, in assembly position (the fork test
+        is moved clear of the assembly).
+        """
         return {
             "body": self.body(),
             "pressure_plate": self.pressure_plate(),
@@ -1131,6 +1270,8 @@ class Insert:
         (rx, rz), (kx, kz), (dx, dz) = L.roller_c, L.capstan_c, L.detent_c
 
         def wall_out(side: int, z: float) -> float:
+
+            """Outer face of the side wall on ``side`` at height z."""
             return s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)
 
         return [
@@ -1144,6 +1285,8 @@ class Insert:
         ]
 
     def hardware(self) -> dict[str, cq.Workplane]:
+
+        """The steel rods as solids, named rod_A to rod_E."""
         return {f"rod_{r.key}": r.solid(self.p.mech.axle_d) for r in self.rods()}
 
     def dummy_tooth_sweep(self) -> cq.Workplane:
@@ -1158,6 +1301,12 @@ class Insert:
         return ring
 
     def dummies(self) -> dict[str, cq.Workplane]:
+
+        """Obstacles that are not printed: cassette, full take-up roll, shell and
+
+        cover, and the volume the sprocket teeth sweep.
+
+        """
         return {
             "DUMMY_tooth_sweep": self.dummy_tooth_sweep(),
             "DUMMY_cassette": self.dummy_cassette(),
@@ -1203,6 +1352,15 @@ def overlap(a: cq.Shape, b: cq.Shape) -> float:
 
 
 def interference_report(parts: dict[str, cq.Workplane], tol: float = 1e-3) -> list[dict]:
+
+
+    """Intersection volume of every pair of solids above ``tol`` (mm3), each
+
+
+    marked expected or not against EXPECTED (bounding boxes prefilter).
+
+
+    """
     solids = {k: v.val() for k, v in parts.items()}
     out = []
     for a, b in itertools.combinations(solids, 2):
@@ -1222,6 +1380,8 @@ def mesh_report(p: Params) -> list[dict]:
     out = []
 
     def add(pair: str, ok: bool, detail: str) -> None:
+
+        """Record one gear pair's result."""
         out.append({"pair": pair, "ok": bool(ok), "detail": detail})
 
     # spur pair: parallel axes (both Y), centre distance m (z1 + z2) / 2
@@ -1246,7 +1406,7 @@ def mesh_report(p: Params) -> list[dict]:
 
 def support_report(p: Params) -> list[dict]:
     """Bearings and stops where position matters, against the rules in Mech."""
-    ins, L, f, m = Insert(p), Layout(p), p.film, p.mech
+    ins, L, m = Insert(p), Layout(p), p.mech
     out = []
     c = (m.shaft_ream_d - m.shaft_d) / 2                  # radial clearance after reaming
     for j in ins.journals():
@@ -1275,12 +1435,15 @@ def cassette_report(ins: Insert, body: cq.Workplane) -> dict:
     obstacles = [body.val(), ins.rewind_shaft().val()]
 
     def hits(wp: cq.Workplane) -> bool:
+
+        """True if the solid overlaps any obstacle."""
         return any(overlap(wp.val(), o) > 1e-3 for o in obstacles)
 
     def stop_deg(sign: int, max_deg: float = 30.0) -> float | None:
         """Smallest rotation (deg) at which the shell meets something;
         +1 = clockwise seen from -Y (the advance direction)."""
         def turned(deg: float) -> cq.Workplane:
+            """The cassette turned by ``deg`` about its own axis."""
             return cas.rotate((m.cassette_x, 0, m.cassette_z), (m.cassette_x, 1, m.cassette_z), sign * deg)
         if not hits(turned(max_deg)):
             return None
@@ -1297,6 +1460,9 @@ def cassette_report(ins: Insert, body: cq.Workplane) -> dict:
 
 
 def layout_report(p: Params) -> dict:
+
+
+    """Key layout numbers for report.json: body size, film path, axes."""
     L = Layout(p)
     bb = Insert(p).body().val().BoundingBox()
     return {
@@ -1318,7 +1484,7 @@ def layout_report(p: Params) -> dict:
     }
 
 
-def export_all(out: Path, p: Params = Params()) -> dict:
+def export_all(out: Path, p: Params = V1) -> dict:
     """Write STL per printed part, the STEP assembly (parts, rods, dummies)
     and report.json with every check."""
     out.mkdir(parents=True, exist_ok=True)
@@ -1372,9 +1538,8 @@ def failures(report: dict) -> list[str]:
     return bad
 
 
-if __name__ == "__main__":
-    import sys
-
+def main() -> int:
+    """Rebuild, print a summary of every check, return the exit status."""
     rep = export_all(HERE / "out")
     c = rep["checks"]
     print(json.dumps(rep["layout"], indent=2))
@@ -1391,4 +1556,8 @@ if __name__ == "__main__":
     print("\nRods: " + ", ".join(f"{r['key']} {r['length_mm']:g} mm" for r in rep["rods"]))
     bad = failures(rep)
     print(f"\n{'ALL CHECKS PASS' if not bad else 'FAILED: ' + '; '.join(bad)}")
-    sys.exit(1 if bad else 0)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

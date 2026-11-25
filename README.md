@@ -47,9 +47,12 @@ plate rotation, rods) in a couple of seconds.
 ## Files
 
 * `saburo.py`: the model. `python saburo.py` rebuilds everything, runs all
-  checks, writes `out/` and exits 1 if a check fails.
+  checks, writes `out/` and exits 1 if a check fails. Its module docstring
+  maps the file; every parameter is commented with its unit and purpose.
 * `tests/`: fast checks for pytest.
-* `render.py`: preview PNGs.
+* `render.py`: preview PNGs (iso view, film-path and gear-train sections,
+  end plate against the traced cover).
+* `requirements.txt`: Python dependencies.
 * `assembly_manual.py` -> `manual/saburo_assembly_manual.pdf`: picture-first
   assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
   threading, fitting into the back.
@@ -70,6 +73,25 @@ plate rotation, rods) in a couple of seconds.
 
 Coordinates: origin at the aperture centre on the film plane; +X along the film
 towards the cassette, +Y towards the cover hinge (assumed), +Z to the rear.
+
+## Running the scripts
+
+Python 3.11 or newer: `python -m pip install -r requirements.txt` (CadQuery
+brings OpenCASCADE). The title blocks use a Noto Sans CJK font for 三郎 if one
+is installed; without it only those two glyphs are missing.
+
+After changing a parameter in `saburo.py`, run these in order. Each one reads
+the model, so its output can never disagree with it.
+
+| Command | Writes | Time |
+|---|---|---|
+| `python saburo.py` | `out/stl/`, `out/saburo_assembly.step`, `out/report.json`; exit status 1 if a check fails | ~20 s |
+| `python -m pytest tests` | nothing: fast numeric checks | ~3 s |
+| `python render.py` | `out/preview_*.png` | ~15 s |
+| `python drawings.py` | `drawings/*.pdf` | ~35 s |
+| `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~30 s |
+
+Times are from the machine that built this version; yours will differ.
 
 ## Drawings
 
@@ -93,7 +115,7 @@ tolerance for printing is ±0.2 mm unless a note says otherwise.
 ## Printing
 
 * PETG with a 0.2 mm nozzle, 0.08 to 0.12 mm layers for gears, rollers and the
-  fork. Resin works better for the small gears (m0.45 and m0.5).
+  fork. Resin works better for the small gears (m0.4 and m0.5).
 * Body: matte black, standing on the -X (advance) end plate. It needs supports
   under the +X end plate's inner face, the roller brackets, the cassette cradle
   and the lip stop bar; tree supports reach them through the open rear.

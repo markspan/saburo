@@ -1,0 +1,13 @@
+# Saburo: Python dependencies. Python 3.11 or newer (CadQuery's minimum).
+# Install: python -m pip install -r requirements.txt
+# Tested with Python 3.13, CadQuery 2.8.0, numpy 2.5.3, matplotlib 3.11.2,
+# trimesh 5.2.2, pytest 9.1.1.
+cadquery>=2.4      # model, STL/STEP export; brings OCCT (OCP), used by the drawings too
+numpy>=1.24
+matplotlib>=3.7    # drawings, manual, preview renders
+trimesh>=4         # preview renders: tessellated sections ...
+networkx>=3        # ... which trimesh needs these four for
+scipy>=1.10
+shapely>=2
+rtree>=1
+pytest>=8          # tests/

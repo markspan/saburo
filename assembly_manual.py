@@ -10,7 +10,16 @@ insert, straight from the CadQuery model.
 Every step shows the parts already fitted in grey and the new parts in black,
 drawn at an exploded position with motion arrows to where they go. Hardware
 (2 mm steel rod) is drawn at 1:1 on the parts page so it can be measured off
-the printout. Captions are kept to a few words.
+the printout. Captions are kept to a sentence or two.
+
+Pages: cover, parts (with the rods at 1:1 and the tools), one page per
+assembly step (``main`` lists them: the order matters, e.g. the rewind
+shaft goes in before the rewind fork), film threading, fitting into the
+back. Rod lengths and positions come from ``Insert.rods()``, so the manual
+cannot disagree with the model.
+
+Drawings are hidden-line projections (OCCT HLR) of the real parts, scaled to
+fit; there is no fixed scale except on the rods.
 
 Usage: ``python assembly_manual.py`` -> manual/saburo_assembly_manual.pdf
 """
@@ -47,11 +56,13 @@ GREY, BLACK, GREEN, RED = "0.62", "0.05", "#1f9e4a", "#c0392b"
 
 
 def unit(v):
+    """Vector scaled to length 1."""
     n = math.sqrt(sum(c * c for c in v))
     return tuple(c / n for c in v)
 
 
 def cross(a, b):
+    """Cross product of two 3-vectors."""
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
@@ -65,20 +76,26 @@ class View:
 
     @property
     def d(self):
+        """Unit view direction (model towards the eye)."""
         return unit(self.eye)
 
     @property
     def x(self):
+        """Unit page-right direction in model space."""
         return unit(cross(self.up, self.d))
 
     @property
     def y(self):
+        """Unit page-up direction in model space."""
         return cross(self.d, self.x)
 
     def to2d(self, p):
-        return (sum(a * b for a, b in zip(p, self.x)), sum(a * b for a, b in zip(p, self.y)))
+        """Model point -> view-plane coordinates (same frame as ``lines``)."""
+        return (sum(a * b for a, b in zip(p, self.x, strict=True)), sum(a * b for a, b in zip(p, self.y, strict=True)))
 
     def lines(self, shape: cq.Shape):
+        """Visible edges of ``shape`` as 2D polylines (hidden edges dropped:
+        an assembly picture reads better without them)."""
         ax = gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*self.d), gp_Dir(*self.x))
         algo = HLRBRep_Algo()
         algo.Add(shape.wrapped)
@@ -99,7 +116,10 @@ FRONT = View((0.55, -0.85, -0.95), up=(0, 0, -1))  # insert upside down: lens si
 
 
 class Page:
+    """An A4 landscape page in millimetre coordinates (origin bottom left)."""
+
     def __init__(self):
+        """Blank page: one full-page axes, 1 unit = 1 mm."""
         self.fig = plt.figure(figsize=(W / 25.4, H / 25.4))
         self.ax = self.fig.add_axes([0, 0, 1, 1])
         self.ax.set_xlim(0, W)
@@ -108,20 +128,25 @@ class Page:
         self.ax.axis("off")
 
     def text(self, x, y, s, size=9, ha="left", va="baseline", weight="normal", color="k", z=7):
+        """Text at (x, y) page mm; ``size`` in points; ``z`` stacks it above drawings."""
         self.ax.text(x, y, s, fontsize=size, ha=ha, va=va, weight=weight, color=color, family=FONT, zorder=z)
 
     def step_no(self, n, x=14, y=H - 26):
+        """Big step number, top left."""
         self.text(x, y, str(n), size=44, weight="bold")
 
     def badge(self, x, y, n, r=3.6):
+        """Circled part number (or rod letter)."""
         self.ax.add_patch(Circle((x, y), r, fc="white", ec="k", lw=0.8, zorder=5))
         self.text(x, y, str(n), size=8, ha="center", va="center_baseline", weight="bold", z=8)
 
     def arrow(self, a, b, color=BLACK, lw=0.8, dashed=True):
+        """Motion arrow from a to b (page mm), dashed by default."""
         self.ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=9, lw=lw, color=color,
                                           ls=(0, (3, 2)) if dashed else "-", zorder=6))
 
     def save(self, pdf):
+        """Append the page to the manual and free it."""
         pdf.savefig(self.fig)
         plt.close(self.fig)
 
@@ -131,17 +156,21 @@ class Scene:
     into a box on the page with a common scale."""
 
     def __init__(self, view: View):
+        """Empty scene projected with ``view``."""
         self.view = view
-        self.groups: list[tuple[list, str, float]] = []
-        self.points: list[tuple] = []       # 3D points for arrows / badges
+        self.groups: list[tuple[list, str, float]] = []      # (polylines, colour, line width)
 
     def add(self, shapes, color=GREY, lw=0.35):
+        """Project shapes (Workplanes or Shapes) and keep them as one group."""
         lines = []
         for s in shapes:
             lines += self.view.lines(s.val() if isinstance(s, cq.Workplane) else s)
         self.groups.append((lines, color, lw))
 
     def draw(self, page: Page, box, arrows=(), badges=()):
+        """Draw all groups fitted into ``box`` (x0, y0, x1, y1 page mm),
+        plus motion ``arrows`` ((from, to) model points) and ``badges``
+        ((model point, label)). Returns the scale used (page mm per mm)."""
         x0, y0, x1, y1 = box
         pts = [q for lines, *_ in self.groups for pl in lines for q in pl]
         pts += [self.view.to2d(p) for a in arrows for p in a] + [self.view.to2d(p) for p, _ in badges]
@@ -151,12 +180,13 @@ class Scene:
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 
         def P(q):
+            """View-plane point -> page mm."""
             return (cx + (q[0] - mx) * s, cy + (q[1] - my) * s)
 
         for lines, color, lw in self.groups:
             for pl in lines:
                 xy = [P(q) for q in pl]
-                page.ax.plot(*zip(*xy), color=color, lw=lw, solid_capstyle="round")
+                page.ax.plot(*zip(*xy, strict=True), color=color, lw=lw, solid_capstyle="round")
         for a, b in arrows:
             page.arrow(P(self.view.to2d(a)), P(self.view.to2d(b)))
         for p, n in badges:                      # badge just beside the part, with a leader
@@ -167,16 +197,19 @@ class Scene:
 
 
 def moved(wp: cq.Workplane, v) -> cq.Workplane:
+    """Part shifted by the explode vector ``v``."""
     return wp.translate(v)
 
 
 def centre(wp: cq.Workplane):
+    """Bounding-box centre of a part (anchor for its arrow and badge)."""
     c = wp.val().BoundingBox().center
     return (c.x, c.y, c.z)
 
 
 def add(a, b, k=1.0):
-    return tuple(x + k * y for x, y in zip(a, b))
+    """a + k * b for 3-vectors."""
+    return tuple(x + k * y for x, y in zip(a, b, strict=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -185,6 +218,7 @@ def add(a, b, k=1.0):
 
 
 def cover_page(pdf, ins, parts):
+    """Title page: the assembled insert seen from the rear."""
     pg = Page()
     sc = Scene(REAR)
     sc.add([w for k, w in parts.items() if k not in ("fork_test",)], color=BLACK, lw=0.4)
@@ -196,6 +230,7 @@ def cover_page(pdf, ins, parts):
     pg.save(pdf)
 
 
+# Part numbers on every badge, parts page order.
 NUM = {"body": 1, "idler_roller": 2, "capstan_roller": 3, "capstan_gear": 4, "detent_wheel": 5,
        "advance_shaft": 6, "takeup_spool": 7, "knob_advance": 8, "rewind_fork": 9,
        "rewind_shaft": 10, "knob_rewind": 11, "plate_carrier": 12, "pressure_plate": 13,
@@ -211,6 +246,8 @@ def draw_glue(pg, x, y, k=1.0):
 
 
 def parts_page(pdf, ins, parts, rodlist):
+    """Every printed part with its number and STL name, the steel rods drawn
+    at 1:1 (measure them off the printout) and the tools."""
     pg = Page()
     pg.text(14, H - 18, "Parts", size=18, weight="bold")
     names = [k for k in NUM]
@@ -251,16 +288,21 @@ def parts_page(pdf, ins, parts, rodlist):
 
 @dataclass
 class Step:
+    """One assembly step: the parts it adds, where they come from, and the
+    rods that go in with them."""
+
     n: int
     view: View
-    new: list[tuple[str, tuple]]                    # (part name, explode vector)
-    rods: list[tuple[str, tuple, tuple]] = field(default_factory=list)   # (key, axis point, explode)
-    caption: str = ""
-    glue: bool = False
-    extra_lines: list[tuple[tuple, tuple]] = field(default_factory=list)
+    new: list[tuple[str, tuple]]                    # (part name, explode vector, mm)
+    rods: list[tuple[str, tuple, tuple]] = field(default_factory=list)   # (key, (x, y0, y1, z), explode)
+    caption: str = ""                               # "\n" splits it into two lines
+    glue: bool = False                              # show the glue pictogram
 
 
 def step_page(pdf, ins, parts, done: list[str], step: Step, rodmap):
+    """One step: parts already fitted (``done``) in grey, the step's new
+    parts and rods in black at their exploded positions with arrows home,
+    a box listing what the step needs, and the caption."""
     pg = Page()
     pg.step_no(step.n)
     sc = Scene(step.view)
@@ -310,6 +352,7 @@ def film_page(pdf, ins, n):
     ox, oy = W / 2, 48
 
     def P(x, z):
+        """Model (x, z) -> page mm, at the schematic's scale."""
         return (ox + x * s, oy + z * s)
 
     # body outline (end plates) and plate
@@ -327,7 +370,7 @@ def film_page(pdf, ins, n):
     for i in range(m.sprocket_teeth):                 # sprocket teeth (schematic)
         a = math.radians(360 * i / m.sprocket_teeth + 45)
         pg.ax.plot(*zip(P(kx + L.sprocket_rhub * math.cos(a), kz + L.sprocket_rhub * math.sin(a)),
-                        P(kx + L.sprocket_tip_r * math.cos(a), kz + L.sprocket_tip_r * math.sin(a))),
+                        P(kx + L.sprocket_tip_r * math.cos(a), kz + L.sprocket_tip_r * math.sin(a)), strict=True),
                    color="k", lw=2.0)
     cx, cz = m.cassette_x, m.cassette_z
     pg.ax.add_patch(Circle(P(cx, cz), f.cassette_r * s, fc="#cfe0f7", ec="k", lw=0.7))
@@ -338,7 +381,7 @@ def film_page(pdf, ins, n):
     pg.badge(*P(kx, kz), NUM["capstan_roller"])
     # film path (green), with direction arrows
     path = [P(x, z) for x, z in L.film_path()[0]]
-    pg.ax.plot(*zip(*path), color=GREEN, lw=2.2, solid_capstyle="round")
+    pg.ax.plot(*zip(*path, strict=True), color=GREEN, lw=2.2, solid_capstyle="round")
     fp = L.film_path()[0]                              # arrows along the computed path
     seg = [math.dist(fp[i], fp[i + 1]) for i in range(len(fp) - 1)]
     total, acc = sum(seg), 0.0
@@ -364,6 +407,9 @@ def film_page(pdf, ins, n):
 
 
 def finish_page(pdf, ins, parts, n):
+    """Last page: the insert going into the shell, and the three things to
+    remember (tape the gear slot, multiple-exposure mode, one click = one
+    frame)."""
     pg = Page()
     pg.step_no(n)
     # left: insert going into the shell (schematic shell box + insert)
@@ -388,6 +434,7 @@ def finish_page(pdf, ins, parts, n):
 
 
 def main() -> None:
+    """Build the manual. The step list below is the assembly order."""
     OUT.mkdir(exist_ok=True)
     ins = Insert(Params())
     parts = ins.printed_parts()
@@ -396,6 +443,7 @@ def main() -> None:
     rod = {r.key: r for r in rodlist}
 
     def place(r: Rod, explode: tuple) -> tuple:
+        """A rod as a step entry: its key, axis segment and explode vector."""
         return (r.key, (r.x, r.y0, r.y1, r.z), explode)
 
     steps = [

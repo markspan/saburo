@@ -21,12 +21,16 @@ Each sheet contains
 Datum: the minimum corner of the part's bounding box. All table coordinates
 are measured from it, in the assembly's axis directions (see README).
 
+Parts are drawn in assembly coordinates (as the STLs are exported), so a
+view "from -Y" of the body is the same view of the insert you would get
+standing at -Y. Everything on a sheet is computed from the model; the only
+hand-written content is ``part_meta`` (titles, materials, notes, gear data).
+
 Usage: ``python drawings.py`` -> drawings/<part>.pdf and drawings/saburo_v1_drawings.pdf
 """
 from __future__ import annotations
 
 import datetime as dt
-import math
 import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,14 +53,15 @@ import cadquery as cq
 from saburo import Insert, Layout, Params
 
 HERE = Path(__file__).resolve().parent
-NOTE_CHARS = 80                        # note lines wrap at this width (fits the side panel)
 OUT = HERE / "drawings"
 
 PAGE_W, PAGE_H = 420.0, 297.0          # A3 landscape, mm
-MARGIN = 10.0
-TABLE_W = 112.0                        # right-hand column for tables
-TITLE_H = 34.0
-SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]
+MARGIN = 10.0                          # border, mm
+TABLE_W = 112.0                        # right-hand column for tables, mm
+TITLE_H = 34.0                         # title block height, mm
+NOTE_CHARS = 80                        # note lines wrap at this width (fits the right-hand column)
+MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
+SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
 TXT = 7.0                              # points (~2.5 mm)
 
@@ -77,13 +82,17 @@ ISO = ("Isometric (not to scale)", (1, -1, 1), (1, 1, 0))
 
 @dataclass
 class Gear:
-    kind: str
+    """Gear data printed on a sheet. ``note`` names the mating part."""
+
+    kind: str                          # "spur", "miter 1:1", "crown", "spur pinion"
     teeth: int
-    module: float
-    face: float
+    module: float                      # mm
+    face: float                        # face width, mm
     note: str = ""
 
     def rows(self) -> list[tuple[str, str]]:
+        """(label, value) rows for the gear table. All gears are 20 degree
+        involute (or straight-flank crown teeth with 20 degree flanks)."""
         dp = self.teeth * self.module
         rows = [("Type", self.kind), ("Teeth", str(self.teeth)), ("Module", f"{self.module:g}"),
                 ("Pressure angle", "20°"), ("Pitch Ø", f"{dp:.2f}")]
@@ -97,14 +106,18 @@ class Gear:
 
 @dataclass
 class Meta:
+    """Hand-written sheet content for one part (everything else is computed)."""
+
     title: str
     qty: int = 1
     material: str = "PETG, matte black"
-    notes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)       # one sentence each, wrapped on the sheet
     gears: list[Gear] = field(default_factory=list)
 
 
 def part_meta(p: Params) -> dict[str, Meta]:
+    """Title, material, notes and gear data for every printed part. Gear
+    numbers come from ``p`` so they cannot drift from the model."""
     m = p.mech
     L = Layout(p)
     spur_cap = Gear("spur", m.roller_gear_teeth, m.roller_gear_m, 1.5, "detent wheel")
@@ -176,6 +189,9 @@ def part_meta(p: Params) -> dict[str, Meta]:
 
 
 def _discretise(compound) -> list[list[tuple[float, float]]]:
+    """Polylines (2D, view plane) of every edge in an HLR result compound,
+    sampled to 5 µm deflection. Degenerate edges are skipped. Also used by
+    the assembly manual."""
     out = []
     if compound is None or compound.IsNull():
         return out
@@ -213,18 +229,20 @@ def to_view(p3, view_dir, x_dir) -> tuple[float, float]:
     z = view_dir
     x = x_dir
     y = (z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0])
-    return (sum(a * b for a, b in zip(p3, x)), sum(a * b for a, b in zip(p3, y)))
+    return (sum(a * b for a, b in zip(p3, x, strict=True)), sum(a * b for a, b in zip(p3, y, strict=True)))
 
 
 @dataclass
 class Cyl:
+    """One cylindrical feature of a part, as listed in the bore/boss table."""
+
     diameter: float
     axis: tuple[int, int, int]
     centre: tuple[float, float, float]   # a point on the axis (assembly coords)
     kind: str                            # "bore" or "boss"
     span: tuple[float, float]            # extent along the axis
-    count: int = 1
-    tag: str = ""
+    count: int = 1                       # identical small features (e.g. knurl grooves) grouped
+    tag: str = ""                        # H1, H2, ... largest diameter first
 
 
 def cylinders(shape: cq.Shape) -> list[Cyl]:
@@ -261,7 +279,7 @@ def cylinders(shape: cq.Shape) -> list[Cyl]:
     for c in found:
         for m in merged:
             if (m.diameter == c.diameter and m.axis == c.axis and m.kind == c.kind
-                    and all(abs(a - b) < 0.02 for a, b in zip(m.centre, c.centre))):
+                    and all(abs(a - b) < 0.02 for a, b in zip(m.centre, c.centre, strict=True))):
                 m.span = (min(m.span[0], c.span[0]), max(m.span[1], c.span[1]))
                 break
         else:
@@ -289,7 +307,11 @@ def cylinders(shape: cq.Shape) -> list[Cyl]:
 
 
 class Sheet:
+    """An A3 page in millimetre coordinates (origin bottom left), with the
+    drawing primitives the sheets need."""
+
     def __init__(self):
+        """Blank sheet: one full-page axes, 1 unit = 1 mm."""
         self.fig = plt.figure(figsize=(PAGE_W / 25.4, PAGE_H / 25.4))
         self.ax = self.fig.add_axes([0, 0, 1, 1])
         self.ax.set_xlim(0, PAGE_W)
@@ -298,17 +320,21 @@ class Sheet:
         self.ax.axis("off")
 
     def line(self, pts, lw=LW_VIS, ls="-", color="k"):
-        xs, ys = zip(*pts)
+        """Polyline through ``pts`` (page mm)."""
+        xs, ys = zip(*pts, strict=True)
         self.ax.plot(xs, ys, lw=lw, ls=ls, color=color, solid_capstyle="round")
 
     def rect(self, x0, y0, x1, y1, lw=LW_VIS):
+        """Axis-aligned rectangle outline."""
         self.line([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], lw=lw)
 
     def text(self, x, y, s, size=TXT, ha="left", va="baseline", rot=0, weight="normal", color="k"):
+        """Text at (x, y) page mm; ``size`` in points."""
         self.ax.text(x, y, s, fontsize=size, ha=ha, va=va, rotation=rot, weight=weight, color=color,
                      family=["DejaVu Sans", "Noto Sans CJK JP"])   # CJK fallback for 三郎
 
     def arrow(self, tip, tail):
+        """Thin dimension arrow, arrowhead at ``tip``."""
         self.ax.annotate("", xy=tip, xytext=tail,
                          arrowprops=dict(arrowstyle="-|>", lw=LW_THIN, color="k",
                                          shrinkA=0, shrinkB=0, mutation_scale=6))
@@ -324,6 +350,7 @@ class Sheet:
         self.text(xm, y_dim + 0.8, f"{value:.2f}", ha="center", va="bottom")
 
     def dim_v(self, y0, y1, x_obj, x_dim, value):
+        """Vertical dimension between y0 and y1, objects at x_obj, line at x_dim."""
         g = 1.5 * (1 if x_dim > x_obj else -1)
         for y in (y0, y1):
             self.line([(x_obj + g * 0.5, y), (x_dim + g, y)], lw=LW_THIN)
@@ -333,18 +360,21 @@ class Sheet:
         self.text(x_dim - 0.8, ym, f"{value:.2f}", ha="right", va="center", rot=90)
 
     def table(self, x, y_top, title, rows, col_w=(48, 62), row_h=4.6, size=TXT - 0.5):
+        """Titled table with one ruled line per row; every row has one cell
+        per column width. Returns the y of the last rule."""
         self.text(x, y_top, title, weight="bold", size=TXT)
         y = y_top - 2.0
         for r in rows:
             y -= row_h
             cx = x
-            for cell, w in zip(r, col_w):
+            for cell, w in zip(r, col_w, strict=True):
                 self.text(cx + 0.8, y + 1.2, str(cell), size=size)
                 cx += w
             self.line([(x, y), (x + sum(col_w), y)], lw=LW_THIN)
         return y
 
     def save(self, pdf: PdfPages, path: Path):
+        """Write the sheet as its own PDF and append it to the combined set."""
         self.fig.savefig(path)
         pdf.savefig(self.fig)
         plt.close(self.fig)
@@ -356,6 +386,8 @@ class Sheet:
 
 
 def choose_scale(extents: list[tuple[float, float]], cell_w: float, cell_h: float) -> tuple[int, int]:
+    """Largest standard scale (num, den) at which every view's (width,
+    height) fits its cell; one scale for all three views on a sheet."""
     for num, den in SCALES:
         s = num / den
         if all(w * s <= cell_w and h * s <= cell_h for w, h in extents):
@@ -363,8 +395,23 @@ def choose_scale(extents: list[tuple[float, float]], cell_w: float, cell_h: floa
     return SCALES[-1]
 
 
+def placer(cx: float, cy: float, mx: float, my: float, scale: float):
+    """Map view coordinates to page mm: the view point (mx, my) lands on the
+    page point (cx, cy), at ``scale``."""
+    return lambda q: (cx + (q[0] - mx) * scale, cy + (q[1] - my) * scale)
+
+
 def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: int,
               pdf: PdfPages, p: Params) -> None:
+    """Draw one part's sheet and save it (own PDF plus combined set).
+
+    Sheet layout: the drawing area (left) is split 2 x 2. Three orthographic
+    views fill three cells, all at one scale, each with overall dimensions,
+    the datum (red circle) and the tags of the bores and bosses seen end-on;
+    the isometric fills the fourth cell, scaled to fit. The right-hand column
+    holds the part table, gear data, the bore/boss table and the notes; the
+    title block runs along the bottom of the drawing area.
+    """
     shape = wp.val()
     bb = shape.BoundingBox()
     datum = (bb.xmin, bb.ymin, bb.zmin)
@@ -387,14 +434,9 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
     cells = [(0, 1), (0, 0), (1, 1)]     # (col, row) for the three views; iso in (1, 0)
     x_area0, y_area0 = MARGIN + 2, MARGIN + TITLE_H + 2
-    for (vname, vdir, xdir, vis, hid, ext), (col, row) in zip(projs, cells):
-        cx = x_area0 + (col + 0.5) * area_w / 2 + 8
-        cy = y_area0 + (row + 0.5) * area_h / 2 + 4
-        mx, my = (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2
-
-        def P(q):
-            return (cx + (q[0] - mx) * s, cy + (q[1] - my) * s)
-
+    for (vname, vdir, xdir, vis, hid, ext), (col, row) in zip(projs, cells, strict=True):
+        P = placer(x_area0 + (col + 0.5) * area_w / 2 + 8, y_area0 + (row + 0.5) * area_h / 2 + 4,
+                   (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2, s)
         for pl in hid:
             sh.line([P(q) for q in pl], lw=LW_HID, ls=(0, (3, 1.5)), color="0.35")
         for pl in vis:
@@ -442,7 +484,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         y = sh.table(tx, y, "Gear data", g.rows()) - 6
     if cyls:
         crow = [("Tag", "Ø", "Axis", "Kind", "Centre from datum", "Length")]
-        for c in cyls[:22]:
+        for c in cyls[:MAX_CYL_ROWS]:
             k = c.axis.index(1)
             rel = [c.centre[i] - datum[i] for i in range(3)]
             rel_s = ", ".join("—" if i == k else f"{rel[i]:.2f}" for i in range(3))
@@ -450,8 +492,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
             crow.append((c.tag, f"{c.diameter:.2f}{n}", "XYZ"[k], c.kind, f"({rel_s})", f"{c.span[1] - c.span[0]:.2f}"))
         y = sh.table(tx, y, "Cylindrical features (bores and bosses)", crow,
                      col_w=(9, 16, 9, 11, 47, 18), size=TXT - 1.3) - 2
-        if len(cyls) > 22:
-            sh.text(tx, y - 3, f"... {len(cyls) - 22} more, see the STEP file", size=TXT - 1.5)
+        if len(cyls) > MAX_CYL_ROWS:
+            sh.text(tx, y - 3, f"... {len(cyls) - MAX_CYL_ROWS} more, see the STEP file", size=TXT - 1.5)
             y -= 6
         sh.text(tx, y - 3, "Centre: (X, Y, Z) of the axis from the datum; — = along the axis.", size=TXT - 1.8)
         y -= 9
@@ -475,6 +517,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     hi, lo = tb_y0 + TITLE_H * 0.75, tb_y0 + TITLE_H * 0.25
 
     def cell(i, yy, label, value, size=TXT + 1, weight="normal"):
+        """Title-block field: small grey label above its value."""
         sh.text(cols[i] + 1.5, yy + 4.5, label, size=TXT - 2, color="0.35")
         sh.text(cols[i] + 1.5, yy - 3.0, value, size=size, weight=weight)
 
@@ -494,6 +537,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
 
 
 def main() -> None:
+    """Draw every printed part (fork test at its own origin) into
+    drawings/<part>.pdf and the combined drawings/saburo_v1_drawings.pdf."""
     OUT.mkdir(exist_ok=True)
     p = Params()
     ins = Insert(p)
