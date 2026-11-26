@@ -30,8 +30,10 @@ Z rearward from the film plane (top of inner rails A = Z 0).
 | -> Aperture centre offset from shell centre | 1.0 toward latch (J1) side | (J2-J1)/2 |
 
 Notes
-* Cover is a U-channel open at both X ends; the insert end frames cap the ends and
-  carry a groove that receives the cover's end edge (light trap).
+* Cover is a U-channel open at both X ends, hinged along X (it is the door); the
+  insert end frames cap the ends. (Earlier note: "a groove that receives the
+  cover's end edge". A hinged door cannot enter a groove with an outer lip; the
+  original frame, traced 2026-11-26, has none: see below.)
 * 220 pressure plate: one pressed sheet, dimpled field, smooth strips at the X ends
   riding on the B rails.
 
@@ -43,7 +45,8 @@ Cover end profile (tracing, 2026-11-25)
 * Outside back of cover: 41.7 behind film plane; inside floor at the open end 36.05.
 * Inside width at the mouth 61.3 (caliper 61.0). Inside corners chamfered near the
   open ends: ~46 wide at the floor right at the end (58.44 mid-length).
-* Insert end frame outline = cover OUTER trace + ~1 mm all round (Mark).
+* (Superseded by the end frame tracing below: the frame is smaller than the
+  cover's outer trace, not 1 mm larger.)
 
 Shell interface decisions (2026-11-25)
 * Insert is located only by the cover tunnel and end-frame grooves; the shell's door
@@ -51,3 +54,18 @@ Shell interface decisions (2026-11-25)
 * The 220 insert's wind gear passes through a slot in a recessed pocket in the shell
   frame (outboard of the rails) into the camera body. Manual-advance insert has no
   gear. Mark will cover that slot with tape when using the 135 insert.
+
+Original 220 insert end frame (tracing, 2026-11-26)
+* Insert stood on its end frame, pressure plate face on the paper edge, outline
+  traced in ballpoint; photo with two steel rulers: data/tracings/original_end_frame.jpg.
+* Digitised by tools/digitise_tracing.py -> data/frame_original.csv (z, y_min,
+  y_max; y about the frame centre). Scale from the rulers' 50/100 mm marks
+  (15.78 px/mm along z, 15.66 along y); pen offset 0.4 mm removed (ASSUMED).
+* Outline: 72.2 wide, back face 38.5 behind the film plane, rounded back corners,
+  sides taper slightly towards the back. A U open towards the shell; the leg ends
+  are flat at z ~5.9 (one leg) and ~7.4 (the other), where it sits on the shell.
+* The second, inner line on the tracing is the insert body inside the frame,
+  about 3 mm inside the cover's inner trace.
+* Insert body thickness, caliper across the body: 37.0 (not the frame).
+* Door sheet thickness at its open ends: 0.7 (caliper).
+

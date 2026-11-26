@@ -5,9 +5,11 @@ path and stops) run with ``python saburo.py``, which exits 1 on failure."""
 from dataclasses import replace
 
 import pytest
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 
-from saburo import (Insert, Layout, Params, mesh_report, parameter_docs, parameter_effect, recorded,
-                    support_report)
+from saburo import (Insert, Layout, Params, _load_profile, mesh_report, parameter_docs, parameter_effect,
+                    profile_polygon, recorded, support_report)
 
 P = Params()
 L = Layout(P)
@@ -63,7 +65,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 87
+    assert len(docs) == len({d.name for d in docs}) == 91
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d
@@ -88,3 +90,37 @@ def test_parameter_effect_finds_where_a_value_acts():
     assert holes.kind == "regions"
     assert sorted(round(abs(centre[1])) for centre, _ in holes.regions) == [14, 14]
     assert parameter_effect(P, "mech.carrier_t", build, base).kind == "position"
+
+
+def _door_sweep(ins: Insert):
+    """The door's open-end sheet swept through its opening arc, hinge on
+    either side, as one 2D (y, z) region."""
+    _, sheet = ins.door_section()
+    return unary_union([q for side in (1, -1)
+                        for q in ins.door_swing(sheet, side, ins.swing_step_deg(sheet, side))])
+
+
+def test_plug_stays_clear_of_the_swinging_door():
+    """The end-plate plug lies inside the door and outside everything the
+    door's sheet sweeps while it opens, by at least the door gap."""
+    ins = Insert(P)
+    plug = Polygon(ins.swing_clear_inside(P.mech.door_gap))
+    inside, _ = ins.door_section()
+    assert plug.within(inside)
+    assert plug.distance(_door_sweep(ins)) >= P.mech.door_gap - 0.11   # 0.1 simplification
+
+
+def test_swing_check_catches_a_plain_offset_plug():
+    """A plug that only follows the traced inside (the first v1 design)
+    hooks under the door's inward steps: the sweep must cut into it."""
+    ins = Insert(P)
+    naive = Polygon(profile_polygon("cover_inner", 40.0, -P.mech.door_gap))
+    assert naive.intersection(_door_sweep(ins)).area > 0.5
+
+
+def test_original_frame_profile():
+    """The digitised original end frame is about 72 mm wide and reaches
+    about 38.5 mm behind the film plane (tracing 2026-11-26)."""
+    t = _load_profile("frame_original")
+    assert (t[:, 2] - t[:, 1]).max() == pytest.approx(72.5, abs=1.0)
+    assert t[:, 0].max() == pytest.approx(38.5, abs=0.5)

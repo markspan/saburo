@@ -428,7 +428,7 @@ def finish_page(pdf, ins, parts, n):
     pg.text(x + 36, 112, "camera: multiple-exposure", size=9)
     pg.text(x, 74, "↻  ✓", size=22, weight="bold", color=GREEN)
     pg.text(x + 36, 78, "one click = one frame", size=9)
-    pg.text(W / 2, 10, "Insert on the rails, close the door: the end-plate grooves take the door's edges.",
+    pg.text(W / 2, 10, "Insert on the rails, close the door: it swings over the plugs onto the end plates.",
             size=9, ha="center")
     pg.save(pdf)
 

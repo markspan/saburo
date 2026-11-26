@@ -11,8 +11,9 @@ Quick-look PNGs of the Saburo model, for checking a change by eye.
 * ``out/preview_section.png``: two XZ sections, one through the film path
   (y = 0, with the computed film line in green) and one through both knob
   shafts (the advance axis), with the shell and cover obstacle in red.
-* ``out/preview_endplate.png``: the end plate cut inside the cover groove,
-  against the traced cover profiles, to check the light-trap fit.
+* ``out/preview_endplate.png``: the +X end plate cut through its plug (inside
+  the door, with the door swinging open about either hinge) and through the
+  plate (against the traced original end frame and cover).
 
 The views are matplotlib renderings of tessellated parts: good enough to see
 layout and clearances, not photorealistic. Exact numbers come from
@@ -40,7 +41,8 @@ DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
 COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "plate_carrier": "#888888",
            "DUMMY_cassette": "#3a7bd5", "DUMMY_takeup_full": "#9fc5ff", "DUMMY_shell_cover": "#c0392b"}
 TESSELLATION = (0.05, 0.3)                      # linear (mm) and angular (rad) tolerance
-END_PLATE_CUT_X = 36.0                          # inside the groove zone of the +X end plate
+PLUG_CUT_X = 36.0                               # through the +X plug, inside the door
+PLATE_CUT_X = 40.0                              # through the +X plate, past the door's end
 
 
 def tessellate(wp: cq.Workplane) -> trimesh.Trimesh:
@@ -108,23 +110,45 @@ def render_sections(meshes: dict[str, trimesh.Trimesh], layout: Layout, path: Pa
     plt.close(fig)
 
 
-def render_end_plate(body: trimesh.Trimesh, path: Path) -> None:
-    """YZ section of the body inside the +X groove zone, over the traced
-    cover profiles: the groove must sit between the two traces."""
-    fig, ax = plt.subplots(figsize=(7, 7), dpi=130)
-    sec = body.section(plane_origin=(END_PLATE_CUT_X, 0, 0), plane_normal=(1, 0, 0))
-    for loop in sec.discrete:
-        ax.fill(loop[:, 1], loop[:, 2], color=COLOURS["body"], alpha=0.8, lw=0.3, ec="k")
-    for name, colour in (("cover_outer", "tab:red"), ("cover_inner", "tab:orange")):
-        poly = np.array(profile_polygon(name, 40.0, 0.0))
-        ax.plot(np.r_[poly[:, 0], poly[0, 0]], np.r_[poly[:, 1], poly[0, 1]], c=colour, lw=1.2,
-                label=name.replace("_", " ") + " (traced)")
-    ax.set_aspect("equal")
-    ax.grid(alpha=0.3)
-    ax.legend(loc="lower center")
-    ax.set_xlabel("Y (mm)")
-    ax.set_ylabel("Z behind film plane (mm)")
-    ax.set_title(f"End plate section at x = {END_PLATE_CUT_X:g} (in the groove zone) vs traced cover")
+def _outline(ax, pts, **style) -> None:
+    """Draw a closed (y, z) polygon."""
+    a = np.asarray(pts)
+    ax.plot(np.r_[a[:, 0], a[0, 0]], np.r_[a[:, 1], a[0, 1]], **style)
+
+
+def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
+    """Two YZ sections of the +X end plate.
+
+    Left, through the plug: the door's inside, its sheet turned open every
+    few degrees about either hinge, and the plug, which must stay clear of
+    all of them. Right, through the plate: the original insert's traced end
+    frame and the cover's outer trace, for size.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(14, 7), dpi=130)
+    inside, sheet = ins.door_section()
+    s = ins.p.shell
+    for ax, x in zip(axes, (PLUG_CUT_X, PLATE_CUT_X), strict=True):
+        sec = body.section(plane_origin=(x, 0, 0), plane_normal=(1, 0, 0))
+        for loop in sec.discrete:
+            ax.fill(loop[:, 1], loop[:, 2], color=COLOURS["body"], alpha=0.8, lw=0.3, ec="k")
+        ax.set_aspect("equal")
+        ax.grid(alpha=0.3)
+        ax.set_xlabel("Y (mm)")
+        ax.set_ylabel("Z behind film plane (mm)")
+    ax = axes[0]
+    for side, colour in ((1, "tab:green"), (-1, "tab:purple")):
+        for i, q in enumerate(ins.door_swing(sheet, side, 3.0)[:10]):
+            ax.plot(*q.exterior.xy, c=colour, lw=0.4, label=f"door opening, hinge {'+' if side > 0 else '-'}Y"
+                    if i == 1 else None)
+    _outline(ax, list(sheet.exterior.coords), c="tab:blue", lw=1.2, label=f"door end, closed ({s.cover_t} sheet)")
+    ax.set_title(f"x = {PLUG_CUT_X:g}: plug inside the door")
+    ax.legend(loc="lower center", fontsize=8)
+    ax = axes[1]
+    frame = [(y + s.cover_centre_y, z) for y, z in profile_polygon("frame_original", 40.0, 0.0)]
+    _outline(ax, frame, c="tab:red", lw=1.2, ls="--", label="original end frame (traced)")
+    _outline(ax, profile_polygon("cover_outer", 40.0, 0.0), c="tab:orange", lw=1.0, label="cover outer (traced)")
+    ax.set_title(f"x = {PLATE_CUT_X:g}: plate past the door's end")
+    ax.legend(loc="lower center", fontsize=8)
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
@@ -139,7 +163,7 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     render_iso(meshes, OUT / "preview_iso.png")
     render_sections(meshes, Layout(p), OUT / "preview_section.png")
-    render_end_plate(meshes["body"], OUT / "preview_endplate.png")
+    render_end_plate(meshes["body"], ins, OUT / "preview_endplate.png")
     print(f"wrote {OUT}/preview_*.png")
 
 

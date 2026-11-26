@@ -18,10 +18,13 @@ What the shell gives us (measured 2026-11-25, see measurements.md)
 * The shell's back frame carries the film rails. Inner rails A (top = film
   plane) at |x| = 28.88, outer rails B 0.10 mm higher at |x| = 33.15. Shell
   walls at |x| = 36.55. The 645 aperture is 55.8 (X) x 42.0 (Y).
-* The rear cover is a U-channel, open at both X ends. The insert's end plates
-  cap those ends; each end plate has a groove that receives the cover's end
-  edge (light trap). The insert is located by that groove and clamped by the
-  closing cover; it has no lock features.
+* The rear cover (the door) is a U-channel, open at both X ends and hinged
+  along X. The insert's end plates cap those ends the way the original 220
+  insert's end frames do (traced 2026-11-26): a plug reaches inside the door,
+  and the plate face starts just past the door's end edge, so the door can
+  swing shut without meeting anything. The door's edge sits in the step
+  between plug and plate (light trap). The insert is located by the plugs
+  and clamped by the closing door; it has no lock features.
 * Behind the film plane there is ~35.6 mm of depth, ~58-61 mm of width (Y),
   but only ~69 mm of length (X) between the end plates.
 
@@ -43,8 +46,8 @@ Design (all manual, no camera coupling)
 * Rewind: knob on the +X end plate -> pinion -> crown wheel on the rewind fork,
   which engages the cassette spool. (A miter pair does not fit: there is no
   room beyond the spool end.)
-* Body: two end plates (outline = cover outer profile + 1 mm, groove = cover
-  wall) joined by two side walls; roller brackets hang down from the end
+* Body: two end plates (outline traced from the original end frame, plug
+  inside the door) joined by two side walls; roller brackets hang down from the end
   plates into the shell; the pressure plate is sprung from a carrier bar.
 * Supports: every turning part has two radial supports and an axial stop
   each way. The knob shafts run in reamed bores (end plate plus a tube or a
@@ -84,6 +87,7 @@ one in ``Shell``) and rebuild; derived positions follow.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import inspect
 import itertools
 import json
@@ -97,6 +101,10 @@ from typing import TypeVar
 
 import cadquery as cq
 import numpy as np
+from shapely import affinity
+from shapely.geometry import Polygon
+from shapely.geometry import box as rect
+from shapely.ops import unary_union
 
 HERE = Path(__file__).resolve().parent
 T = TypeVar("T")
@@ -127,6 +135,9 @@ class Shell:
     cover_floor_z_ends: float = 36.05   # inside floor near the open ends
     cover_end_chamfer_len: float = 4.0  # ASSUMED: inner chamfers at the open ends
     shell_top_z: float = 9.2            # ASSUMED: where the end plates sit on the shell
+    cover_t: float = 0.7                # door sheet thickness at its open ends (caliper)
+    hinge_y: float = 37.5               # ASSUMED: door hinge axis, |y| from the cover centre (outline bump)
+    hinge_z: float = 9.0                # ASSUMED: door hinge axis height
     original_overall_x: float = 91.4    # whole back across the 220 insert end frames
 
 
@@ -193,10 +204,11 @@ class Mech:
     capstan_hub_r: float = 1.5         # runs in the +Y bracket, carries the glued gear
     # body and fits ----------------------------------------------------------------
     wall: float = 1.6                  # side-wall thickness (and other thin walls)
-    end_plate_out: float = 6.0         # solid end plate beyond the groove bottom
-    plug_depth: float = 2.5            # how far the end plate reaches into the tunnel
-    groove_clear: float = 0.25         # cover edge in the end-plate groove, each side
-    outline_offset: float = 1.0        # end plate outline = cover outer + this
+    end_plate_out: float = 6.0         # end plate thickness (X) beyond the door gap
+    plug_depth: float = 2.5            # how far the end plate's plug reaches into the door
+    door_gap: float = 0.25             # door end edge to plate face, and door inside to plug
+    wall_step: float = 2.5             # near the ends a side wall steps in this far, over this length
+    wall_joint_h: float = 8.0          # ... from the shell top up this far (clear of the rewind pinion)
     axle_d: float = 2.0                # steel rod for spools/rollers/wheels
     shaft_d: float = 4.0               # knob shafts (printed)
     clearance: float = 0.3             # general gap between parts that must not touch
@@ -239,12 +251,15 @@ V1 = Params()   # the measured v1 configuration (all defaults)
 
 
 def _load_profile(name: str) -> np.ndarray:
-    """Traced cover profile ``data/<name>.csv``: rows of (z, y_min, y_max),
-    the interior (or exterior) width of the cover at each height."""
+    """Traced profile ``data/<name>.csv``: rows of (z, y_min, y_max), the
+    width at each height of the cover's inside (``cover_inner``), outside
+    (``cover_outer``) or the original insert's end frame (``frame_original``,
+    y about its own centre; made by ``tools/digitise_tracing.py``)."""
     return np.loadtxt(HERE / "data" / f"{name}.csv", delimiter=",")
 
 
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
+SWING_MAX_DEG = 45.0  # door swing checked from closed to this; past it the door is clear
 
 
 def _simplify(pts: list[tuple[float, float]], tol: float) -> list[tuple[float, float]]:
@@ -603,7 +618,7 @@ class Layout:
     def end_outer_x(self) -> float:
         """Outer face of the end plates; the knobs sit just outside it."""
         s, m = self.p.shell, self.p.mech
-        return s.cover_end_x + m.groove_clear + m.end_plate_out
+        return s.cover_end_x + m.door_gap + m.end_plate_out
 
     def side_wall_y(self, z: float) -> float:
         """Half-width (about the cover centre) of the tunnel interior at z."""
@@ -1042,17 +1057,24 @@ class Insert:
         return s.cover_centre_y + side * (self.L.side_wall_y(z) - m.clearance - m.wall)
 
     def end_plate(self, side: int) -> cq.Workplane:
-        """End plate: cover outer outline + 1 mm, with the groove for the
-        cover's end edge, a plug into the tunnel, and the roller brackets."""
+        """End plate, laid out like the original 220 insert's end frame.
+
+        * Plate: the frame's traced outline (``data/frame_original.csv``,
+          centred on the cover), from ``door_gap`` past the door's end edge
+          outwards. Nothing of it lies in the door's X range, so the hinged
+          door swings shut past it (``door_report``).
+        * Plug: what of the door's inside its sheet never sweeps through
+          while it swings (``swing_clear_inside``), less ``door_gap``,
+          reaching ``plug_depth`` into the door. The door's end edge sits in
+          the step between plug and plate: the light trap.
+        * Roller brackets hang from the plug into the shell.
+        """
         L, s, m = self.L, self.p.shell, self.p.mech
-        outline = profile_polygon("cover_outer", 40.0, m.outline_offset)
-        groove_out = profile_polygon("cover_outer", 40.0, m.groove_clear)
-        groove_in = profile_polygon("cover_inner", 40.0, -m.groove_clear)
-        x_in, x_bottom, x_out = L.end_inner_x, s.cover_end_x + m.groove_clear, L.end_outer_x
-        plate = yz_prism(outline, x_in, x_out)
-        groove = yz_prism(groove_out, x_in - 1, x_bottom).cut(yz_prism(groove_in, x_in - 2, x_bottom + 1))
-        plate = plate.cut(groove)
-        plate = plate.cut(box(x_in - 1, x_out + 1, -60, 60, -10, s.shell_top_z))
+        outline = [(y + s.cover_centre_y, z) for y, z in profile_polygon("frame_original", 40.0, 0.0)]
+        plug = self.swing_clear_inside(m.door_gap)
+        x_face = s.cover_end_x + m.door_gap
+        plate = yz_prism(outline, x_face, L.end_outer_x).union(yz_prism(plug, L.end_inner_x, x_face))
+        plate = plate.cut(box(L.end_inner_x - 1, L.end_outer_x + 1, -60, 60, -10, s.shell_top_z))
         if side < 0:
             plate = plate.mirror("YZ")
         # roller brackets hang down into the shell, both sides of the film
@@ -1065,32 +1087,40 @@ class Insert:
         return plate
 
     def body(self) -> cq.Workplane:
-
-        """The one-piece body: end plates (cover groove, plug, roller brackets),
-
+        """The one-piece body: end plates (plug, plate, roller brackets),
         side walls, rod bores, carrier pockets, detent yoke and pawl, cassette
-
-        cradle and lip stop, and the knob-shaft bearings bored to the reamed size.
-
-        """
+        cradle and lip stop, and the knob-shaft bearings bored to the reamed
+        size. Near the open ends everything is trimmed to where the swinging
+        door never passes (``swing_clear_inside``)."""
         L, s, f, m = self.L, self.p.shell, self.p.film, self.p.mech
         b = self.end_plate(-1).union(self.end_plate(+1))
-        # side walls between the plugs, following the tunnel interior
+        # side walls between the plugs, following the tunnel interior; near
+        # the ends the door is narrower, so the foot of each wall steps in to
+        # a strip inside the swing-clear outline that runs on into the plug
         z0, z1 = s.shell_top_z, s.cover_floor_z_ends - m.wall_top_gap
         yc = s.cover_centre_y
+        x_ch = s.cover_end_x - s.cover_end_chamfer_len
+        x_face = s.cover_end_x + m.door_gap
+        clear = Polygon(self.swing_clear_inside(m.door_gap))
         for side in (-1, 1):
             outer0 = yc + side * (L.side_wall_y(z0) - m.clearance)
             outer1 = yc + side * (L.side_wall_y(z1) - m.clearance)
             inner0, inner1 = outer0 - side * m.wall, outer1 - side * m.wall
-            poly = [(outer0, z0), (outer1, z1), (inner1, z1), (inner0, z0)]
-            b = b.union(yz_prism(poly, -L.end_inner_x, L.end_inner_x))
-        # keep everything inside the traced tunnel near the open ends
-        tunnel_in = profile_polygon("cover_inner", 40.0, -m.clearance)
-        x_ch = s.cover_end_x - s.cover_end_chamfer_len
-        for side in (-1, 1):
-            keep = yz_prism(tunnel_in, side * x_ch, side * L.end_inner_x)
-            zone = box(side * x_ch, side * L.end_inner_x, -60, 60, s.shell_top_z, 60)
-            b = b.cut(zone.cut(keep).cut(box(-60, 60, -60, 60, -10, s.shell_top_z)))
+            b = b.union(yz_prism([(outer0, z0), (outer1, z1), (inner1, z1), (inner0, z0)],
+                                 -L.end_inner_x, L.end_inner_x))
+            zj = z0 + m.wall_joint_h
+            t = m.wall_joint_h / (z1 - z0)              # the wall's outer face slopes in
+            outer_j = outer0 + (outer1 - outer0) * t
+            face = inner0 + (inner1 - inner0) * t - side * m.wall_step
+            foot = Polygon([(outer0, z0), (outer_j, zj), (face, zj), (face, z0)])
+            # the part of the swing-clear outline outboard of the stepped face
+            lo, hi = sorted((face, side * 60.0))
+            strip = clear.intersection(rect(lo, z0, hi, zj))
+            for end in (-1, 1):
+                b = b.union(yz_prism(list(foot.exterior.coords)[:-1], end * (x_ch - m.wall_step), end * x_ch))
+                for g in getattr(strip, "geoms", [strip]):
+                    b = b.union(yz_prism(list(g.exterior.coords)[:-1],
+                                         end * (x_ch - m.wall_step), end * x_face))
         # bearings and pockets
         ax = (m.axle_d + m.bore_clear) / 2
         b = b.cut(cyl_y(ax, -60, 60, m.takeup_x, m.takeup_z))
@@ -1104,7 +1134,7 @@ class Insert:
         y0 = L.gear_y0
         b = b.union(self.detent_yoke())
         pz = dz + 5.0 + 0.45
-        beam = box(-L.end_inner_x + 0.1, dx + 3.0, y0 + 1.5, y0 + 2.7, pz, pz + 0.8)
+        beam = box(-L.end_inner_x - 0.1, dx + 3.0, y0 + 1.5, y0 + 2.7, pz, pz + 0.8)
         bump = (cq.Workplane("XZ").polyline([(dx - 0.9, pz), (dx + 0.9, pz), (dx, pz - 0.75)])
                 .close().extrude(-1.2).translate((0, y0 + 1.5, 0)))
         b = b.union(beam).union(bump)
@@ -1120,6 +1150,11 @@ class Insert:
         b = b.union(self.lip_stop()).union(self.bearing_housings())
         for j in self.journals():
             b = b.cut(cyl_x(m.shaft_ream_d / 2, j.x0 - 1, j.x1 + 1, j.y, j.z))
+        # near the open ends keep only what the swinging door never meets
+        keep = list(clear.exterior.coords)[:-1]
+        for end in (-1, 1):
+            zone = box(end * x_ch, end * x_face, -60, 60, s.shell_top_z, 60)
+            b = b.cut(zone.cut(yz_prism(keep, end * (x_ch - 1), end * (x_face + 1))))
         return b
 
     # ---- supports -------------------------------------------------------------------
@@ -1159,7 +1194,7 @@ class Insert:
         dx, dz = L.detent_c
         y0 = L.gear_y0
         pin_y0, pin_y1 = L.detent_pin_y
-        x_plate = -L.end_inner_x + 0.1
+        x_plate = -L.end_inner_x - 0.1                     # overlap into the -X plug
         stub = cyl_y(1.6, y0 + 2.9, y0 + 4.5, dx, dz)       # first arm, outboard of the wheel
         arm1 = box(dx - 1.0, x_plate, y0 + 4.3, y0 + 5.3, max(dz - 1.6, s.shell_top_z + 0.6), dz + 2.6)
         y_arm2 = (pin_y0, y0 - m.clearance)                # second arm, between wheel and film edge
@@ -1235,10 +1270,69 @@ class Insert:
             r = r.union(box(sg * s.wall_x, sg * (s.wall_x + 3), -40, 40, -1.0, s.shell_top_z))
         x_ch = s.cover_end_x - s.cover_end_chamfer_len
         free = yz_prism(self.tunnel_mid_polygon(0.0), -x_ch, x_ch)
+        inside = list(self.door_section()[0].exterior.coords)[:-1]
         for sg in (-1, 1):
-            free = free.union(yz_prism(profile_polygon("cover_inner", 40.0, 0.0), sg * x_ch, sg * (s.cover_end_x + 1)))
+            free = free.union(yz_prism(inside, sg * x_ch, sg * (s.cover_end_x + 1)))
         cover = box(-s.cover_end_x, s.cover_end_x, -45, 45, s.shell_top_z, 46).cut(free)
         return r.union(cover)
+
+    def door_section(self) -> tuple[Polygon, Polygon]:
+        """(inside, sheet): the door's open end in (y, z), closed.
+
+        Inside is the traced inside profile, continued straight down to the
+        door's rim (the trace starts just above it). The sheet is one
+        ``cover_t`` thick around it: the open ends are plain sheet, and the
+        bulge of the outer trace lies further along the door.
+        """
+        s = self.p.shell
+        trace = profile_polygon("cover_inner", 40.0, 0.0)
+        z_first = min(z for _, z in trace)
+        ys = [y for y, z in trace if z == z_first]
+        inside = Polygon(trace).union(rect(min(ys), s.cover_rim_z, max(ys), z_first + 0.01))
+        grown = Polygon(profile_polygon("cover_inner", 40.0, s.cover_t)).union(
+            rect(min(ys) - s.cover_t, s.cover_rim_z, max(ys) + s.cover_t, z_first + 0.01))
+        return inside, grown.difference(inside)
+
+    def door_swing(self, sheet: Polygon, side: int, step_deg: float) -> list[Polygon]:
+        """The door sheet turned open about the hinge on ``side`` (+1: +Y),
+        from closed to ``SWING_MAX_DEG``, every ``step_deg``."""
+        s = self.p.shell
+        origin = (s.cover_centre_y + side * s.hinge_y, s.hinge_z)
+        n = math.ceil(SWING_MAX_DEG / step_deg)
+        # turning about +X (anticlockwise in y-z) by a negative angle lifts
+        # the side away from a +Y hinge
+        return [affinity.rotate(sheet, -side * i * SWING_MAX_DEG / n, origin=origin) for i in range(n + 1)]
+
+    def swing_step_deg(self, sheet: Polygon, side: int) -> float:
+        """Angle step that moves the sheet's farthest point by 0.8 of its
+        thickness, so no contact slips between two steps."""
+        s = self.p.shell
+        yh, zh = s.cover_centre_y + side * s.hinge_y, s.hinge_z
+        reach = max(math.hypot(y - yh, z - zh) for y, z in sheet.exterior.coords)
+        return math.degrees(0.8 * s.cover_t / reach)
+
+    @functools.cache  # noqa: B019 - one Insert per Params; the cache is the point
+    def swing_clear_inside(self, gap: float) -> list[tuple[float, float]]:
+        """(y, z) polygon of what may sit inside the door's open ends: the
+        inside, less everywhere the sheet passes while the door swings open
+        (hinge on either side: not yet confirmed), less ``gap``. Something
+        this shape cannot hook under an inward step of the door, as a plain
+        offset of the traced inside would at its chamfer corners."""
+        inside, sheet = self.door_section()
+        swept = unary_union([q for side in (1, -1)
+                             for q in self.door_swing(sheet, side, self.swing_step_deg(sheet, side))])
+        clear = inside.difference(swept).buffer(-gap, join_style="mitre")
+        if clear.geom_type == "MultiPolygon":
+            clear = max(clear.geoms, key=lambda g: g.area)
+        clear = clear.simplify(PROFILE_TOL)
+        return [(float(y), float(z)) for y, z in list(clear.exterior.coords)[:-1]]
+
+    def door_end(self) -> cq.Workplane:
+        """The door's last ``plug_depth + 1`` mm at both ends, closed."""
+        s, L = self.p.shell, self.L
+        _, sheet = self.door_section()
+        end = yz_prism(list(sheet.exterior.coords)[:-1], L.end_inner_x - 1.0, s.cover_end_x)
+        return end.union(end.mirror("YZ"))
 
     def tunnel_mid_polygon(self, inset: float) -> list[tuple[float, float]]:
         """(y, z) interior of the cover tunnel away from its open ends."""
@@ -1554,7 +1648,6 @@ EXPECTED: dict[frozenset, float | None] = {frozenset(k): v for k, v in (
     (("rewind_fork", "DUMMY_cassette"), None),              # tines in the spool end
     (("knob_advance", "advance_shaft"), None),
     (("knob_rewind", "rewind_shaft"), None),
-    (("body", "DUMMY_shell_cover"), None),                  # end plates sit in/over the cover ends
     (("capstan_roller", "DUMMY_tooth_sweep"), None),        # the teeth themselves
     (("plate_carrier", "body"), None),                      # carrier tabs in their pockets
     (("rod_C", "DUMMY_takeup_full"), None),                 # rod through the take-up roll
@@ -1645,6 +1738,35 @@ def support_report(p: Params) -> list[dict]:
     out.append({"part": "detent_wheel", "ok": y0 < L.gear_y0 and y1 > L.gear_y0 + 2.7,
                 "pin_mm": [round(y0, 2), round(y1, 2)], "wheel_mm": [round(L.gear_y0, 2), round(L.gear_y0 + 2.7, 2)]})
     return out
+
+
+def door_report(ins: Insert, body: cq.Workplane) -> dict:
+    """The hinged door must swing shut without touching the body.
+
+    The 3D door ends (``Insert.door_end``) are turned open about the hinge
+    from closed to ``SWING_MAX_DEG``, in the steps ``swing_step_deg`` gives,
+    for the hinge on either side (not yet confirmed). This checks the whole
+    body near the ends, not only the plug that ``swing_clear_inside`` shaped.
+    """
+    s, L = ins.p.shell, ins.L
+    door = ins.door_end()
+    near = box(L.end_inner_x - 2.0, s.cover_end_x + 1.0, -60, 60, -10, 60)
+    zone = body.intersect(near.union(near.mirror("YZ"))).val()
+    _, sheet = ins.door_section()
+    sides = {}
+    for side in (1, -1):
+        yh, zh = s.cover_centre_y + side * s.hinge_y, s.hinge_z
+        step = ins.swing_step_deg(sheet, side)
+        n = math.ceil(SWING_MAX_DEG / step)
+        contact = None
+        for i in range(n + 1):
+            ang = -side * i * SWING_MAX_DEG / n      # see Insert.door_swing
+            if overlap(door.rotate((0, yh, zh), (1, yh, zh), ang).val(), zone) > 1e-3:
+                contact = round(abs(ang), 2)
+                break
+        sides["+Y" if side > 0 else "-Y"] = {"first_contact_deg": contact, "steps": n + 1}
+    return {"ok": all(v["first_contact_deg"] is None for v in sides.values()),
+            "max_deg": SWING_MAX_DEG, "hinge": sides}
 
 
 def cassette_report(ins: Insert, body: cq.Workplane) -> dict:
@@ -1742,18 +1864,14 @@ def export_all(out: Path, p: Params = V1) -> dict:
     assy.save(str(out / "saburo_assembly.step"))
     checked = {k: v for k, v in parts.items() if k != "fork_test"}
     inter = interference_report({**checked, **rods, **dummies})
-    # the end plates are meant to wrap the cover ends; everything of the body
-    # inside the tunnel (|x| < cover_end_x - plug) must be clear of it
-    L = Layout(p)
-    inner_zone = box(-L.end_inner_x + 0.05, L.end_inner_x - 0.05, -60, 60, -5, 60)
-    v = parts["body"].intersect(inner_zone).val().intersect(dummies["DUMMY_shell_cover"].val()).Volume()
-    inter.append({"a": "body (inside tunnel)", "b": "DUMMY_shell_cover", "volume_mm3": round(v, 3),
-                  "expected": v < 1e-3})
     checks = {
         "interference": inter,
         "meshes": run("checks", lambda ins: mesh_report(ins.p)),
         "supports": run("checks", lambda ins: support_report(ins.p)),
         "cassette": run("checks", lambda ins: cassette_report(ins, parts["body"])),
+        "door": run("checks", lambda ins: door_report(ins, parts["body"])),
+        # a part that falls apart in pieces prints as loose pieces
+        "pieces": {name: len(wp.val().Solids()) for name, wp in parts.items()},
     }
     layout = run("report", lambda ins: layout_report(ins.p))
     checks["unused_parameters"] = [name for name, users in used_by.items() if not users]
@@ -1776,6 +1894,8 @@ def failures(report: dict) -> list[str]:
     bad += [f"mesh {r['pair']}" for r in c["meshes"] if not r["ok"]]
     bad += [f"support {r['part']}" for r in c["supports"] if not r["ok"]]
     bad += [] if c["cassette"]["ok"] else ["cassette"]
+    bad += [] if c["door"]["ok"] else ["door swing"]
+    bad += [f"{name} is {n} separate pieces" for name, n in c["pieces"].items() if n != 1]
     bad += [f"parameter {name} is read by nothing" for name in c["unused_parameters"]]
     return bad
 
@@ -1795,6 +1915,8 @@ def main() -> int:
     for r in c["supports"]:
         print(f"  {'ok ' if r['ok'] else '!! '}" + ", ".join(f"{k}={v}" for k, v in r.items() if k != "ok"))
     print(f"\nCassette: {c['cassette']}")
+    print(f"Door swing: {c['door']}")
+    print(f"Pieces per part: {'all one solid' if set(c['pieces'].values()) == {1} else c['pieces']}")
     print(f"Parameters: {len(rep['parameters'])}, read by nothing: {c['unused_parameters'] or 'none'}")
     print("\nRods: " + ", ".join(f"{r['key']} {r['length_mm']:g} mm" for r in rep["rods"]))
     bad = failures(rep)

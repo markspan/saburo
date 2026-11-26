@@ -18,6 +18,9 @@
       "cover_floor_z_ends": 36.05,
       "cover_end_chamfer_len": 4.0,
       "shell_top_z": 9.2,
+      "cover_t": 0.7,
+      "hinge_y": 37.5,
+      "hinge_z": 9.0,
       "original_overall_x": 91.4
     },
     "film": {
@@ -72,8 +75,9 @@
       "wall": 1.6,
       "end_plate_out": 6.0,
       "plug_depth": 2.5,
-      "groove_clear": 0.25,
-      "outline_offset": 1.0,
+      "door_gap": 0.25,
+      "wall_step": 2.5,
+      "wall_joint_h": 8.0,
       "axle_d": 2.0,
       "shaft_d": 4.0,
       "clearance": 0.3,
@@ -211,6 +215,7 @@
       "meaning": "cover centre relative to aperture centre",
       "used_by": [
         "body",
+        "checks",
         "dummies",
         "plate_carrier",
         "report",
@@ -226,6 +231,7 @@
       "meaning": "top of the cover's high walls",
       "used_by": [
         "body",
+        "checks",
         "dummies",
         "plate_carrier",
         "report",
@@ -309,6 +315,40 @@
         "body",
         "dummies",
         "plate_carrier",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.cover_t",
+      "value": 0.7,
+      "unit": "mm",
+      "meaning": "door sheet thickness at its open ends (caliper)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.hinge_y",
+      "value": 37.5,
+      "unit": "mm",
+      "meaning": "ASSUMED: door hinge axis, |y| from the cover centre (outline bump)",
+      "used_by": [
+        "body",
+        "checks",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.hinge_z",
+      "value": 9.0,
+      "unit": "mm",
+      "meaning": "ASSUMED: door hinge axis height",
+      "used_by": [
+        "body",
+        "checks",
         "report"
       ]
     },
@@ -929,7 +969,7 @@
       "name": "mech.end_plate_out",
       "value": 6.0,
       "unit": "mm",
-      "meaning": "solid end plate beyond the groove bottom",
+      "meaning": "end plate thickness (X) beyond the door gap",
       "used_by": [
         "advance_shaft",
         "body",
@@ -944,17 +984,18 @@
       "name": "mech.plug_depth",
       "value": 2.5,
       "unit": "mm",
-      "meaning": "how far the end plate reaches into the tunnel",
+      "meaning": "how far the end plate's plug reaches into the door",
       "used_by": [
         "body",
+        "checks",
         "report"
       ]
     },
     {
-      "name": "mech.groove_clear",
+      "name": "mech.door_gap",
       "value": 0.25,
       "unit": "mm",
-      "meaning": "cover edge in the end-plate groove, each side",
+      "meaning": "door end edge to plate face, and door inside to plug",
       "used_by": [
         "advance_shaft",
         "body",
@@ -966,10 +1007,20 @@
       ]
     },
     {
-      "name": "mech.outline_offset",
-      "value": 1.0,
+      "name": "mech.wall_step",
+      "value": 2.5,
       "unit": "mm",
-      "meaning": "end plate outline = cover outer + this",
+      "meaning": "near the ends a side wall steps in this far, over this length",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.wall_joint_h",
+      "value": 8.0,
+      "unit": "mm",
+      "meaning": "... from the shell top up this far (clear of the rewind pinion)",
       "used_by": [
         "body",
         "report"
@@ -1192,10 +1243,10 @@
     "body_bbox_mm": [
       -43.45,
       43.45,
-      -37.45,
-      39.52,
+      -35.14,
+      37.16,
       0.6,
-      42.5
+      38.55
     ],
     "overall_x_mm": 86.9,
     "original_overall_x_mm": 91.4,
@@ -1262,12 +1313,6 @@
   "checks": {
     "interference": [
       {
-        "a": "body",
-        "b": "DUMMY_shell_cover",
-        "volume_mm3": 495.383,
-        "expected": true
-      },
-      {
         "a": "pressure_plate",
         "b": "plate_carrier",
         "volume_mm3": 21.875,
@@ -1325,12 +1370,6 @@
         "a": "rod_D",
         "b": "DUMMY_cassette",
         "volume_mm3": 1.1,
-        "expected": true
-      },
-      {
-        "a": "body (inside tunnel)",
-        "b": "DUMMY_shell_cover",
-        "volume_mm3": 0.0,
         "expected": true
       }
     ],
@@ -1402,6 +1441,37 @@
       "clear_from_above": true,
       "stop_advance_deg": 3.8,
       "stop_rewind_deg": 14.5
+    },
+    "door": {
+      "ok": true,
+      "max_deg": 45.0,
+      "hinge": {
+        "+Y": {
+          "first_contact_deg": null,
+          "steps": 99
+        },
+        "-Y": {
+          "first_contact_deg": null,
+          "steps": 99
+        }
+      }
+    },
+    "pieces": {
+      "body": 1,
+      "pressure_plate": 1,
+      "plate_carrier": 1,
+      "plate_retainer": 1,
+      "capstan_roller": 1,
+      "capstan_gear": 1,
+      "idler_roller": 1,
+      "detent_wheel": 1,
+      "takeup_spool": 1,
+      "advance_shaft": 1,
+      "rewind_fork": 1,
+      "rewind_shaft": 1,
+      "knob_advance": 1,
+      "knob_rewind": 1,
+      "fork_test": 1
     },
     "unused_parameters": []
   }

@@ -21,7 +21,7 @@ before printing the whole body.**
 | Metering | The -X U-turn roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film wraps it ~153 deg (1-2 teeth per row engaged) and drives it. A 12:39 spur pair (m0.4) turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the -X end in the perforation rows to clear the teeth. |
 | Advance | Knob on the -X end plate -> 1:1 miter pair (12T m0.6) -> take-up spool. About 1 to 1.6 knob turns per frame. |
 | Rewind | Knob on the +X end plate -> 8T pinion -> 26T crown wheel on the rewind fork. A crown wheel's teeth are radial, so the pinion sits on the crown's +X radius, the only place where they run along its axis. About 3.25 knob turns per spool turn. |
-| Location in the back | End plates copy the cover's outer outline + 1 mm and carry a groove for the cover's end edge (light trap). The insert slides into the tunnel; the closing door clamps it. No lock features. |
+| Location in the back | End plates laid out like the original 220 insert's end frames (traced): a plug reaches 2.5 mm inside the door, and the plate, with the original frame's outline, starts 0.25 mm past the door's end edge. Nothing lies in the door's path, so it swings shut freely (checked through 45 deg, hinge on either side); its end edge lands in the step between plug and plate (light trap). The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
@@ -51,7 +51,7 @@ plate rotation, rods) in a couple of seconds.
   maps the file; every parameter is commented with its unit and purpose.
 * `tests/`: fast checks for pytest.
 * `render.py`: preview PNGs (iso view, film-path and gear-train sections,
-  end plate against the traced cover).
+  end plate: plug against the swinging door, plate against the original frame).
 * `requirements.txt`: Python dependencies.
 * `assembly_manual.py` -> `manual/saburo_assembly_manual.pdf`: picture-first
   assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
@@ -64,6 +64,9 @@ plate rotation, rods) in a couple of seconds.
   parameters and a title block, plus the parameter sheet (16 sheets in all).
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
   digitised from the pencil tracing.
+* `data/frame_original.csv`: the original 220 insert's end frame outline, made
+  by `tools/digitise_tracing.py` from the photo in `data/tracings/` (rulers for
+  scale, paper edge as the film plane, pen offset removed).
 * `measurements.md`: every measured value and how it was taken.
 * `out/saburo_assembly.step`: the assembly, with the steel rods, dummy
   cassette, full take-up roll and shell/cover obstacle.
@@ -71,7 +74,7 @@ plate rotation, rods) in a couple of seconds.
   slicer), including `fork_test.stl`.
 * `out/report.json`: parameters (with what reads each one), layout, rods and
   every check (interference, gear meshes, supports, cassette path and stops,
-  unused parameters).
+  door swing, one solid per part, unused parameters).
 
 Coordinates: origin at the aperture centre on the film plane; +X along the film
 towards the cassette, +Y towards the cover hinge (assumed), +Z to the rear.
@@ -116,7 +119,7 @@ that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
 the original. The tag sits on the region that changed (at most two places
 per parameter), in the view that shows it best; a moved face is shown
 edge-on, so the view says where along the part it is. A parameter that only
-moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 87
+moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 91
 parameters with value, unit, meaning (the comment beside each one in
 `saburo.py`) and the sheets they appear on; values read only by the
 checks, the dummies or the report say "not on a part".
@@ -155,7 +158,9 @@ checks, the dummies or the report say "not on a part".
 1. Spool end bore and crossbar: print `fork_test.stl`, push it into the long
    end of a cassette spool, adjust `Film.spindle_bore_r` and the slot width.
 2. `Shell.shell_top_z` (9.2): height where the end plates sit on the shell's
-   X-end walls.
+   X-end walls. The original's end frame reaches to about z 7.5 (tracing), so
+   the real seat is probably lower: measure the shell end wall's top above
+   rail A. If it is lower, the insert stands that much too high.
 3. `Shell.cover_end_chamfer_len` (4.0): how far the cover's inner corner
    chamfers run in from its open ends.
 4. C bars and their corner brackets: height above rail A. The capstan gear and
@@ -163,6 +168,11 @@ checks, the dummies or the report say "not on a part".
 5. Y extent of rails A and B (`Shell.rail_half_len`, assumed 24): the roller
    brackets pass over rail B with 0.5 mm clearance.
 6. Hinge side: confirm the bump on the traced outline is the hinge (sets +Y).
+   The door-swing check tries both sides, with the hinge axis assumed at
+   |y| 37.5 from the cover centre, z 9.0 (`Shell.hinge_y`, `Shell.hinge_z`).
+8. Door's open ends: modelled as plain 0.7 mm sheet following the inside
+   trace. If there is a fold or flange at the very end, the plug may need
+   trimming.
 7. Cassette lip: the stop bar sits 0.5 mm ahead of where the lip meets the
    shell (lip modelled 8 mm wide, 3.8 mm deep, full length). Check that a real
    cassette drops in and stops within a few degrees.
@@ -180,5 +190,9 @@ checks, the dummies or the report say "not on a part".
   a 0.2 mm nozzle. Don't force the advance knob past the click.
 * **Rewind pinion play** is the tightest margin (0.12 of 0.125 mm). It needs
   the reamed bore: each extra 0.05 mm of clearance adds 0.12 mm at the pinion.
+* **Light trap at the door's ends.** As on the original, the door's end edge
+  meets the plate face across a 0.25 mm gap, then a single bend into the
+  plug's step. If the test print leaks, a strip of light-seal foam on the
+  plate face where the door edge lands closes it.
 * **Straight crown teeth.** A crown wheel with straight radial teeth is fine for
   a hand-turned rewind, not for force. Turn the rewind knob gently.

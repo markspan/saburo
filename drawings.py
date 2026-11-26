@@ -77,7 +77,7 @@ TITLE_H = 34.0                         # title block height, mm
 NOTE_CHARS = 80                        # note lines wrap at this width (fits the right-hand column)
 MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
 PARAM_ROW_H = 3.4                      # parameter list on a part sheet: row height, mm
-PARAM_SHEET_ROW_H = 4.4                # the parameter sheet: row height, mm
+PARAM_SHEET_ROW_H = 4.4                # the parameter sheet: row height, mm (at most)
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
@@ -148,7 +148,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Print standing on the -X (advance) end plate. Supports under the +X end plate's "
             "inner face, the roller brackets, the cassette cradle and the lip stop bar.",
             "Ream both knob-shaft bearings with a 4.1 mm drill after printing.",
-            "Grooves receive the cover's end edges: check the fit on the real cover first.",
+            "Plugs go inside the door; its end edges land on the plate faces. Check on the real back first.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
         "pressure_plate": Meta("Pressure plate with bow springs", notes=[
@@ -717,13 +717,15 @@ def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], na
     per_col = math.ceil(len(rows) / 2)
     if rows[per_col][1] is None:                        # never end a column on a section header
         per_col += 1
+    # rows shrink (down to the part sheets' row height) when the list grows
+    row_h = max(PARAM_ROW_H, min(PARAM_SHEET_ROW_H, (top - bottom - 12) / per_col))
     for i, (title, d) in enumerate(rows):
         col, row = divmod(i, per_col)
-        x, y = col_x[col], top - 8 - row * PARAM_SHEET_ROW_H
+        x, y = col_x[col], top - 8 - row * row_h
         if row == 0:                                    # column header
             for label, w0 in zip(("Name", "Value", "Unit", "Meaning", "Sheets"),
                                  (0, *itertools.accumulate(widths[:-1])), strict=True):
-                sh.text(x + w0 + 0.8, y + PARAM_SHEET_ROW_H + 0.6, label, size=TXT - 1, weight="bold")
+                sh.text(x + w0 + 0.8, y + row_h + 0.6, label, size=TXT - 1, weight="bold")
         if d is None:
             sh.text(x + 0.8, y + 1.0, title, size=TXT - 0.5, weight="bold")
         else:
@@ -736,7 +738,7 @@ def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], na
                 sh.text(cx + 0.8, y + 1.0, text, size=TXT - 1.3, color=colour)
                 cx += w
         sh.line([(x, y), (x + sum(widths), y)], lw=LW_THIN * 0.6, color="0.65")
-    y = top - 8 - per_col * PARAM_SHEET_ROW_H - 5
+    y = top - 8 - per_col * row_h - 5
     assert y - 4 > bottom - 6, "parameter sheet overflows into the title block"
     index = "   ".join(f"{i} {n}" for i, n in enumerate(names, 1)) + f"   {sheet_no} parameters"
     sh.text(MARGIN + 3, y, f"Sheet index:   {index}", size=TXT - 1.5)
