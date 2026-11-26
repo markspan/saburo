@@ -51,7 +51,8 @@ plate rotation, rods) in a couple of seconds.
   maps the file; every parameter is commented with its unit and purpose.
 * `tests/`: fast checks for pytest.
 * `render.py`: preview PNGs (iso view, film-path and gear-train sections,
-  end plate: plug against the swinging door, plate against the original frame).
+  end plate: plug against the swinging door, plate against the original frame;
+  body print plan with what needs support).
 * `requirements.txt`: Python dependencies.
 * `assembly_manual.py` -> `manual/saburo_assembly_manual.pdf`: picture-first
   assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
@@ -74,7 +75,7 @@ plate rotation, rods) in a couple of seconds.
   slicer), including `fork_test.stl`.
 * `out/report.json`: parameters (with what reads each one), layout, rods and
   every check (interference, gear meshes, supports, cassette path and stops,
-  door swing, one solid per part, unused parameters).
+  door swing, one solid per part, body overhang when printed, unused parameters).
 
 Coordinates: origin at the aperture centre on the film plane; +X along the film
 towards the cassette, +Y towards the cover hinge (assumed), +Z to the rear.
@@ -119,7 +120,7 @@ that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
 the original. The tag sits on the region that changed (at most two places
 per parameter), in the view that shows it best; a moved face is shown
 edge-on, so the view says where along the part it is. A parameter that only
-moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 91
+moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 92
 parameters with value, unit, meaning (the comment beside each one in
 `saburo.py`) and the sheets they appear on; values read only by the
 checks, the dummies or the report say "not on a part".
@@ -137,9 +138,14 @@ checks, the dummies or the report say "not on a part".
 
 * PETG with a 0.2 mm nozzle, 0.08 to 0.12 mm layers for gears, rollers and the
   fork. Resin works better for the small gears (m0.4 and m0.5).
-* Body: matte black, standing on the -X (advance) end plate. It needs supports
-  under the +X end plate's inner face, the roller brackets, the cassette cradle
-  and the lip stop bar; tree supports reach them through the open rear.
+* Body: matte black, **rear down**: the end plates' and side walls' backs share
+  one flat rear plane (z 37.7) that goes on the bed, and everything grows up
+  from it towards the film side. Support is needed only under the cassette
+  lip stop bar (a 2.5 mm strip across the middle, 25 to 28 mm up), the detent
+  yoke arms and the tips of the four roller brackets: about 265 mm² in all,
+  where standing on an end plate needed support filling the whole inside.
+  `out/preview_print.png` shows where; `python saburo.py` fails if a change
+  adds more than 350 mm².
 * Knob shafts standing. Ream both knob-shaft bearings with a 4.1 mm drill from
   the outside: the bore fit sets the gear play.
 * Pressure plate: face-down on a smooth bed; the bows are arches and need no

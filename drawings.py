@@ -145,8 +145,8 @@ def part_meta(p: Params) -> dict[str, Meta]:
     pinion = Gear("spur pinion", m.pinion_teeth, m.crown_m, 2.4, "crown wheel on rewind fork")
     return {
         "body": Meta("Body (end plates, side walls, brackets)", notes=[
-            "Print standing on the -X (advance) end plate. Supports under the +X end plate's "
-            "inner face, the roller brackets, the cassette cradle and the lip stop bar.",
+            "Print rear down (flat rear plane on the bed). Supports only under the lip stop bar, "
+            "the detent yoke arms and the roller bracket tips.",
             "Ream both knob-shaft bearings with a 4.1 mm drill after printing.",
             "Plugs go inside the door; its end edges land on the plate faces. Check on the real back first.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",

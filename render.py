@@ -31,10 +31,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import trimesh
+from matplotlib.collections import PolyCollection
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 import cadquery as cq
-from saburo import Insert, Layout, Params, profile_polygon
+from saburo import PRINT_UP, Insert, Layout, Params, print_overhangs, profile_polygon
 
 OUT = Path(__file__).with_name("out")
 DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
@@ -125,7 +126,7 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
     frame and the cover's outer trace, for size.
     """
     fig, axes = plt.subplots(1, 2, figsize=(14, 7), dpi=130)
-    inside, sheet = ins.door_section()
+    _, sheet = ins.door_section()
     s = ins.p.shell
     for ax, x in zip(axes, (PLUG_CUT_X, PLATE_CUT_X), strict=True):
         sec = body.section(plane_origin=(x, 0, 0), plane_normal=(1, 0, 0))
@@ -154,8 +155,38 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
     plt.close(fig)
 
 
+def render_print(body: trimesh.Trimesh, solid: cq.Shape, path: Path) -> None:
+    """Plan of the body as it prints, rear plane on the bed, seen through
+    from above. Red: what needs support (``saburo.print_overhangs``: faces
+    steeper than 45 degrees off the bed; round holes arch over and are left
+    out), labelled with its height above the bed."""
+    up = np.array(PRINT_UP)
+    bed = (body.vertices @ up).min()
+    fig, ax = plt.subplots(figsize=(11, 9), dpi=130)
+    ax.add_collection(PolyCollection(body.triangles[..., :2], facecolors="0.85", edgecolors="none"))
+    for _, tri in print_overhangs(solid):
+        ax.add_collection(PolyCollection(tri[..., :2], facecolors="tab:red", edgecolors="none"))
+        area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum() / 2
+        if area >= 5.0:
+            (x0, y0), (x1, y1) = tri[..., :2].reshape(-1, 2).min(0), tri[..., :2].reshape(-1, 2).max(0)
+            h = float(np.mean(tri.reshape(-1, 3) @ up) - bed)
+            ax.annotate(f"{h:.0f}", ((x0 + x1) / 2, (y0 + y1) / 2), fontsize=7, ha="center", va="center",
+                        bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "tab:red", "lw": 0.5})
+    ax.set_xlim(-46, 46)
+    ax.set_ylim(-40, 40)
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.set_xlabel("X (mm)")
+    ax.set_ylabel("Y (mm)")
+    ax.set_title("Body as printed, rear plane on the bed, seen through from above.\n"
+                 "Red: needs support (round holes arch over); labels: height above the bed, mm")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def main() -> None:
-    """Tessellate the parts once and write the three preview images."""
+    """Tessellate the parts once and write the four preview images."""
     p = Params()
     ins = Insert(p)
     parts = {k: v for k, v in {**ins.printed_parts(), **ins.dummies()}.items() if k != "fork_test"}
@@ -164,6 +195,7 @@ def main() -> None:
     render_iso(meshes, OUT / "preview_iso.png")
     render_sections(meshes, Layout(p), OUT / "preview_section.png")
     render_end_plate(meshes["body"], ins, OUT / "preview_endplate.png")
+    render_print(meshes["body"], parts["body"].val(), OUT / "preview_print.png")
     print(f"wrote {OUT}/preview_*.png")
 
 

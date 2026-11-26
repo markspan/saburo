@@ -101,6 +101,7 @@ from typing import TypeVar
 
 import cadquery as cq
 import numpy as np
+from OCP.BRepAdaptor import BRepAdaptor_Surface
 from shapely import affinity
 from shapely.geometry import Polygon
 from shapely.geometry import box as rect
@@ -213,7 +214,8 @@ class Mech:
     shaft_d: float = 4.0               # knob shafts (printed)
     clearance: float = 0.3             # general gap between parts that must not touch
     bore_clear: float = 0.15           # radial clearance: rod in a printed hole
-    wall_top_gap: float = 0.45         # side walls stop this far below the cover's floor near its ends
+    wall_top_gap: float = 0.45         # side walls and plate backs stop this far below the door's floor
+    floor_rise_margin: float = 1.0     # full-height walls stop this far before the door's end chamfers
     # supports (README "Supports") -------------------------------------------
     # Every turning part has two radial supports and a stop in both axial
     # directions; support_report() checks the numbers below.
@@ -260,6 +262,10 @@ def _load_profile(name: str) -> np.ndarray:
 
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
 SWING_MAX_DEG = 45.0  # door swing checked from closed to this; past it the door is clear
+# Printing the body: rear plane (Layout.rear_z) on the bed, i.e. +Z down.
+PRINT_UP = (0.0, 0.0, -1.0)
+PRINT_ARCH_R = 4.0          # mm: round holes and bosses up to this radius arch over; not counted
+PRINT_OVERHANG_MAX = 350.0  # mm2: body faces steeper than 45 deg off the bed (v1 upright: 2743)
 
 
 def _simplify(pts: list[tuple[float, float]], tol: float) -> list[tuple[float, float]]:
@@ -613,6 +619,14 @@ class Layout:
     def end_inner_x(self) -> float:
         """Inner face of the end plates (start of the plug)."""
         return self.p.shell.cover_end_x - self.p.mech.plug_depth
+
+    @property
+    def rear_z(self) -> float:
+        """The body's rear plane: the end plates' and side walls' backs end
+        here, so the body prints on it with no support under the walls. Set
+        by the door's floor (centre, where it is shallowest along the tunnel)."""
+        s, m = self.p.shell, self.p.mech
+        return s.cover_floor_z - m.wall_top_gap
 
     @property
     def end_outer_x(self) -> float:
@@ -1075,6 +1089,15 @@ class Insert:
         x_face = s.cover_end_x + m.door_gap
         plate = yz_prism(outline, x_face, L.end_outer_x).union(yz_prism(plug, L.end_inner_x, x_face))
         plate = plate.cut(box(L.end_inner_x - 1, L.end_outer_x + 1, -60, 60, -10, s.shell_top_z))
+        plate = plate.cut(box(L.end_inner_x - 1, L.end_outer_x + 1, -60, 60, L.rear_z, 60))
+        # the plug's back edge at 45 degrees, so it grows out of the plate
+        # when the body prints rear-down (the door's back wall is in the way
+        # of anything fuller)
+        z_back = max(z for _, z in plug)
+        run = x_face - L.end_inner_x + 1.0
+        bevel = (cq.Workplane("XZ").polyline([(x_face, z_back), (x_face - run, z_back - run),
+                                              (x_face - run, 60), (x_face, 60)]).close().extrude(60, both=True))
+        plate = plate.cut(bevel)
         if side < 0:
             plate = plate.mirror("YZ")
         # roller brackets hang down into the shell, both sides of the film
@@ -1108,6 +1131,11 @@ class Insert:
             inner0, inner1 = outer0 - side * m.wall, outer1 - side * m.wall
             b = b.union(yz_prism([(outer0, z0), (outer1, z1), (inner1, z1), (inner0, z0)],
                                  -L.end_inner_x, L.end_inner_x))
+            # away from the ends the floor is deeper: walls run up to the rear plane
+            outer_r = yc + side * (L.side_wall_y(L.rear_z) - m.clearance)
+            x_r = x_ch - m.floor_rise_margin
+            b = b.union(yz_prism([(outer1, z1), (outer_r, L.rear_z), (outer_r - side * m.wall, L.rear_z),
+                                  (inner1, z1)], -x_r, x_r))
             zj = z0 + m.wall_joint_h
             t = m.wall_joint_h / (z1 - z0)              # the wall's outer face slopes in
             outer_j = outer0 + (outer1 - outer0) * t
@@ -1142,9 +1170,10 @@ class Insert:
         cx, cz = m.cassette_x, m.cassette_z
         y_c = f.cassette_half_len + 0.3
         wall_y = self._wall_inner_y(+1, cz)
-        cradle = box(cx - 5.5, cx + 5.5, y_c, wall_y + 0.1, cz - 6, cz + 4)
+        # (its arms run back to the rear plane: posts, not cantilevers, rear-down)
+        cradle = box(cx - 5.5, cx + 5.5, y_c, wall_y + 0.1, cz - 6, L.rear_z)
         cradle = cradle.cut(cyl_y(f.hub_r + 0.3, y_c - 1, wall_y, cx, cz)).cut(
-            box(cx - f.hub_r - 0.3, cx + f.hub_r + 0.3, y_c - 1, wall_y, cz, cz + 10))
+            box(cx - f.hub_r - 0.3, cx + f.hub_r + 0.3, y_c - 1, wall_y, cz, L.rear_z + 1))
         b = b.union(cradle)
         # cassette rotation stop, knob-shaft bearings (bored to the reamed size)
         b = b.union(self.lip_stop()).union(self.bearing_housings())
@@ -1173,15 +1202,18 @@ class Insert:
 
     def bearing_housings(self) -> cq.Workplane:
         """Advance: a tube from the -X end plate whose end is the miter's
-        thrust face, webbed to the -Y side wall, trimmed clear of the take-up
-        miter. Rewind: a boss on the +X end plate; the pinion hub stops on it."""
+        thrust face, on a web to the -Y side wall and the rear plane, trimmed
+        clear of the take-up miter. Rewind: a boss on the +X end plate; the pinion hub stops on it."""
         L, m = self.L, self.p.mech
         adv, rew = self.journals()
         r_b = m.shaft_ream_d / 2 + m.bearing_wall
         x_plate = L.end_inner_x + 0.1                      # overlap into the end plates
+        # the web to the -Y wall runs back to the rear plane and is as wide
+        # as the tube at 45 degrees, so the tube needs no support rear-down
+        half = r_b * math.sqrt(0.5)
         tube = cyl_x(r_b, -x_plate, adv.x1, adv.y, adv.z).union(
-            box(-x_plate, adv.x1, self._wall_inner_y(-1, adv.z) - 0.1, adv.y,
-                adv.z - m.wall / 2, adv.z + m.wall / 2))
+            box(-x_plate, adv.x1, self._wall_inner_y(-1, adv.z) - 0.1, adv.y + half,
+                adv.z - m.wall / 2, L.rear_z))
         tube = tube.cut(box(-60, 0, L.takeup_gear_y - m.clearance, 60, -10, 60))
         boss = cyl_x(r_b, rew.x0, x_plate, rew.y, rew.z)
         return tube.union(boss)
@@ -1740,6 +1772,50 @@ def support_report(p: Params) -> list[dict]:
     return out
 
 
+def print_overhangs(solid: cq.Shape) -> list[tuple[cq.Face, np.ndarray]]:
+    """Faces of ``solid`` that need support when it prints with ``PRINT_UP``
+    up, each with its overhanging triangles ((n, 3, 3) array, mm).
+
+    A triangle overhangs when it looks down more steeply than 45 degrees
+    and is not on the bed. Round holes and bosses up to ``PRINT_ARCH_R``
+    arch over on their own and are left out.
+    """
+    up = np.array(PRINT_UP)
+    bed = min(np.dot(up, v.toTuple()) for v in solid.Vertices())
+    out = []
+    for face in solid.Faces():
+        if face.geomType() == "CYLINDER" and BRepAdaptor_Surface(face.wrapped).Cylinder().Radius() <= PRINT_ARCH_R:
+            continue
+        verts, tris = face.tessellate(0.02, 0.2)
+        if not tris:
+            continue
+        tri = np.array([v.toTuple() for v in verts])[np.array(tris)]
+        cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        steep = cross @ up < -math.cos(math.radians(45)) * np.linalg.norm(cross, axis=1) - 1e-9
+        above = tri.mean(axis=1) @ up > bed + 0.2
+        if (steep & above).any():
+            out.append((face, tri[steep & above]))
+    return out
+
+
+def print_report(body: cq.Workplane) -> dict:
+    """How much of the body needs support when it prints rear-down
+    (``print_overhangs``). Faces of 5 mm2 or more are listed, so the README
+    can say where the supports go, and the total is held under
+    ``PRINT_OVERHANG_MAX`` so a change cannot quietly make it worse."""
+    total, listed = 0.0, []
+    for face, tri in print_overhangs(body.val()):
+        a = float(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum() / 2)
+        total += a
+        if a >= 5.0:
+            bb = face.BoundingBox()
+            listed.append({"area_mm2": round(a), "x": [round(bb.xmin, 1), round(bb.xmax, 1)],
+                           "y": [round(bb.ymin, 1), round(bb.ymax, 1)], "z": [round(bb.zmin, 1), round(bb.zmax, 1)]})
+    listed.sort(key=lambda r: -r["area_mm2"])
+    return {"ok": total <= PRINT_OVERHANG_MAX, "orientation": "rear plane down (+Z down)",
+            "overhang_mm2": round(total), "limit_mm2": PRINT_OVERHANG_MAX, "faces": listed}
+
+
 def door_report(ins: Insert, body: cq.Workplane) -> dict:
     """The hinged door must swing shut without touching the body.
 
@@ -1870,6 +1946,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
         "supports": run("checks", lambda ins: support_report(ins.p)),
         "cassette": run("checks", lambda ins: cassette_report(ins, parts["body"])),
         "door": run("checks", lambda ins: door_report(ins, parts["body"])),
+        "print": print_report(parts["body"]),
         # a part that falls apart in pieces prints as loose pieces
         "pieces": {name: len(wp.val().Solids()) for name, wp in parts.items()},
     }
@@ -1895,6 +1972,7 @@ def failures(report: dict) -> list[str]:
     bad += [f"support {r['part']}" for r in c["supports"] if not r["ok"]]
     bad += [] if c["cassette"]["ok"] else ["cassette"]
     bad += [] if c["door"]["ok"] else ["door swing"]
+    bad += [] if c["print"]["ok"] else ["body overhang"]
     bad += [f"{name} is {n} separate pieces" for name, n in c["pieces"].items() if n != 1]
     bad += [f"parameter {name} is read by nothing" for name in c["unused_parameters"]]
     return bad
@@ -1916,6 +1994,8 @@ def main() -> int:
         print(f"  {'ok ' if r['ok'] else '!! '}" + ", ".join(f"{k}={v}" for k, v in r.items() if k != "ok"))
     print(f"\nCassette: {c['cassette']}")
     print(f"Door swing: {c['door']}")
+    print(f"Body print, {c['print']['orientation']}: {c['print']['overhang_mm2']} mm2 to support "
+          f"(limit {c['print']['limit_mm2']:g})")
     print(f"Pieces per part: {'all one solid' if set(c['pieces'].values()) == {1} else c['pieces']}")
     print(f"Parameters: {len(rep['parameters'])}, read by nothing: {c['unused_parameters'] or 'none'}")
     print("\nRods: " + ", ".join(f"{r['key']} {r['length_mm']:g} mm" for r in rep["rods"]))

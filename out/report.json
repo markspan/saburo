@@ -83,6 +83,7 @@
       "clearance": 0.3,
       "bore_clear": 0.15,
       "wall_top_gap": 0.45,
+      "floor_rise_margin": 1.0,
       "shaft_ream_d": 4.1,
       "bearing_wall": 1.7,
       "axial_gap": 0.2,
@@ -1092,7 +1093,17 @@
       "name": "mech.wall_top_gap",
       "value": 0.45,
       "unit": "mm",
-      "meaning": "side walls stop this far below the cover's floor near its ends",
+      "meaning": "side walls and plate backs stop this far below the door's floor",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.floor_rise_margin",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "full-height walls stop this far before the door's end chamfers",
       "used_by": [
         "body",
         "report"
@@ -1246,7 +1257,7 @@
       -35.14,
       37.16,
       0.6,
-      38.55
+      37.7
     ],
     "overall_x_mm": 86.9,
     "original_overall_x_mm": 91.4,
@@ -1455,6 +1466,209 @@
           "steps": 99
         }
       }
+    },
+    "print": {
+      "ok": true,
+      "orientation": "rear plane down (+Z down)",
+      "overhang_mm2": 265,
+      "limit_mm2": 350.0,
+      "faces": [
+        {
+          "area_mm2": 98,
+          "x": [
+            21.1,
+            23.6
+          ],
+          "y": [
+            -19.6,
+            19.6
+          ],
+          "z": [
+            9.9,
+            9.9
+          ]
+        },
+        {
+          "area_mm2": 25,
+          "x": [
+            21.1,
+            23.6
+          ],
+          "y": [
+            19.5,
+            29.4
+          ],
+          "z": [
+            12.7,
+            12.7
+          ]
+        },
+        {
+          "area_mm2": 21,
+          "x": [
+            -34.7,
+            -26.0
+          ],
+          "y": [
+            18.0,
+            20.4
+          ],
+          "z": [
+            13.5,
+            13.5
+          ]
+        },
+        {
+          "area_mm2": 20,
+          "x": [
+            21.1,
+            23.6
+          ],
+          "y": [
+            -27.4,
+            -19.5
+          ],
+          "z": [
+            12.7,
+            12.7
+          ]
+        },
+        {
+          "area_mm2": 14,
+          "x": [
+            -34.7,
+            -23.0
+          ],
+          "y": [
+            22.2,
+            23.4
+          ],
+          "z": [
+            18.1,
+            18.1
+          ]
+        },
+        {
+          "area_mm2": 11,
+          "x": [
+            -34.7,
+            -29.9
+          ],
+          "y": [
+            18.0,
+            20.4
+          ],
+          "z": [
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 11,
+          "x": [
+            -34.7,
+            -29.9
+          ],
+          "y": [
+            -20.4,
+            -18.0
+          ],
+          "z": [
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 10,
+          "x": [
+            30.5,
+            34.7
+          ],
+          "y": [
+            18.0,
+            20.4
+          ],
+          "z": [
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 10,
+          "x": [
+            30.5,
+            34.7
+          ],
+          "y": [
+            -20.4,
+            -18.0
+          ],
+          "z": [
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 10,
+          "x": [
+            30.7,
+            34.7
+          ],
+          "y": [
+            -27.2,
+            -24.7
+          ],
+          "z": [
+            17.2,
+            17.2
+          ]
+        },
+        {
+          "area_mm2": 9,
+          "x": [
+            30.7,
+            34.7
+          ],
+          "y": [
+            26.7,
+            29.2
+          ],
+          "z": [
+            17.2,
+            17.2
+          ]
+        },
+        {
+          "area_mm2": 9,
+          "x": [
+            -34.7,
+            -30.7
+          ],
+          "y": [
+            26.7,
+            29.2
+          ],
+          "z": [
+            17.2,
+            17.2
+          ]
+        },
+        {
+          "area_mm2": 8,
+          "x": [
+            -34.7,
+            -27.0
+          ],
+          "y": [
+            25.0,
+            26.0
+          ],
+          "z": [
+            14.5,
+            14.5
+          ]
+        }
+      ]
     },
     "pieces": {
       "body": 1,
