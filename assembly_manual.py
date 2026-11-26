@@ -358,7 +358,8 @@ def film_page(pdf, ins, n):
     # body outline (end plates) and plate
     for sg in (-1, 1):
         x_in, x_out = sg * L.end_inner_x, sg * L.end_outer_x
-        pg.ax.add_patch(Polygon([P(x_in, p.shell.shell_top_z), P(x_out, p.shell.shell_top_z),
+        z_front = p.shell.end_rest_z + m.end_relief
+        pg.ax.add_patch(Polygon([P(x_in, z_front), P(x_out, z_front),
                                  P(x_out, 42), P(x_in, 42)], closed=True, fc="0.88", ec="0.5", lw=0.5))
     pg.ax.add_patch(Polygon([P(-m.plate_half_x, L.plate_z0), P(m.plate_half_x, L.plate_z0),
                              P(m.plate_half_x, L.plate_z1), P(-m.plate_half_x, L.plate_z1)], closed=True,
@@ -428,7 +429,7 @@ def finish_page(pdf, ins, parts, n):
     pg.text(x + 36, 112, "camera: multiple-exposure", size=9)
     pg.text(x, 74, "↻  ✓", size=22, weight="bold", color=GREEN)
     pg.text(x + 36, 78, "one click = one frame", size=9)
-    pg.text(W / 2, 10, "Insert on the rails, close the door: it swings over the plugs onto the end plates.",
+    pg.text(W / 2, 10, "Insert on the rails, end walls in the end-plate slots; close the door: its end lips swing into the slots.",
             size=9, ha="center")
     pg.save(pdf)
 

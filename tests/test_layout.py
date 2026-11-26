@@ -8,8 +8,8 @@ import pytest
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from saburo import (Insert, Layout, Params, _load_profile, mesh_report, parameter_docs, parameter_effect,
-                    profile_polygon, recorded, support_report)
+from saburo import (Insert, Layout, Params, _areas, _load_profile, mesh_report, parameter_docs,
+                    parameter_effect, profile_polygon, recorded, support_report)
 
 P = Params()
 L = Layout(P)
@@ -65,7 +65,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 92
+    assert len(docs) == len({d.name for d in docs}) == 105
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d
@@ -93,29 +93,62 @@ def test_parameter_effect_finds_where_a_value_acts():
 
 
 def _door_sweep(ins: Insert):
-    """The door's open-end sheet swept through its opening arc, hinge on
-    either side, as one 2D (y, z) region."""
-    _, sheet = ins.door_section()
-    return unary_union([q for side in (1, -1)
-                        for q in ins.door_swing(sheet, side, ins.swing_step_deg(sheet, side))])
+    """The door's end (lip and sheet) swept through its opening arc, hinge
+    on either side, as one 2D (y, z) region."""
+    _, lip = ins.door_section()
+    _, sheet = ins.door_wall_section()
+    face = _areas(lip.union(sheet))
+    return unary_union([q for poly in getattr(face, "geoms", [face]) for side in (1, -1)
+                        for q in ins.door_swing(poly, side, ins.swing_step_deg(poly, side))])
 
 
-def test_plug_stays_clear_of_the_swinging_door():
-    """The end-plate plug lies inside the door and outside everything the
-    door's sheet sweeps while it opens, by at least the door gap."""
+def test_core_stays_clear_of_the_swinging_door():
+    """The end plates' core lies inside the door's end opening and outside
+    everything the door's end sweeps while it opens, by at least the door gap."""
     ins = Insert(P)
-    plug = Polygon(ins.swing_clear_inside(P.mech.door_gap))
+    core = Polygon(ins.swing_clear_inside(P.mech.door_gap))
     inside, _ = ins.door_section()
-    assert plug.within(inside)
-    assert plug.distance(_door_sweep(ins)) >= P.mech.door_gap - 0.11   # 0.1 simplification
+    assert core.within(inside)
+    assert core.distance(_door_sweep(ins)) >= P.mech.door_gap - 0.11   # 0.1 simplification
 
 
-def test_swing_check_catches_a_plain_offset_plug():
-    """A plug that only follows the traced inside (the first v1 design)
+def test_swing_check_catches_a_plain_offset_core():
+    """A core that only follows the traced opening (the first v1 design)
     hooks under the door's inward steps: the sweep must cut into it."""
     ins = Insert(P)
     naive = Polygon(profile_polygon("cover_inner", 40.0, -P.mech.door_gap))
     assert naive.intersection(_door_sweep(ins)).area > 0.5
+
+
+def test_end_plate_straddles_the_end_wall():
+    """The slot is centred on the 0.7 end wall with the same play each side,
+    the flange is inside it and the outer plate outside, as on the original."""
+    L, s, m = Layout(P), P.shell, P.mech
+    play = (m.slot_w - s.end_wall_t) / 2
+    assert s.wall_x - L.slot_x0 == pytest.approx(play)
+    assert L.slot_x1 - (s.wall_x + s.end_wall_t) == pytest.approx(play)
+    assert L.slot_x0 - L.end_inner_x == pytest.approx(m.flange_t)
+    assert L.slot_x1 > s.cover_end_x          # the door's end stays in the slot
+
+
+def test_end_plate_reaches_the_shell():
+    """The outer plate comes down to ``end_relief`` above M2 (its seat goes
+    on down to M2), and the flange overlaps the end wall by the slot depth
+    where nothing else is in the way."""
+    sec = Insert(P).end_plate_sections()
+    assert sec["plate"].bounds[1] == pytest.approx(P.shell.end_rest_z + P.mech.end_relief)
+    assert sec["flange"].bounds[1] == pytest.approx(P.shell.end_wall_top_z - P.mech.slot_depth, abs=0.3)
+
+
+def test_hinge_side_wall_stays_inside_the_hinge_line():
+    """Between the original's legs the hinge-side wall stands inside the
+    hinge line (the body as a whole is checked against DUMMY_hinge_space
+    by ``python saburo.py``)."""
+    hx = P.shell.hinge_free_half_x
+    for x in (-hx + 0.1, 0.0, hx - 0.1):
+        for z in (P.mech.wall_z0, L.rear_z):
+            assert L.wall_outer_y(+1, z, x) <= L.hinge_line_y - P.mech.clearance + 1e-9
+    assert L.wall_outer_y(+1, L.rear_z, hx + 1.0) > L.hinge_line_y    # the legs keep the full wall
 
 
 def test_original_frame_profile():

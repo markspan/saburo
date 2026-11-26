@@ -69,3 +69,57 @@ Original 220 insert end frame (tracing, 2026-11-26)
 * Insert body thickness, caliper across the body: 37.0 (not the frame).
 * Door sheet thickness at its open ends: 0.7 (caliper).
 
+
+Original 220 insert, right (winding) end block, caliper (2026-11-26 evening)
+* Depth, back to the body's flat front edge: 37.0 (the tracing gave 38.5, so its
+  paper edge sat about 1.5 in front of that edge; photos gave 38.0 to 38.4).
+* Width (Y): 72.8 at most (towards the front), 70.0 at least (towards the back):
+  the sides taper, as the tracing shows.
+* F1, the lowest steps in front of the flat front edge (towards the lens): 4.90.
+* F2, coupling gear tip in front of the flat front edge: 11.22.
+* M1: a straight ruler laid lengthwise over the front, resting on the lowest
+  steps of both end blocks (the parts that stand furthest out in front of the
+  flat edge): 0.5 gap between ruler and pressure plate (plate free). So the
+  plate face is 0.5 behind those steps.
+* Tracing of the end block's outer face (insert standing on it): about 41 x 75
+  with the pen line, so about 40 x 74: the body's 37 plus the steps, by 72.8.
+  Rounded corners on the back side, square on the front side.
+* Re-trace of the door ("lid of shell") at its open end: about 75 wide, 34 from
+  rim to back; matches data/cover_outer.csv and cover_inner.csv.
+
+Film back frame (shell), empty, from the rear; depths below the top of rail A
+(i.e. towards the lens), caliper (2026-11-26)
+* M2, the surfaces the insert's ends rest on: 2.0 at both ends.
+* M3, the strips between the C bars and the side walls: 0.8 deep (both), 8.3
+  wide on the door-hinge side (top in the photo), 6.5 on the other side.
+
+Derived, with rail A top at z = 0 and z growing towards the rear
+* The original insert stands on its lowest end-block steps at z = -2.0; its
+  flat front edge is at -2.0 + 4.9 = 2.9; its back at 2.9 + 37.0 = 39.9.
+* Its pressure plate, free, would be at -1.5: the rails push it back by about
+  1.5 plus film and paper, which is the spring's working travel.
+* So Shell.shell_top_z = 9.2 (ASSUMED) is far too cautious at the ends, and
+  along the long sides the shell is open down to z = -0.8 between the C bars
+  and the side walls.
+
+Original 220 insert, rollers (caliper, 2026-11-26)
+* R1, roller on the non-hinge side: 10.6 diameter. R2, roller on the hinge side: 8.0.
+* R3, across both rollers, outside to outside: 60.3.
+* R4: the roller tops are level with the (free) pressure plate face.
+* So, centred on the insert: both rollers' outer edges at 30.15 from the centre;
+  hinge-side roller from 22.15 to 30.15, the other from 19.55 to 30.15. Their
+  fronts sit at about the level of the strips beside the window (0.8 in front
+  of rail A): the M1/F1/M2 chain puts them 0.7 further forward, within its error.
+* The door's hinge passes in front of and behind the hinge-side roller (Mark);
+  the printed v1 body's hinge-side wall blocks the door there.
+
+Original 220 insert, end-block slot (caliper, 2026-11-26)
+* Each end block has a thin inner flange and the thick outer plate, with a slot
+  between them (photo: data/../measure G_groove2.jpg, side view).
+* G1 slot width 0.8; G2 slot depth 3.0 (how far the mating part goes in);
+  G3 inner flange thickness 1.5.
+* What goes into the slot (Mark): both the door's end edge and the frame's end
+  wall, 0.7 thick. They form the 0.7 end wall of the back's interior; this fits
+  wall_x 36.55 (inside) and cover_end_x 37.2 (outside), 0.65 apart.
+* Still to measure: G4, where the frame's end wall top edge (the part that goes
+  into the slot from the front) sits, measured like M2.

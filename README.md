@@ -21,7 +21,7 @@ before printing the whole body.**
 | Metering | The -X U-turn roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film wraps it ~153 deg (1-2 teeth per row engaged) and drives it. A 12:39 spur pair (m0.4) turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the -X end in the perforation rows to clear the teeth. |
 | Advance | Knob on the -X end plate -> 1:1 miter pair (12T m0.6) -> take-up spool. About 1 to 1.6 knob turns per frame. |
 | Rewind | Knob on the +X end plate -> 8T pinion -> 26T crown wheel on the rewind fork. A crown wheel's teeth are radial, so the pinion sits on the crown's +X radius, the only place where they run along its axis. About 3.25 knob turns per spool turn. |
-| Location in the back | End plates laid out like the original 220 insert's end frames (traced): a plug reaches 2.5 mm inside the door, and the plate, with the original frame's outline, starts 0.25 mm past the door's end edge. Nothing lies in the door's path, so it swings shut freely (checked through 45 deg, hinge on either side); its end edge lands in the step between plug and plate (light trap). The closing door clamps the insert. No lock features. |
+| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks: a 1.5 mm inner flange inside it, the wall in a 1.0 mm slot (original 0.8; widened to print) overlapping 3 mm, a core through the opening, and the outer plate outside, with the original end frame's traced outline, carried forward to the shell. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), between the original's legs, nothing passes the inner edge of the original's hinge-side roller, so the hinge has the room it has with the original (checked against a no-go block). The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
@@ -32,14 +32,14 @@ ways. `python saburo.py` checks the numbers (`checks` in `out/report.json`).
 
 | Part | Radial | Axial |
 |---|---|---|
-| Advance shaft | Ø4.1 reamed bore through the -X end plate and a tube up to the miter, 27.7 mm long. Play at the gear 0.05 mm (limit 0.25 module = 0.15). | Miter back face on the tube end; knob on the end plate. 0.4 mm play. |
-| Rewind shaft | Ø4.1 reamed bore through the +X end plate and a boss, 10.5 mm (the cassette, lip included, must pass the boss on its way in). Play at the pinion 0.12 mm (limit 0.125). | Pinion hub on the boss; knob on the end plate. 0.4 mm play. |
+| Advance shaft | Ø4.1 reamed bore through the -X end plate and a tube up to the miter, 27.6 mm long. Play at the gear 0.05 mm (limit 0.25 module = 0.15). | Miter back face on the tube end; knob on the end plate. 0.4 mm play. |
+| Rewind shaft | Ø4.1 reamed bore through the +X end plate and a boss, 10.4 mm (the cassette, lip included, must pass the boss on its way in). Play at the pinion 0.12 mm (limit 0.125). | Pinion hub on the boss; knob on the end plate. 0.4 mm play. |
 | Idler, sprocket | Rods A and B in both brackets; the sprocket hub runs in the +Y bracket. | Bracket faces; the sprocket gear sits outside its bracket. |
-| Take-up spool | Rod C through both side walls. | Side walls. |
+| Take-up spool | Rod C through both side walls (on the hinge side, the wall inside the hinge line). | Side walls. |
 | Detent wheel | Pin E in both arms of a yoke. | Yoke arms. |
 | Rewind fork | Pin D in the -Y wall, tines in the spool, whose other end sits in the cradle. | Side wall; spool end. |
 | Pressure plate | Two posts in the carrier: it slides but cannot turn. Notch shift at most 0.36 mm of the 0.8 mm clearance. | Bows; retainer bar. |
-| Cassette | Rides on its own spool (fork and cradle); no saddles, which would over-constrain it. | Turning: the film drags the lip onto a stop bar after 3.8 deg; during rewind it meets the +X end plate after 14.5 deg. |
+| Cassette | Rides on its own spool (fork and cradle); no saddles, which would over-constrain it. | Turning: the film drags the lip onto a stop bar after 3.8 deg; during rewind it meets the +X end plate after 16.9 deg. |
 
 `python -m pytest tests` runs the fast checks (gear kinematics, bearing play,
 plate rotation, rods) in a couple of seconds.
@@ -51,8 +51,10 @@ plate rotation, rods) in a couple of seconds.
   maps the file; every parameter is commented with its unit and purpose.
 * `tests/`: fast checks for pytest.
 * `render.py`: preview PNGs (iso view, film-path and gear-train sections,
-  end plate: plug against the swinging door, plate against the original frame;
-  body print plan with what needs support).
+  hinge-side section with the room the hinge needs; end plate: inner flange
+  against the swinging door, core in the slot with the end wall and the
+  door's lip, outer plate against the original frame; body print plan with
+  what needs support).
 * `requirements.txt`: Python dependencies.
 * `assembly_manual.py` -> `manual/saburo_assembly_manual.pdf`: picture-first
   assembly manual (A4): parts and 1:1 rod lengths, six assembly steps, film
@@ -120,7 +122,7 @@ that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
 the original. The tag sits on the region that changed (at most two places
 per parameter), in the view that shows it best; a moved face is shown
 edge-on, so the view says where along the part it is. A parameter that only
-moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 92
+moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 105
 parameters with value, unit, meaning (the comment beside each one in
 `saburo.py`) and the sheets they appear on; values read only by the
 checks, the dummies or the report say "not on a part".
@@ -129,7 +131,7 @@ checks, the dummies or the report say "not on a part".
 
 | Item | Qty | Use |
 |---|---|---|
-| 2 mm steel rod | A 41, B 42.5, C 59.5, D 4.5, E 7.5 mm | A idler roller, B capstan sprocket, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
+| 2 mm steel rod | A 41, B 42.5, C 51.5, D 4.5, E 7.5 mm | A idler roller, B capstan sprocket, C take-up spool, D rewind fork pin, E detent wheel pin (lengths from the model, drawn 1:1 in the manual) |
 | 4.1 mm drill | | Ream the two knob-shaft bearings after printing |
 | Cyanoacrylate | | Knobs on the D-flats, capstan gear on its hub, retainer bar on the plate posts. Each rod at one end only: A in one bracket, B in the bracket without the hub, C in one side wall, D in the side wall, E in the yoke arm on the film side. Never where a part turns. |
 | Black flock or matte paint | | Inside of the body around the gate |
@@ -142,8 +144,9 @@ checks, the dummies or the report say "not on a part".
   one flat rear plane (z 37.7) that goes on the bed, and everything grows up
   from it towards the film side. Support is needed only under the cassette
   lip stop bar (a 2.5 mm strip across the middle, 25 to 28 mm up), the detent
-  yoke arms and the tips of the four roller brackets: about 265 mm² in all,
-  where standing on an end plate needed support filling the whole inside.
+  yoke arms and the tips of the four roller brackets, plus a 1 mm bridge over
+  each end-plate slot 2 mm up: about 342 mm² in all, where standing on an end
+  plate needed support filling the whole inside.
   `out/preview_print.png` shows where; `python saburo.py` fails if a change
   adds more than 350 mm².
 * Knob shafts standing. Ream both knob-shaft bearings with a 4.1 mm drill from
@@ -163,10 +166,10 @@ checks, the dummies or the report say "not on a part".
 
 1. Spool end bore and crossbar: print `fork_test.stl`, push it into the long
    end of a cassette spool, adjust `Film.spindle_bore_r` and the slot width.
-2. `Shell.shell_top_z` (9.2): height where the end plates sit on the shell's
-   X-end walls. The original's end frame reaches to about z 7.5 (tracing), so
-   the real seat is probably lower: measure the shell end wall's top above
-   rail A. If it is lower, the insert stands that much too high.
+2. `Shell.hinge_free_half_x` (24): how far either side of the middle the hinge
+   side is open between the original's legs, read from a photo (legs about
+   48 mm apart at the back). Generous on purpose; measure it on the original
+   if the door still meets something.
 3. `Shell.cover_end_chamfer_len` (4.0): how far the cover's inner corner
    chamfers run in from its open ends.
 4. C bars and their corner brackets: height above rail A. The capstan gear and
@@ -176,9 +179,16 @@ checks, the dummies or the report say "not on a part".
 6. Hinge side: confirm the bump on the traced outline is the hinge (sets +Y).
    The door-swing check tries both sides, with the hinge axis assumed at
    |y| 37.5 from the cover centre, z 9.0 (`Shell.hinge_y`, `Shell.hinge_z`).
-8. Door's open ends: modelled as plain 0.7 mm sheet following the inside
-   trace. If there is a fold or flange at the very end, the plug may need
-   trimming.
+8. Door's end lip: modelled as the 0.7 mm wall from the traced opening out to
+   the door's inside further along (the tunnel). The end plates' inner flange
+   grows 3 mm past the opening only where the door's inside leaves room
+   while it swings; check on the test print that the flange slides behind
+   the lip.
+9. The outer plate's seat (`Mech.end_seat_w`, 1.5 mm along the end wall) and
+   relief (`Mech.end_relief`, 0.5 mm): the original stands on its lowest steps
+   and has others 0.5 mm higher; where exactly those steps are was not
+   measured. If the plate rocks, or meets a raised part of the shell's end
+   surfaces, adjust these two.
 7. Cassette lip: the stop bar sits 0.5 mm ahead of where the lip meets the
    shell (lip modelled 8 mm wide, 3.8 mm deep, full length). Check that a real
    cassette drops in and stops within a few degrees.
@@ -196,9 +206,77 @@ checks, the dummies or the report say "not on a part".
   a 0.2 mm nozzle. Don't force the advance knob past the click.
 * **Rewind pinion play** is the tightest margin (0.12 of 0.125 mm). It needs
   the reamed bore: each extra 0.05 mm of clearance adds 0.12 mm at the pinion.
-* **Light trap at the door's ends.** As on the original, the door's end edge
-  meets the plate face across a 0.25 mm gap, then a single bend into the
-  plug's step. If the test print leaks, a strip of light-seal foam on the
-  plate face where the door edge lands closes it.
+* **Light trap at the ends.** As on the original, the back's end wall (frame
+  wall below, door lip above) sits in a slot in each end plate, overlapping
+  3 mm, with 0.15 mm each side (the original has 0.05). In front of the
+  rollers, sprocket and capstan gear (|y| < 22.5, up to 8 mm behind rail A)
+  there is no room for the inner flange, so there the trap is the slot's
+  outer side and one bend over the frame wall's top. If the test print
+  leaks, a strip of light-seal foam or felt in the slot closes it.
 * **Straight crown teeth.** A crown wheel with straight radial teeth is fine for
   a hand-turned rewind, not for force. Turn the rewind knob gently.
+
+## Lessons from Bronica's own 135 back
+
+Bronica's repair instructions for the ETRS film back 135 N/W (exploded views
+and repair notes, 1983 to 1984) confirm Saburo's layout and name its weak spots:
+
+* The original also turns the film around a gate roller in a holder next to
+  the pressure plate, and the pressure plate belongs to the frame the film is
+  threaded through, as in Saburo.
+* Picture overlap was its main fault: a slipping wind clutch, and sprocket
+  shafts whose staking in the sprocket gear came loose. Saburo's equivalent is
+  the capstan gear glued on the sprocket hub: glue it well and check it cannot
+  slip before loading film (the Ø3 hub around the Ø2 rod leaves no room for a
+  key).
+* Streaks on the film came from a gate roller that did not turn: check that
+  both rollers spin freely on their rods.
+* Light leaked around the sprocket chamber; Bronica coated it black. Keep the
+  inside around the gate and the end plate faces matte black.
+* Play in the rewind shaft made it miss the cassette spool: hence the reamed
+  bearings and the fork test.
+
+Bronica's own 135 N and 135 W inserts share one housing of their own, built for
+horizontal transport; they do not fit a 120/220 housing, which is built for
+vertical roll-film transport. Saburo puts horizontal transport into the E220
+housing, so it borrows the 135 W insert's ideas (side plates carrying the
+shafts, a flat front frame round the pressure plate, a cassette dropping into
+a U-notch) but none of its dimensions.
+
+The repair manual for the E120/E220 back itself (ETRSi "Film Back-Ei") shows
+the insert Saburo replaces and the shell it sits in:
+
+* Its insert is a central frame joining two end blocks, with two long rollers
+  and the spools on axles that run between the end blocks, and the pressure
+  plate sprung on the frame by an X-shaped leaf spring. With 120 film running
+  along Y, everything that turns lies along X and the end blocks hold it.
+  Saburo runs 35 mm film along X, so its rollers lie along Y and hang from the
+  end plates on brackets: that is why they reach past the end plates' flat
+  edge where the original's frame has none.
+* Light: Bronica allows no gap over 0.3 mm between the shell and the rear
+  cover. Saburo's door gap at the end plates is 0.25 mm. Photos of an original
+  E120 insert show a felt pad on the end block's corner where the door edge
+  lands: the same place Saburo's end plates may need a strip of felt or foam.
+* Rails and plate (bronica-etr.com, "Using 220 inserts for 120 film"): the
+  inner rails (A) carry the film and set the film plane; the pressure plate
+  rests on the outer rails (B), so the B-to-A step sets the film gap (the 220
+  plate has two 3 mm wide depressions where it meets rail B, to sit closer).
+  An X-shaped leaf spring under the plate pushes it against rail B. Saburo's
+  plate presses 35 mm film straight onto rail A and does not use rail B; the
+  measured 0.1 mm step (`Shell.outer_rail_step`) only matters for the film
+  crossing the rails.
+* The film plane is set by rails A and the thickness of what lies between film
+  and plate: 120 film has backing paper there, 135 film has none. Saburo's
+  plate therefore sits only the film's 0.13 mm behind rail A
+  (`Layout.plate_z0`), not where a 120 plate would sit.
+* In a healthy insert the plate stands just above the counter rollers and
+  drops below them when pushed. Bronica-etr.com's tension test: 75 gsm paper
+  (about 0.1 mm a sheet) between plate and a flat surface: one sheet slides
+  freely, two drag slightly, three need the plate pushed down. Worth repeating
+  on Saburo's plate with one and two sheets against film's 0.13 mm.
+* Frame spacing in the original is set by the counter roller turning, not by
+  the take-up spool, as with Saburo's capstan.
+* The rear cover is meant to touch the insert when it closes, so the door holds
+  the insert down. Saburo leaves 0.45 mm and relies on the pressure-plate bows
+  pushing it back against the door; to be checked on the test print together
+  with the end plates' seat on the shell (`Mech.end_seat_w`, `Mech.end_relief`).

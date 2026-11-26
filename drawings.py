@@ -146,9 +146,10 @@ def part_meta(p: Params) -> dict[str, Meta]:
     return {
         "body": Meta("Body (end plates, side walls, brackets)", notes=[
             "Print rear down (flat rear plane on the bed). Supports only under the lip stop bar, "
-            "the detent yoke arms and the roller bracket tips.",
+            "the detent yoke arms, the roller bracket tips and a 1 mm bridge over each slot.",
             "Ream both knob-shaft bearings with a 4.1 mm drill after printing.",
-            "Plugs go inside the door; its end edges land on the plate faces. Check on the real back first.",
+            "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
+            "on the shell. Hinge side open between the legs. Check on the real back first.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
         "pressure_plate": Meta("Pressure plate with bow springs", notes=[

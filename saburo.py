@@ -16,15 +16,19 @@ replaces the 120/220 insert ("magazine") of a Bronica ETR E220 back.
 What the shell gives us (measured 2026-11-25, see measurements.md)
 ------------------------------------------------------------------
 * The shell's back frame carries the film rails. Inner rails A (top = film
-  plane) at |x| = 28.88, outer rails B 0.10 mm higher at |x| = 33.15. Shell
-  walls at |x| = 36.55. The 645 aperture is 55.8 (X) x 42.0 (Y).
-* The rear cover (the door) is a U-channel, open at both X ends and hinged
-  along X. The insert's end plates cap those ends the way the original 220
-  insert's end frames do (traced 2026-11-26): a plug reaches inside the door,
-  and the plate face starts just past the door's end edge, so the door can
-  swing shut without meeting anything. The door's edge sits in the step
-  between plug and plate (light trap). The insert is located by the plugs
-  and clamped by the closing door; it has no lock features.
+  plane) at |x| = 28.88, outer rails B 0.10 mm higher at |x| = 33.15. The 645
+  aperture is 55.8 (X) x 42.0 (Y).
+* The rear cover (the door) is a U-channel hinged along X. At each X end a
+  0.7 wall closes the interior (|x| 36.55 to 37.25): the frame's end wall up
+  to 3.0 behind rail A, the door's end lip above it. The insert's end plates
+  straddle it like the original 220 insert's end blocks (2026-11-26): inner
+  flange inside, the wall in a slot, outer plate outside, standing on the
+  shell 2.0 in front of rail A. The door's lip swings into the slot in its
+  own plane, so the door shuts without meeting anything, and the slot is the
+  light trap. The insert is located by the slots and clamped by the closing
+  door; it has no lock features.
+* On the hinge side (+Y) the door's hinge needs the room the original leaves
+  between its legs: past the inner edge of its hinge-side roller, nothing.
 * Behind the film plane there is ~35.6 mm of depth, ~58-61 mm of width (Y),
   but only ~69 mm of length (X) between the end plates.
 
@@ -46,8 +50,8 @@ Design (all manual, no camera coupling)
 * Rewind: knob on the +X end plate -> pinion -> crown wheel on the rewind fork,
   which engages the cassette spool. (A miter pair does not fit: there is no
   room beyond the spool end.)
-* Body: two end plates (outline traced from the original end frame, plug
-  inside the door) joined by two side walls; roller brackets hang down from the end
+* Body: two end plates (outline traced from the original end frame; flange,
+  slot and core round the back's end wall) joined by two side walls; roller brackets hang down from the end
   plates into the shell; the pressure plate is sprung from a carrier bar.
 * Supports: every turning part has two radial supports and an axial stop
   each way. The knob shafts run in reamed bores (end plate plus a tube or a
@@ -135,7 +139,15 @@ class Shell:
     cover_floor_z: float = 38.15        # inside floor, centre
     cover_floor_z_ends: float = 36.05   # inside floor near the open ends
     cover_end_chamfer_len: float = 4.0  # ASSUMED: inner chamfers at the open ends
-    shell_top_z: float = 9.2            # ASSUMED: where the end plates sit on the shell
+    end_rest_z: float = -2.0            # M2: surfaces the end blocks stand on, outside the end walls
+    end_wall_t: float = 0.7             # G5: end wall of the interior (frame wall + door lip), from wall_x out
+    end_wall_top_z: float = 3.0         # G4: top of the frame's end wall (the door lip carries on above it)
+    strip_z: float = -0.8               # M3: strips between the C bars and the frame's long walls
+    strip_w_hinge: float = 8.3          # M3: strip width, hinge side (+Y)
+    strip_w_other: float = 6.5          # M3: strip width, other side
+    end_block_half_w: float = 36.4      # original end block, 72.8 wide at the front (caliper)
+    roller_inner_y: float = 22.15       # R1-R3: original hinge-side roller's inner edge, from the cover centre
+    hinge_free_half_x: float = 24.0     # ASSUMED (photo): hinge side open between the original's legs, |x| <
     cover_t: float = 0.7                # door sheet thickness at its open ends (caliper)
     hinge_y: float = 37.5               # ASSUMED: door hinge axis, |y| from the cover centre (outline bump)
     hinge_z: float = 9.0                # ASSUMED: door hinge axis height
@@ -177,7 +189,7 @@ class Mech:
     tooth_clear_b: float = 0.2         # tooth tip above rail B at the bottom of the turn
     roller_gear_teeth: int = 12        # capstan gear; detent = 12 * 13 / 4 = 39
     roller_gear_m: float = 0.4         # module of the capstan gear / detent wheel pair
-    detent_angle_deg: float = 40.0     # detent wheel direction from the capstan, +Z towards +X
+    detent_angle_deg: float = 20.0     # detent wheel direction from the capstan, +Z towards +X (clear of the hinge)
     # pressure plate -----------------------------------------------------------
     plate_half_x: float = 30.1         # plate covers rails A (|x| 27.9..29.85) with margin
     plate_half_y: float = 17.0         # just inside the film width (35)
@@ -206,8 +218,13 @@ class Mech:
     # body and fits ----------------------------------------------------------------
     wall: float = 1.6                  # side-wall thickness (and other thin walls)
     end_plate_out: float = 6.0         # end plate thickness (X) beyond the door gap
-    plug_depth: float = 2.5            # how far the end plate's plug reaches into the door
-    door_gap: float = 0.25             # door end edge to plate face, and door inside to plug
+    slot_w: float = 1.0                # end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)
+    slot_depth: float = 3.0            # G2: how far the end wall reaches into the slot
+    flange_t: float = 1.5              # G3: inner flange, inside the end wall
+    door_gap: float = 0.25             # door (and frame) to the core and flange of the end plates
+    end_relief: float = 0.5            # end plate front stands this far off M2, except its seat
+    end_seat_w: float = 1.5            # seat: the strip of the end plate front beside the end wall, on M2
+    wall_z0: float = 9.2               # side walls and brackets start here, above the door rim (7.85)
     wall_step: float = 2.5             # near the ends a side wall steps in this far, over this length
     wall_joint_h: float = 8.0          # ... from the shell top up this far (clear of the rewind pinion)
     axle_d: float = 2.0                # steel rod for spools/rollers/wheels
@@ -288,6 +305,13 @@ def _simplify(pts: list[tuple[float, float]], tol: float) -> list[tuple[float, f
     return _simplify(pts[: i + 1], tol)[:-1] + _simplify(pts[i:], tol)
 
 
+def _areas(geom) -> Polygon:
+    """The polygon parts of a shapely result (drops the stray lines and
+    points that a boolean on touching outlines can leave)."""
+    parts = [g for g in getattr(geom, "geoms", [geom]) if g.geom_type in ("Polygon", "MultiPolygon")]
+    return unary_union(parts) if parts else Polygon()
+
+
 def profile_polygon(name: str, min_width: float, offset: float) -> list[tuple[float, float]]:
     """Closed (y, z) polygon of a traced cover profile, grown by ``offset``.
 
@@ -327,7 +351,13 @@ class Layout:
     # plate ------------------------------------------------------------------
     @property
     def plate_z0(self) -> float:
-        """Underside of the pressure plate: on the film, which lies on rails A (z = 0)."""
+        """Underside of the pressure plate: on the film, which lies on rails A (z = 0).
+
+        The film plane is set by rails A and what lies between film and
+        plate. 120 film has backing paper there, so a 120 plate sits film
+        plus paper behind the rails; 135 film has none, so this plate sits
+        only the film's thickness behind them.
+        """
         return self.p.film.thickness
 
     @property
@@ -615,10 +645,25 @@ class Layout:
         return self.p.mech.takeup_x - self.miter_R
 
     # envelope -----------------------------------------------------------------
+    # At each end of the back a 0.7 wall closes the interior: the frame's end
+    # wall up to end_wall_top_z, and above it the door's end lip. The end
+    # plates straddle it like the original's end blocks: inner flange inside,
+    # the wall in a slot, outer plate outside; a core fills the opening.
+    @property
+    def slot_x0(self) -> float:
+        """Inner face of the end-plate slot (+X end); the end wall is centred in it."""
+        s, m = self.p.shell, self.p.mech
+        return s.wall_x - (m.slot_w - s.end_wall_t) / 2
+
+    @property
+    def slot_x1(self) -> float:
+        """Outer face of the slot: the outer plate starts here."""
+        return self.slot_x0 + self.p.mech.slot_w
+
     @property
     def end_inner_x(self) -> float:
-        """Inner face of the end plates (start of the plug)."""
-        return self.p.shell.cover_end_x - self.p.mech.plug_depth
+        """Inner face of the end plates (the inner flange's inside)."""
+        return self.slot_x0 - self.p.mech.flange_t
 
     @property
     def rear_z(self) -> float:
@@ -631,8 +676,31 @@ class Layout:
     @property
     def end_outer_x(self) -> float:
         """Outer face of the end plates; the knobs sit just outside it."""
+        return self.slot_x1 + self.p.mech.end_plate_out
+
+    @property
+    def frame_y(self) -> tuple[float, float]:
+        """(lo, hi): the frame's long walls, inside, from the C bars plus the
+        M3 strips (the hinge side, +Y, has the wider strip)."""
+        s = self.p.shell
+        return (-(s.aperture_half_y + s.strip_w_other), s.aperture_half_y + s.strip_w_hinge)
+
+    @property
+    def hinge_line_y(self) -> float:
+        """Between the original's legs the door's hinge needs everything
+        outboard of this (+Y, the hinge side): the inner edge of the
+        original's hinge-side roller."""
+        s = self.p.shell
+        return s.cover_centre_y + s.roller_inner_y
+
+    def wall_outer_y(self, side: int, z: float, x: float) -> float:
+        """Outer face (y) of the side wall on ``side`` at (x, z). On the hinge
+        side, between the original's legs, the wall stands inside the hinge line."""
         s, m = self.p.shell, self.p.mech
-        return s.cover_end_x + m.door_gap + m.end_plate_out
+        y = s.cover_centre_y + side * (self.side_wall_y(z) - m.clearance)
+        if side > 0 and abs(x) < s.hinge_free_half_x:
+            y = min(y, self.hinge_line_y - m.clearance)
+        return y
 
     def side_wall_y(self, z: float) -> float:
         """Half-width (about the cover centre) of the tunnel interior at z."""
@@ -954,16 +1022,18 @@ class Insert:
         in pockets in the side walls; the plate's two posts slide in its holes.
 
         """
-        L, s, m = self.L, self.p.shell, self.p.mech
+        m = self.p.mech
         z0, z1 = m.carrier_z0, m.carrier_z0 + m.carrier_t
-        half = L.side_wall_y(s.shell_top_z) - m.wall - m.clearance
-        yc = s.cover_centre_y
-        bar = box(-3, 3, yc - half, yc + half, z0, z1)
-        for sgn in (-1, 1):   # end tabs that rise into the side-wall pockets
-            bar = bar.union(box(-3, 3, yc + sgn * (half - 2.0), yc + sgn * half, z0, s.shell_top_z + 3.0))
+        ends = {sgn: self._wall_inner_y(sgn, m.wall_z0, 0.0) for sgn in (-1, 1)}   # wall inner faces
+        bar = box(-3, 3, ends[-1], ends[1], z0, z1)
+        for sgn, y in ends.items():   # end tabs that rise into the side-wall pockets
+            bar = bar.union(box(-3, 3, min(y, y - sgn * 2.0), max(y, y - sgn * 2.0), z0, m.wall_z0 + 3.0))
         for y in (-m.post_y, m.post_y):
             bar = bar.cut(cyl_z(m.post_r + m.bore_clear, z0 - 1, z1 + 1, 0, y))
-        return bar
+        # below the door's rim the bar ends inside the frame's long walls
+        lo, hi = self.L.frame_y
+        rim = self.p.shell.cover_rim_z
+        return bar.cut(box(-4, 4, -60, lo + m.clearance, -10, rim)).cut(box(-4, 4, hi - m.clearance, 60, -10, rim))
 
     # ---- spools ---------------------------------------------------------------
     def takeup_spool(self) -> cq.Workplane:
@@ -978,9 +1048,9 @@ class Insert:
         gy = L.takeup_gear_y
         gear = axis_y(miter_gear(m.miter_teeth, m.miter_m, m.miter_face), -1, tx, gy, tz)
         neck = cyl_y(2.4, -hl, gy, tx, tz)
-        inner_pos = self._wall_inner_y(+1, tz) - m.clearance
+        inner_pos = self._wall_inner_y(+1, tz, tx) - m.clearance
         hub_pos = cyl_y(2.4, hl, inner_pos, tx, tz)
-        hub_neg = cyl_y(1.6, gy - L.miter_h, self._wall_inner_y(-1, tz) + m.clearance, tx, tz)
+        hub_neg = cyl_y(1.6, gy - L.miter_h, self._wall_inner_y(-1, tz, tx) + m.clearance, tx, tz)
         s = core.union(gear).union(neck).union(hub_pos).union(hub_neg)
         return s.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -45, 45, tx, tz))
 
@@ -1007,7 +1077,7 @@ class Insert:
         tip = L.crown_face_y + m.tine_len
         tines = cyl_y(f.spindle_bore_r - 0.25, L.crown_face_y, tip, cx, cz).cut(
             box(cx - 0.7, cx + 0.7, L.crown_face_y - 1, tip + 1, cz - 5, cz + 5))
-        hub = cyl_y(1.8, L.crown_face_y - 1.2, self._wall_inner_y(-1, cz) + m.clearance, cx, cz)
+        hub = cyl_y(1.8, L.crown_face_y - 1.2, self._wall_inner_y(-1, cz, cx) + m.clearance, cx, cz)
         body = crown.union(tines).union(hub)
         return body.cut(cyl_y((m.axle_d + m.bore_clear) / 2, L.crown_face_y + 0.5, -45, cx, cz))
 
@@ -1065,65 +1135,107 @@ class Insert:
         return disc.union(tines)
 
     # ---- body -------------------------------------------------------------------
-    def _wall_inner_y(self, side: int, z: float) -> float:
-        """Inner face (y) of the side wall on ``side`` (+1 or -1) at height z."""
-        s, m = self.p.shell, self.p.mech
-        return s.cover_centre_y + side * (self.L.side_wall_y(z) - m.clearance - m.wall)
+    def _wall_inner_y(self, side: int, z: float, x: float) -> float:
+        """Inner face (y) of the side wall on ``side`` (+1 or -1) at (x, z)."""
+        return self.L.wall_outer_y(side, z, x) - side * self.p.mech.wall
 
-    def end_plate(self, side: int) -> cq.Workplane:
-        """End plate, laid out like the original 220 insert's end frame.
+    def end_plate_sections(self) -> dict[str, Polygon]:
+        """(y, z) outlines of the end plate's three layers (see ``end_plate``).
 
-        * Plate: the frame's traced outline (``data/frame_original.csv``,
-          centred on the cover), from ``door_gap`` past the door's end edge
-          outwards. Nothing of it lies in the door's X range, so the hinged
-          door swings shut past it (``door_report``).
-        * Plug: what of the door's inside its sheet never sweeps through
-          while it swings (``swing_clear_inside``), less ``door_gap``,
-          reaching ``plug_depth`` into the door. The door's end edge sits in
-          the step between plug and plate: the light trap.
-        * Roller brackets hang from the plug into the shell.
+        * core: fills the end opening in the slot's X range: what the
+          swinging door's lip and sheet never reach (``swing_clear_inside``)
+          and, below the door's rim, the frame between its long walls, down
+          to just above the frame's end wall.
+        * flange: the core grown by ``slot_depth`` (the end wall's overlap),
+          inside the door's sheet as it swings (``swing_clear_behind``) and
+          the frame's long walls; it leaves room for the U-turn rollers, the
+          capstan gear and the film in front.
+        * plate: the original end frame's traced outline, carried forward to
+          the shell: full width (``end_block_half_w``) to ``end_relief``
+          above M2.
         """
         L, s, m = self.L, self.p.shell, self.p.mech
-        outline = [(y + s.cover_centre_y, z) for y, z in profile_polygon("frame_original", 40.0, 0.0)]
-        plug = self.swing_clear_inside(m.door_gap)
-        x_face = s.cover_end_x + m.door_gap
-        plate = yz_prism(outline, x_face, L.end_outer_x).union(yz_prism(plug, L.end_inner_x, x_face))
-        plate = plate.cut(box(L.end_inner_x - 1, L.end_outer_x + 1, -60, 60, -10, s.shell_top_z))
-        plate = plate.cut(box(L.end_inner_x - 1, L.end_outer_x + 1, -60, 60, L.rear_z, 60))
-        # the plug's back edge at 45 degrees, so it grows out of the plate
-        # when the body prints rear-down (the door's back wall is in the way
-        # of anything fuller)
-        z_back = max(z for _, z in plug)
-        run = x_face - L.end_inner_x + 1.0
-        bevel = (cq.Workplane("XZ").polyline([(x_face, z_back), (x_face - run, z_back - run),
-                                              (x_face - run, 60), (x_face, 60)]).close().extrude(60, both=True))
-        plate = plate.cut(bevel)
+        lo, hi = L.frame_y
+        g = m.door_gap
+        frame = rect(lo + g, s.end_wall_top_z + g, hi - g, s.cover_rim_z + 1.0)
+        core = Polygon(self.swing_clear_inside(g)).union(frame)
+        behind = Polygon(self.swing_clear_behind(g)).union(
+            rect(lo + g, s.end_wall_top_z - m.slot_depth, hi - g, s.cover_rim_z + 1.0))
+        flange = core.buffer(m.slot_depth, join_style="mitre").intersection(behind)
+        # keep out of the U-turn parts and the film: rollers, sprocket teeth,
+        # capstan gear (on +Y, outboard of the bracket)
+        tip = m.roller_gear_m * (m.roller_gear_teeth + 2) / 2
+        z_keep = max(L.roller_c[1] + m.roller_r + self.p.film.thickness,
+                     L.capstan_c[1] + max(L.sprocket_tip_r, tip)) + m.clearance
+        y_keep = L.gear_y0 + 1.5 + m.clearance
+        flange = flange.difference(rect(-y_keep, -10, y_keep, z_keep))
+        flange = max(getattr(flange, "geoms", [flange]), key=lambda q: q.area)
+        yc, w = s.cover_centre_y, s.end_block_half_w
+        trace = Polygon([(y + yc, z) for y, z in profile_polygon("frame_original", 40.0, 0.0)])
+        z_front = s.end_rest_z + m.end_relief
+        plate = trace.union(rect(yc - w, z_front, yc + w, min(z for _, z in trace.exterior.coords) + 1.0))
+        cut = rect(-60, L.rear_z, 60, 80)
+        return {k: _areas(v.difference(cut)) for k, v in
+                {"core": core, "flange": flange, "plate": plate}.items()}
+
+    def end_plate(self, side: int) -> cq.Workplane:
+        """End plate, laid out like the original 220 insert's end blocks.
+
+        At each end the back's interior is closed by a 0.7 wall: the frame's
+        end wall up to ``end_wall_top_z``, the door's end lip above it. The
+        end plate straddles it (``end_plate_sections``): an inner flange
+        inside the wall, the wall in a ``slot_w`` slot, a core through the
+        opening, and the outer plate outside, standing on the shell (M2) on
+        a seat along the wall and ``end_relief`` clear of it elsewhere. The
+        door's lip swings into the slot in its own plane, so nothing is in
+        its way (``door_report``), and the slot is the light trap. Roller
+        brackets hang from the flange into the shell.
+        """
+        L, s, m = self.L, self.p.shell, self.p.mech
+        sec = self.end_plate_sections()
+
+        def prism(poly, x0, x1):
+            """Prisms of every part of ``poly`` between x0 and x1."""
+            out = None
+            for q in getattr(poly, "geoms", [poly]):
+                solid = yz_prism(list(q.exterior.coords)[:-1], x0, x1)
+                out = solid if out is None else out.union(solid)
+            return out
+
+        plate = (prism(sec["plate"], L.slot_x1, L.end_outer_x)
+                 .union(prism(sec["core"], L.slot_x0 - 0.01, L.slot_x1 + 0.01))
+                 .union(prism(sec["flange"], L.end_inner_x, L.slot_x0)))
+        yc, w = s.cover_centre_y, s.end_block_half_w
+        plate = plate.union(box(L.slot_x1, L.slot_x1 + m.end_seat_w, yc - w, yc + w,
+                                s.end_rest_z, s.end_rest_z + m.end_relief + 0.01))
         if side < 0:
             plate = plate.mirror("YZ")
         # roller brackets hang down into the shell, both sides of the film
         rx, rz = L.roller_c if side > 0 else (-L.capstan_c[0], L.capstan_c[1])
         for sgn in (-1, 1):
             y0, y1 = sorted((sgn * L.bracket_y0, sgn * L.bracket_y1))
-            br = box(side * (rx - 2.6), side * (s.wall_x - 0.35), y0, y1, 0.6, s.shell_top_z + 0.5)
-            hole = (self.p.mech.capstan_hub_r + 0.15) if (side < 0 and sgn > 0) else (m.axle_d + m.bore_clear) / 2  # capstan hub bearing
+            br = box(side * (rx - 2.6), side * (s.wall_x - 0.35), y0, y1, 0.6, m.wall_z0 + 0.5)
+            hole = (m.capstan_hub_r + 0.15) if (side < 0 and sgn > 0) else (m.axle_d + m.bore_clear) / 2  # capstan hub bearing
             plate = plate.union(br.cut(cyl_y(hole, -45, 45, side * rx, rz)))
         return plate
 
     def body(self) -> cq.Workplane:
-        """The one-piece body: end plates (plug, plate, roller brackets),
-        side walls, rod bores, carrier pockets, detent yoke and pawl, cassette
-        cradle and lip stop, and the knob-shaft bearings bored to the reamed
-        size. Near the open ends everything is trimmed to where the swinging
-        door never passes (``swing_clear_inside``)."""
+        """The one-piece body: end plates (flange, core, plate, roller
+        brackets), side walls, rod bores, carrier pockets, detent yoke and
+        pawl, cassette cradle and lip stop, and the knob-shaft bearings bored
+        to the reamed size. On the hinge side (+Y), between the original's
+        legs, the wall stands inside the hinge line and nothing reaches past
+        it (``Layout.hinge_line_y``). Near the open ends everything is trimmed
+        to where the swinging door never passes (``swing_clear_behind``)."""
         L, s, f, m = self.L, self.p.shell, self.p.film, self.p.mech
         b = self.end_plate(-1).union(self.end_plate(+1))
-        # side walls between the plugs, following the tunnel interior; near
-        # the ends the door is narrower, so the foot of each wall steps in to
-        # a strip inside the swing-clear outline that runs on into the plug
-        z0, z1 = s.shell_top_z, s.cover_floor_z_ends - m.wall_top_gap
+        # side walls between the end plates, following the tunnel interior;
+        # near the ends the foot of each wall steps in to a strip inside the
+        # swing-clear outline that runs on into the end plate's flange
+        z0, z1 = m.wall_z0, s.cover_floor_z_ends - m.wall_top_gap
         yc = s.cover_centre_y
         x_ch = s.cover_end_x - s.cover_end_chamfer_len
-        x_face = s.cover_end_x + m.door_gap
+        x_face = L.slot_x0
         clear = Polygon(self.swing_clear_inside(m.door_gap))
         for side in (-1, 1):
             outer0 = yc + side * (L.side_wall_y(z0) - m.clearance)
@@ -1149,40 +1261,53 @@ class Insert:
                 for g in getattr(strip, "geoms", [strip]):
                     b = b.union(yz_prism(list(g.exterior.coords)[:-1],
                                          end * (x_ch - m.wall_step), end * x_face))
+        # hinge side, between the original's legs: the wall stands just inside
+        # the hinge line, from the +X end plate to the detent wheel and on over
+        # the wheel to the -X end plate
+        dx, dz = L.detent_c
+        y_o = L.wall_outer_y(+1, L.rear_z, 0.0)
+        wheel_r = m.roller_gear_m * (L.detent_teeth + 2) / 2
+        x_a = dx + wheel_r + m.clearance
+        b = b.union(box(x_a, L.end_inner_x + 0.1, y_o - m.wall, y_o, z0, L.rear_z))
+        b = b.union(box(-L.end_inner_x - 0.1, x_a + 0.1, y_o - m.wall, y_o, dz + wheel_r + m.clearance, L.rear_z))
         # bearings and pockets
         ax = (m.axle_d + m.bore_clear) / 2
         b = b.cut(cyl_y(ax, -60, 60, m.takeup_x, m.takeup_z))
         b = b.cut(cyl_y(ax, -60, L.crown_face_y - 2, m.cassette_x, m.cassette_z))
-        dx, dz = L.detent_c
-        for sgn in (-1, 1):   # carrier pockets
-            yy = yc + sgn * (L.side_wall_y(s.shell_top_z) - m.clearance - m.wall)
-            b = b.cut(box(-3.15, 3.15, min(yy, yy + sgn * 1.0) - 2.2 if sgn < 0 else yy - 2.2,
-                          yy + 1.0 if sgn > 0 else yy + 2.2, s.shell_top_z - 1, s.shell_top_z + 3.2))
+        for sgn in (-1, 1):   # carrier pockets: 1.0 into each wall, 0.2 round the tab
+            yy = self._wall_inner_y(sgn, m.wall_z0, 0.0)
+            b = b.cut(box(-3.15, 3.15, *sorted((yy + sgn * 1.0, yy - sgn * 2.2)), m.wall_z0 - 1, m.wall_z0 + 3.2))
         # detent wheel yoke and pawl, from the -X end plate
         y0 = L.gear_y0
         b = b.union(self.detent_yoke())
         pz = dz + 5.0 + 0.45
-        beam = box(-L.end_inner_x - 0.1, dx + 3.0, y0 + 1.5, y0 + 2.7, pz, pz + 0.8)
+        beam = box(-L.end_inner_x - 0.1, min(dx + 3.0, -s.hinge_free_half_x - m.clearance),
+                   y0 + 1.5, y0 + 2.7, pz, pz + 0.8)
         bump = (cq.Workplane("XZ").polyline([(dx - 0.9, pz), (dx + 0.9, pz), (dx, pz - 0.75)])
                 .close().extrude(-1.2).translate((0, y0 + 1.5, 0)))
         b = b.union(beam).union(bump)
         # cassette short-end cradle on +Y (U open to the rear for drop-in)
         cx, cz = m.cassette_x, m.cassette_z
         y_c = f.cassette_half_len + 0.3
-        wall_y = self._wall_inner_y(+1, cz)
+        wall_y = self._wall_inner_y(+1, cz, cx)
         # (its arms run back to the rear plane: posts, not cantilevers, rear-down)
         cradle = box(cx - 5.5, cx + 5.5, y_c, wall_y + 0.1, cz - 6, L.rear_z)
         cradle = cradle.cut(cyl_y(f.hub_r + 0.3, y_c - 1, wall_y, cx, cz)).cut(
             box(cx - f.hub_r - 0.3, cx + f.hub_r + 0.3, y_c - 1, wall_y, cz, L.rear_z + 1))
         b = b.union(cradle)
-        # cassette rotation stop, knob-shaft bearings (bored to the reamed size)
-        b = b.union(self.lip_stop()).union(self.bearing_housings())
+        # cassette rotation stop
+        b = b.union(self.lip_stop())
+        # hinge side: nothing past the hinge line between the original's legs
+        hx = s.hinge_free_half_x
+        b = b.cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60))
+        # knob-shaft bearings (bored to the reamed size)
+        b = b.union(self.bearing_housings())
         for j in self.journals():
             b = b.cut(cyl_x(m.shaft_ream_d / 2, j.x0 - 1, j.x1 + 1, j.y, j.z))
         # near the open ends keep only what the swinging door never meets
-        keep = list(clear.exterior.coords)[:-1]
+        keep = list(Polygon(self.swing_clear_behind(m.door_gap)).exterior.coords)[:-1]
         for end in (-1, 1):
-            zone = box(end * x_ch, end * x_face, -60, 60, s.shell_top_z, 60)
+            zone = box(end * x_ch, end * x_face, -60, 60, m.wall_z0, 60)
             b = b.cut(zone.cut(yz_prism(keep, end * (x_ch - 1), end * (x_face + 1))))
         return b
 
@@ -1212,7 +1337,7 @@ class Insert:
         # as the tube at 45 degrees, so the tube needs no support rear-down
         half = r_b * math.sqrt(0.5)
         tube = cyl_x(r_b, -x_plate, adv.x1, adv.y, adv.z).union(
-            box(-x_plate, adv.x1, self._wall_inner_y(-1, adv.z) - 0.1, adv.y + half,
+            box(-x_plate, adv.x1, self._wall_inner_y(-1, adv.z, adv.x1) - 0.1, adv.y + half,
                 adv.z - m.wall / 2, L.rear_z))
         tube = tube.cut(box(-60, 0, L.takeup_gear_y - m.clearance, 60, -10, 60))
         boss = cyl_x(r_b, rew.x0, x_plate, rew.y, rew.z)
@@ -1222,13 +1347,13 @@ class Insert:
         """Two arms from the -X end plate hold pin E on both sides of the
         detent wheel. The pin goes in from the film side through the second
         arm and stops in a blind hole in the first."""
-        L, s, m = self.L, self.p.shell, self.p.mech
+        L, m = self.L, self.p.mech
         dx, dz = L.detent_c
         y0 = L.gear_y0
         pin_y0, pin_y1 = L.detent_pin_y
-        x_plate = -L.end_inner_x - 0.1                     # overlap into the -X plug
+        x_plate = -L.end_inner_x - 0.1                     # overlap into the -X end plate
         stub = cyl_y(1.6, y0 + 2.9, y0 + 4.5, dx, dz)       # first arm, outboard of the wheel
-        arm1 = box(dx - 1.0, x_plate, y0 + 4.3, y0 + 5.3, max(dz - 1.6, s.shell_top_z + 0.6), dz + 2.6)
+        arm1 = box(dx - 1.0, x_plate, y0 + 4.3, y0 + 5.3, max(dz - 1.6, m.wall_z0 + 0.6), dz + 2.6)
         y_arm2 = (pin_y0, y0 - m.clearance)                # second arm, between wheel and film edge
         arm2 = box(dx, x_plate, *y_arm2, dz - 1.6, dz + 1.6).union(cyl_y(1.6, *y_arm2, dx, dz))
         hole = cyl_y((m.axle_d + m.bore_clear) / 2, pin_y0 - 1, pin_y1, dx, dz)
@@ -1259,11 +1384,11 @@ class Insert:
         z_top = m.cassette_z - math.sqrt(r_c ** 2 - (x0 - m.cassette_x) ** 2)   # shell lowest at x0
         y_shell = f.cassette_half_len + m.clearance
         y_ap = s.aperture_half_y - m.clearance
-        z_r0, z_r1 = s.shell_top_z + m.clearance, s.shell_top_z + m.clearance + 2 * m.wall
+        z_r0, z_r1 = m.wall_z0 + m.clearance, m.wall_z0 + m.clearance + 2 * m.wall
         bar = box(x0, x1, -y_shell, y_shell, m.lip_bar_z0, z_top)
         for sg in (-1, 1):
             bar = bar.union(box(x0, x1, sg * y_shell, sg * y_ap, m.lip_bar_z0, z_r1))      # beside the shell
-            bar = bar.union(box(x0, x1, sg * (y_ap - 1.0), self._wall_inner_y(sg, z_r1) + sg * 0.1,
+            bar = bar.union(box(x0, x1, sg * (y_ap - 1.0), min((self._wall_inner_y(sg, z_r1, x) for x in (x0, x1)), key=abs) + sg * 0.1,
                                 z_r0, z_r1))                                            # risers to the walls
         return bar
 
@@ -1290,40 +1415,74 @@ class Insert:
         return cyl_y(self.L.takeup_full_r, -17.5, 17.5, m.takeup_x, m.takeup_z)
 
     def dummy_shell(self) -> cq.Workplane:
-        """Rails A/B, shell walls up to the shell top, and the rear cover
-        (outside the traced tunnel profile) as one obstacle solid."""
-        s = self.p.shell
+        """The back as one obstacle solid: rails A/B; the frame's end walls
+        (up to ``end_wall_top_z``), the surfaces outside them that the end
+        plates stand on (M2), the strips beside the window (M3) and the
+        frame's long walls; and the door: its tunnel, and its end lips
+        (``door_section``), which continue the end walls above the frame's."""
+        L, s = self.L, self.p.shell
+        lo, hi = L.frame_y
+        z_base = s.end_rest_z - 3.0
+        x_wall = s.wall_x + s.end_wall_t
         r = cq.Workplane("XY")
         for sg in (-1, 1):
             r = r.union(box(sg * (s.inner_rail_x - s.inner_rail_w / 2), sg * (s.inner_rail_x + s.inner_rail_w / 2),
                             -s.rail_half_len, s.rail_half_len, -1.0, 0.0))
             r = r.union(box(sg * (s.outer_rail_x - s.outer_rail_w / 2), sg * (s.outer_rail_x + s.outer_rail_w / 2),
                             -s.rail_half_len, s.rail_half_len, -1.0, s.outer_rail_step))
-            r = r.union(box(sg * s.wall_x, sg * (s.wall_x + 3), -40, 40, -1.0, s.shell_top_z))
-        x_ch = s.cover_end_x - s.cover_end_chamfer_len
-        free = yz_prism(self.tunnel_mid_polygon(0.0), -x_ch, x_ch)
+            r = r.union(box(sg * s.wall_x, sg * x_wall, -45, 45, z_base, s.end_wall_top_z))       # end wall
+            r = r.union(box(sg * x_wall, sg * (L.end_outer_x + 3), -45, 45, z_base, s.end_rest_z))  # M2
+        for y0, y1 in ((lo, -s.aperture_half_y), (s.aperture_half_y, hi)):                         # M3 strips
+            r = r.union(box(-s.wall_x, s.wall_x, y0, y1, z_base, s.strip_z))
+        for y0, y1 in ((lo - 2.0, lo), (hi, hi + 2.0)):                                            # long walls
+            r = r.union(box(-x_wall, x_wall, y0, y1, z_base, s.cover_rim_z))
+        behind, _ = self.door_wall_section()
+        free = yz_prism(list(behind.exterior.coords)[:-1], -s.wall_x, s.wall_x)
         inside = list(self.door_section()[0].exterior.coords)[:-1]
         for sg in (-1, 1):
-            free = free.union(yz_prism(inside, sg * x_ch, sg * (s.cover_end_x + 1)))
-        cover = box(-s.cover_end_x, s.cover_end_x, -45, 45, s.shell_top_z, 46).cut(free)
+            free = free.union(yz_prism(inside, sg * (s.wall_x - 0.01), sg * (s.cover_end_x + 1)))
+        cover = box(-s.cover_end_x, s.cover_end_x, -45, 45, s.cover_rim_z, 46).cut(free)
         return r.union(cover)
 
-    def door_section(self) -> tuple[Polygon, Polygon]:
-        """(inside, sheet): the door's open end in (y, z), closed.
+    def dummy_hinge_space(self) -> cq.Workplane:
+        """The room the door's hinge needs between the original's legs (+Y,
+        past ``Layout.hinge_line_y``), inside the back. Anything there stops
+        the door from closing, as the v1 print's side wall did."""
+        s, L = self.p.shell, self.L
+        hx = s.hinge_free_half_x
+        return box(-hx, hx, L.hinge_line_y, 45, s.end_rest_z, s.cover_floor_z + 3).cut(self.dummy_shell())
 
-        Inside is the traced inside profile, continued straight down to the
-        door's rim (the trace starts just above it). The sheet is one
-        ``cover_t`` thick around it: the open ends are plain sheet, and the
-        bulge of the outer trace lies further along the door.
-        """
+    def _door_trace(self, offset: float) -> Polygon:
+        """The traced inside of the door's open end grown by ``offset``,
+        continued straight down to the door's rim (the trace starts just
+        above it)."""
         s = self.p.shell
-        trace = profile_polygon("cover_inner", 40.0, 0.0)
+        trace = profile_polygon("cover_inner", 40.0, offset)
         z_first = min(z for _, z in trace)
-        ys = [y for y, z in trace if z == z_first]
-        inside = Polygon(trace).union(rect(min(ys), s.cover_rim_z, max(ys), z_first + 0.01))
-        grown = Polygon(profile_polygon("cover_inner", 40.0, s.cover_t)).union(
-            rect(min(ys) - s.cover_t, s.cover_rim_z, max(ys) + s.cover_t, z_first + 0.01))
-        return inside, grown.difference(inside)
+        ys = [y for y, z in trace if abs(z - z_first) < 1e-9]
+        return Polygon(trace).union(rect(min(ys), s.cover_rim_z, max(ys), z_first + 0.01))
+
+    def door_section(self) -> tuple[Polygon, Polygon]:
+        """(inside, lip): the door's open end in (y, z), closed.
+
+        Inside is the opening the end lip leaves: the traced inside of the
+        open end (the tracing follows the lip's inner edge). The lip, the
+        door's 0.7 end wall above the frame's (``end_wall_t``, from
+        ``wall_x`` to ``cover_end_x``), reaches from there out to the door's
+        inside further along (``door_wall_section``).
+        """
+        inside = self._door_trace(0.0)
+        behind, _ = self.door_wall_section()
+        return inside, _areas(behind.difference(inside))
+
+    def door_wall_section(self) -> tuple[Polygon, Polygon]:
+        """(behind, sheet): the door's inside just behind its end lip (the
+        tunnel, or the traced opening where that is wider) and the
+        ``cover_t`` sheet around it, above the rim."""
+        s = self.p.shell
+        behind = Polygon(self.tunnel_mid_polygon(0.0)).union(self._door_trace(0.0))
+        sheet = behind.buffer(s.cover_t, join_style="mitre").difference(behind)
+        return behind, _areas(sheet.intersection(rect(-60, s.cover_rim_z, 60, 60)))
 
     def door_swing(self, sheet: Polygon, side: int, step_deg: float) -> list[Polygon]:
         """The door sheet turned open about the hinge on ``side`` (+1: +Y),
@@ -1340,17 +1499,15 @@ class Insert:
         thickness, so no contact slips between two steps."""
         s = self.p.shell
         yh, zh = s.cover_centre_y + side * s.hinge_y, s.hinge_z
-        reach = max(math.hypot(y - yh, z - zh) for y, z in sheet.exterior.coords)
+        reach = max(math.hypot(y - yh, z - zh) for g in getattr(sheet, "geoms", [sheet])
+                    for y, z in g.exterior.coords)
         return math.degrees(0.8 * s.cover_t / reach)
 
-    @functools.cache  # noqa: B019 - one Insert per Params; the cache is the point
-    def swing_clear_inside(self, gap: float) -> list[tuple[float, float]]:
-        """(y, z) polygon of what may sit inside the door's open ends: the
-        inside, less everywhere the sheet passes while the door swings open
-        (hinge on either side: not yet confirmed), less ``gap``. Something
-        this shape cannot hook under an inward step of the door, as a plain
-        offset of the traced inside would at its chamfer corners."""
-        inside, sheet = self.door_section()
+    def _swing_clear(self, inside: Polygon, sheet: Polygon, gap: float) -> list[tuple[float, float]]:
+        """(y, z) polygon: ``inside`` less everywhere ``sheet`` passes while
+        the door swings open (hinge on either side: not yet confirmed), less
+        ``gap``. Something this shape cannot hook under an inward step of
+        the door, as a plain offset of the inside would at its corners."""
         swept = unary_union([q for side in (1, -1)
                              for q in self.door_swing(sheet, side, self.swing_step_deg(sheet, side))])
         clear = inside.difference(swept).buffer(-gap, join_style="mitre")
@@ -1359,17 +1516,38 @@ class Insert:
         clear = clear.simplify(PROFILE_TOL)
         return [(float(y), float(z)) for y, z in list(clear.exterior.coords)[:-1]]
 
+    @functools.cache  # noqa: B019 - one Insert per Params; the cache is the point
+    def swing_clear_inside(self, gap: float) -> list[tuple[float, float]]:
+        """What may sit in the door's end opening, in the slot's X range:
+        clear of the lip and the sheet (``_swing_clear``). The end plates'
+        core has this shape above the frame's end wall."""
+        inside, lip = self.door_section()
+        _, sheet = self.door_wall_section()
+        return self._swing_clear(inside, _areas(lip.union(sheet)), gap)
+
+    @functools.cache  # noqa: B019 - one Insert per Params; the cache is the point
+    def swing_clear_behind(self, gap: float) -> list[tuple[float, float]]:
+        """What may sit inside the door just behind its end lip: clear of
+        the sheet (``_swing_clear``). Bounds the end plates' inner flange."""
+        behind, sheet = self.door_wall_section()
+        return self._swing_clear(behind, sheet, gap)
+
     def door_end(self) -> cq.Workplane:
-        """The door's last ``plug_depth + 1`` mm at both ends, closed."""
+        """The door's ends, closed: the end lip, and the sheet from just
+        inside the end plates' flange."""
         s, L = self.p.shell, self.L
-        _, sheet = self.door_section()
+        _, lip = self.door_section()
+        _, sheet = self.door_wall_section()
         end = yz_prism(list(sheet.exterior.coords)[:-1], L.end_inner_x - 1.0, s.cover_end_x)
+        for g in getattr(lip, "geoms", [lip]):
+            if g.area > 0.01:
+                end = end.union(yz_prism(list(g.exterior.coords)[:-1], s.wall_x, s.cover_end_x))
         return end.union(end.mirror("YZ"))
 
     def tunnel_mid_polygon(self, inset: float) -> list[tuple[float, float]]:
-        """(y, z) interior of the cover tunnel away from its open ends."""
+        """(y, z) interior of the cover tunnel away from its open ends, from the rim."""
         s, L = self.p.shell, self.L
-        yc, z0, z1 = s.cover_centre_y, s.shell_top_z - 0.5, s.cover_floor_z
+        yc, z0, z1 = s.cover_centre_y, s.cover_rim_z, s.cover_floor_z
         h0, h1 = L.side_wall_y(z0) - inset, L.side_wall_y(z1) - inset
         return [(yc - h0, z0), (yc - h1, z1 - inset), (yc + h1, z1 - inset), (yc + h0, z0)]
 
@@ -1402,21 +1580,21 @@ class Insert:
 
     def rods(self) -> list[Rod]:
         """The five Ø2 steel rods, with where each one is glued."""
-        L, s, m = self.L, self.p.shell, self.p.mech
+        L, m = self.L, self.p.mech
         (rx, rz), (kx, kz), (dx, dz) = L.roller_c, L.capstan_c, L.detent_c
 
-        def wall_out(side: int, z: float) -> float:
+        def wall_out(side: int, z: float, x: float) -> float:
 
-            """Outer face of the side wall on ``side`` at height z."""
-            return s.cover_centre_y + side * (L.side_wall_y(z) - m.clearance)
+            """Outer face of the side wall on ``side`` at (x, z)."""
+            return L.wall_outer_y(side, z, x)
 
         return [
             Rod("A", "idler roller", rx, rz, -L.bracket_y1, L.bracket_y1, "one bracket"),
             Rod("B", "capstan sprocket", kx, kz, -L.bracket_y1, L.gear_y0 + 1.5, "the bracket without the hub"),
             Rod("C", "take-up spool", m.takeup_x, m.takeup_z,
-                wall_out(-1, m.takeup_z), wall_out(+1, m.takeup_z), "one side wall"),
+                wall_out(-1, m.takeup_z, m.takeup_x), wall_out(+1, m.takeup_z, m.takeup_x), "one side wall"),
             Rod("D", "rewind fork", m.cassette_x, m.cassette_z,
-                wall_out(-1, m.cassette_z), L.crown_face_y + 0.5, "the side wall"),
+                wall_out(-1, m.cassette_z, m.cassette_x), L.crown_face_y + 0.5, "the side wall"),
             Rod("E", "detent wheel", dx, dz, *L.detent_pin_y, "the yoke arm on the film side"),
         ]
 
@@ -1448,6 +1626,7 @@ class Insert:
             "DUMMY_cassette": self.dummy_cassette(),
             "DUMMY_takeup_full": self.dummy_takeup_roll(),
             "DUMMY_shell_cover": self.dummy_shell(),
+            "DUMMY_hinge_space": self.dummy_hinge_space(),
         }
 
 
@@ -1822,7 +2001,8 @@ def door_report(ins: Insert, body: cq.Workplane) -> dict:
     The 3D door ends (``Insert.door_end``) are turned open about the hinge
     from closed to ``SWING_MAX_DEG``, in the steps ``swing_step_deg`` gives,
     for the hinge on either side (not yet confirmed). This checks the whole
-    body near the ends, not only the plug that ``swing_clear_inside`` shaped.
+    body near the ends, not only the core and flange that ``swing_clear_inside``
+    and ``swing_clear_behind`` shaped.
     """
     s, L = ins.p.shell, ins.L
     door = ins.door_end()

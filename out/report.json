@@ -17,7 +17,15 @@
       "cover_floor_z": 38.15,
       "cover_floor_z_ends": 36.05,
       "cover_end_chamfer_len": 4.0,
-      "shell_top_z": 9.2,
+      "end_rest_z": -2.0,
+      "end_wall_t": 0.7,
+      "end_wall_top_z": 3.0,
+      "strip_z": -0.8,
+      "strip_w_hinge": 8.3,
+      "strip_w_other": 6.5,
+      "end_block_half_w": 36.4,
+      "roller_inner_y": 22.15,
+      "hinge_free_half_x": 24.0,
       "cover_t": 0.7,
       "hinge_y": 37.5,
       "hinge_z": 9.0,
@@ -49,7 +57,7 @@
       "tooth_clear_b": 0.2,
       "roller_gear_teeth": 12,
       "roller_gear_m": 0.4,
-      "detent_angle_deg": 40.0,
+      "detent_angle_deg": 20.0,
       "plate_half_x": 30.1,
       "plate_half_y": 17.0,
       "plate_notch_x": 28.4,
@@ -74,8 +82,13 @@
       "capstan_hub_r": 1.5,
       "wall": 1.6,
       "end_plate_out": 6.0,
-      "plug_depth": 2.5,
+      "slot_w": 1.0,
+      "slot_depth": 3.0,
+      "flange_t": 1.5,
       "door_gap": 0.25,
+      "end_relief": 0.5,
+      "end_seat_w": 1.5,
+      "wall_z0": 9.2,
       "wall_step": 2.5,
       "wall_joint_h": 8.0,
       "axle_d": 2.0,
@@ -171,6 +184,7 @@
       "unit": "mm",
       "meaning": "shell side walls, interior half-length",
       "used_by": [
+        "advance_shaft",
         "body",
         "capstan_gear",
         "capstan_roller",
@@ -178,6 +192,8 @@
         "detent_wheel",
         "dummies",
         "idler_roller",
+        "knob_advance",
+        "knob_rewind",
         "report",
         "rewind_shaft",
         "rods"
@@ -190,6 +206,8 @@
       "meaning": "C bar to C bar = 42.0",
       "used_by": [
         "body",
+        "dummies",
+        "plate_carrier",
         "report"
       ]
     },
@@ -199,14 +217,10 @@
       "unit": "mm",
       "meaning": "cover tunnel 74.4 long",
       "used_by": [
-        "advance_shaft",
         "body",
         "checks",
         "dummies",
-        "knob_advance",
-        "knob_rewind",
-        "report",
-        "rewind_shaft"
+        "report"
       ]
     },
     {
@@ -248,6 +262,7 @@
       "meaning": "61.0 inside at the rim",
       "used_by": [
         "body",
+        "checks",
         "dummies",
         "plate_carrier",
         "report",
@@ -263,6 +278,7 @@
       "meaning": "58.44 inside at the floor",
       "used_by": [
         "body",
+        "checks",
         "dummies",
         "plate_carrier",
         "report",
@@ -278,6 +294,7 @@
       "meaning": "inside floor, centre",
       "used_by": [
         "body",
+        "checks",
         "dummies",
         "plate_carrier",
         "report",
@@ -303,20 +320,116 @@
       "meaning": "ASSUMED: inner chamfers at the open ends",
       "used_by": [
         "body",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.end_rest_z",
+      "value": -2.0,
+      "unit": "mm",
+      "meaning": "M2: surfaces the end blocks stand on, outside the end walls",
+      "used_by": [
+        "body",
         "dummies",
         "report"
       ]
     },
     {
-      "name": "shell.shell_top_z",
-      "value": 9.2,
+      "name": "shell.end_wall_t",
+      "value": 0.7,
       "unit": "mm",
-      "meaning": "ASSUMED: where the end plates sit on the shell",
+      "meaning": "G5: end wall of the interior (frame wall + door lip), from wall_x out",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "dummies",
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "shell.end_wall_top_z",
+      "value": 3.0,
+      "unit": "mm",
+      "meaning": "G4: top of the frame's end wall (the door lip carries on above it)",
+      "used_by": [
+        "body",
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.strip_z",
+      "value": -0.8,
+      "unit": "mm",
+      "meaning": "M3: strips between the C bars and the frame's long walls",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.strip_w_hinge",
+      "value": 8.3,
+      "unit": "mm",
+      "meaning": "M3: strip width, hinge side (+Y)",
       "used_by": [
         "body",
         "dummies",
         "plate_carrier",
         "report"
+      ]
+    },
+    {
+      "name": "shell.strip_w_other",
+      "value": 6.5,
+      "unit": "mm",
+      "meaning": "M3: strip width, other side",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.end_block_half_w",
+      "value": 36.4,
+      "unit": "mm",
+      "meaning": "original end block, 72.8 wide at the front (caliper)",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.roller_inner_y",
+      "value": 22.15,
+      "unit": "mm",
+      "meaning": "R1-R3: original hinge-side roller's inner edge, from the cover centre",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rods",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "shell.hinge_free_half_x",
+      "value": 24.0,
+      "unit": "mm",
+      "meaning": "ASSUMED (photo): hinge side open between the original's legs, |x| <",
+      "used_by": [
+        "body",
+        "dummies",
+        "plate_carrier",
+        "report",
+        "rods",
+        "takeup_spool"
       ]
     },
     {
@@ -673,9 +786,9 @@
     },
     {
       "name": "mech.detent_angle_deg",
-      "value": 40.0,
+      "value": 20.0,
       "unit": "deg",
-      "meaning": "detent wheel direction from the capstan, +Z towards +X",
+      "meaning": "detent wheel direction from the capstan, +Z towards +X (clear of the hinge)",
       "used_by": [
         "body",
         "checks",
@@ -975,6 +1088,7 @@
         "advance_shaft",
         "body",
         "checks",
+        "dummies",
         "knob_advance",
         "knob_rewind",
         "report",
@@ -982,10 +1096,36 @@
       ]
     },
     {
-      "name": "mech.plug_depth",
-      "value": 2.5,
+      "name": "mech.slot_w",
+      "value": 1.0,
       "unit": "mm",
-      "meaning": "how far the end plate's plug reaches into the door",
+      "meaning": "end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)",
+      "used_by": [
+        "advance_shaft",
+        "body",
+        "checks",
+        "dummies",
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.slot_depth",
+      "value": 3.0,
+      "unit": "mm",
+      "meaning": "G2: how far the end wall reaches into the slot",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.flange_t",
+      "value": 1.5,
+      "unit": "mm",
+      "meaning": "G3: inner flange, inside the end wall",
       "used_by": [
         "body",
         "checks",
@@ -996,15 +1136,41 @@
       "name": "mech.door_gap",
       "value": 0.25,
       "unit": "mm",
-      "meaning": "door end edge to plate face, and door inside to plug",
+      "meaning": "door (and frame) to the core and flange of the end plates",
       "used_by": [
-        "advance_shaft",
         "body",
-        "checks",
-        "knob_advance",
-        "knob_rewind",
-        "report",
-        "rewind_shaft"
+        "report"
+      ]
+    },
+    {
+      "name": "mech.end_relief",
+      "value": 0.5,
+      "unit": "mm",
+      "meaning": "end plate front stands this far off M2, except its seat",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.end_seat_w",
+      "value": 1.5,
+      "unit": "mm",
+      "meaning": "seat: the strip of the end plate front beside the end wall, on M2",
+      "used_by": [
+        "body",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.wall_z0",
+      "value": 9.2,
+      "unit": "mm",
+      "meaning": "side walls and brackets start here, above the door rim (7.85)",
+      "used_by": [
+        "body",
+        "plate_carrier",
+        "report"
       ]
     },
     {
@@ -1252,14 +1418,14 @@
   ],
   "layout": {
     "body_bbox_mm": [
-      -43.45,
-      43.45,
-      -35.14,
-      37.16,
-      0.6,
+      -43.4,
+      43.4,
+      -36.49,
+      37.4,
+      -2.0,
       37.7
     ],
-    "overall_x_mm": 86.9,
+    "overall_x_mm": 86.8,
     "original_overall_x_mm": 91.4,
     "frame_mm": [
       55.8,
@@ -1305,7 +1471,7 @@
     {
       "key": "C",
       "use": "take-up spool",
-      "length_mm": 59.5,
+      "length_mm": 51.5,
       "glue": "one side wall"
     },
     {
@@ -1323,6 +1489,12 @@
   ],
   "checks": {
     "interference": [
+      {
+        "a": "body",
+        "b": "detent_wheel",
+        "volume_mm3": 19.681,
+        "expected": true
+      },
       {
         "a": "pressure_plate",
         "b": "plate_carrier",
@@ -1406,10 +1578,10 @@
         "part": "advance_shaft",
         "ok": true,
         "bore_mm": [
-          -43.45,
+          -43.4,
           -15.8
         ],
-        "bore_length_mm": 27.7,
+        "bore_length_mm": 27.6,
         "gear_overhang_mm": 0.9,
         "radial_play_at_gear_mm": 0.053,
         "limit_mm": 0.15,
@@ -1420,9 +1592,9 @@
         "ok": true,
         "bore_mm": [
           32.99,
-          43.45
+          43.4
         ],
-        "bore_length_mm": 10.5,
+        "bore_length_mm": 10.4,
         "gear_overhang_mm": 7.6,
         "radial_play_at_gear_mm": 0.123,
         "limit_mm": 0.125,
@@ -1451,7 +1623,7 @@
       "ok": true,
       "clear_from_above": true,
       "stop_advance_deg": 3.8,
-      "stop_rewind_deg": 14.5
+      "stop_rewind_deg": 16.9
     },
     "door": {
       "ok": true,
@@ -1459,18 +1631,18 @@
       "hinge": {
         "+Y": {
           "first_contact_deg": null,
-          "steps": 99
+          "steps": 104
         },
         "-Y": {
           "first_contact_deg": null,
-          "steps": 99
+          "steps": 104
         }
       }
     },
     "print": {
       "ok": true,
       "orientation": "rear plane down (+Z down)",
-      "overhang_mm2": 265,
+      "overhang_mm2": 342,
       "limit_mm2": 350.0,
       "faces": [
         {
@@ -1489,33 +1661,33 @@
           ]
         },
         {
-          "area_mm2": 25,
+          "area_mm2": 45,
           "x": [
-            21.1,
-            23.6
+            -37.4,
+            -36.4
           ],
           "y": [
-            19.5,
-            29.4
+            -21.9,
+            23.4
           ],
           "z": [
-            12.7,
-            12.7
+            35.8,
+            35.8
           ]
         },
         {
-          "area_mm2": 21,
+          "area_mm2": 45,
           "x": [
-            -34.7,
-            -26.0
+            36.4,
+            37.4
           ],
           "y": [
-            18.0,
-            20.4
+            -21.9,
+            23.4
           ],
           "z": [
-            13.5,
-            13.5
+            35.8,
+            35.8
           ]
         },
         {
@@ -1536,38 +1708,68 @@
         {
           "area_mm2": 14,
           "x": [
-            -34.7,
-            -23.0
+            -34.9,
+            -29.1
+          ],
+          "y": [
+            18.0,
+            20.4
+          ],
+          "z": [
+            15.2,
+            15.2
+          ]
+        },
+        {
+          "area_mm2": 12,
+          "x": [
+            -34.9,
+            -29.9
+          ],
+          "y": [
+            18.0,
+            20.4
+          ],
+          "z": [
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 12,
+          "x": [
+            -34.9,
+            -29.9
+          ],
+          "y": [
+            -20.4,
+            -18.0
+          ],
+          "z": [
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 11,
+          "x": [
+            -34.9,
+            -26.1
           ],
           "y": [
             22.2,
             23.4
           ],
           "z": [
-            18.1,
-            18.1
+            19.9,
+            19.9
           ]
         },
         {
-          "area_mm2": 11,
+          "area_mm2": 10,
           "x": [
-            -34.7,
-            -29.9
-          ],
-          "y": [
-            18.0,
-            20.4
-          ],
-          "z": [
-            9.7,
-            9.7
-          ]
-        },
-        {
-          "area_mm2": 11,
-          "x": [
-            -34.7,
-            -29.9
+            30.5,
+            34.9
           ],
           "y": [
             -20.4,
@@ -1582,26 +1784,11 @@
           "area_mm2": 10,
           "x": [
             30.5,
-            34.7
+            34.9
           ],
           "y": [
             18.0,
             20.4
-          ],
-          "z": [
-            9.7,
-            9.7
-          ]
-        },
-        {
-          "area_mm2": 10,
-          "x": [
-            30.5,
-            34.7
-          ],
-          "y": [
-            -20.4,
-            -18.0
           ],
           "z": [
             9.7,
@@ -1612,7 +1799,7 @@
           "area_mm2": 10,
           "x": [
             30.7,
-            34.7
+            34.9
           ],
           "y": [
             -27.2,
@@ -1626,8 +1813,8 @@
         {
           "area_mm2": 9,
           "x": [
-            30.7,
-            34.7
+            -34.9,
+            -30.7
           ],
           "y": [
             26.7,
@@ -1641,8 +1828,23 @@
         {
           "area_mm2": 9,
           "x": [
-            -34.7,
-            -30.7
+            37.4,
+            43.4
+          ],
+          "y": [
+            -36.2,
+            -35.2
+          ],
+          "z": [
+            8.0,
+            9.0
+          ]
+        },
+        {
+          "area_mm2": 9,
+          "x": [
+            30.7,
+            34.9
           ],
           "y": [
             26.7,
@@ -1654,18 +1856,18 @@
           ]
         },
         {
-          "area_mm2": 8,
+          "area_mm2": 9,
           "x": [
-            -34.7,
-            -27.0
+            -43.4,
+            -37.4
           ],
           "y": [
-            25.0,
-            26.0
+            -36.2,
+            -35.2
           ],
           "z": [
-            14.5,
-            14.5
+            8.0,
+            9.0
           ]
         }
       ]
