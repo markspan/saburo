@@ -180,6 +180,18 @@ def test_leader_slot_passes_rod_c():
     assert m.takeup_half_len - m.leader_slot_half_len >= 1.5     # end walls hold the core together
 
 
+def test_loading_rule_leaves_frame_one_clean():
+    """The README's loading rule (sprocket back one turn from the click, then
+    the stated clicks) brings fresh film past the fogged run, with a few mm
+    to spare but less than a whole frame wasted, and matches the README."""
+    back, clicks, margin = L.loading
+    assert back == P.mech.sprocket_teeth
+    assert 2.0 <= margin < L.frame_pitch
+    assert (back, clicks) == (4, 2)
+    assert L.fog_run == pytest.approx(75.6, abs=0.1)
+    assert margin == pytest.approx(5.1, abs=0.1)
+
+
 def test_original_frame_profile():
     """The digitised original end frame is about 72 mm wide and reaches
     about 38.5 mm behind the film plane (tracing 2026-11-26)."""

@@ -160,11 +160,32 @@ checks, the dummies or the report say "not on a part".
 * Set the body to multiple exposure, so the crank only cocks the shutter.
 * Cover the shell's wind-gear slot with black tape while this insert is in use
   (the 220 insert's gear normally fills it).
-* Loading: push the film's tongue into the take-up spool's slot (1.2 mm wide,
-  32 mm long, about 9 mm deep, beside the rod, so a straight-cut end fits
-  too), then turn the advance knob: the first turn of film wraps over the
-  slot's mouth and holds it. Turn the slot to face you with the knob first.
-* Advance until the detent clicks once.
+* Loading, with the least film lost:
+  1. Turn the take-up slot to face you with the knob. Cassette in, film in
+     front of the pressure plate and around the roller, tongue into the
+     take-up spool's slot (1.2 mm wide, 32 mm long, about 9 mm deep, beside
+     the rod, so a straight-cut end fits too). Wind one turn: the first turn
+     of film wraps over the slot's mouth and holds it. Keep the film off the
+     sprocket teeth for now.
+  2. Turn the sprocket by hand until it clicks, then back exactly one full
+     turn (4 teeth). Backwards is fine: the V-notch lets the bump out
+     either way.
+  3. Seat both perforation rows on the teeth without turning the sprocket.
+     Put the insert in, close the door.
+  4. Wind 2 clicks (the first after 4 perforations, the second 13 later).
+     The next frame is the first clean one.
+
+  Why: the sprocket and detent wheel only turn with the film, so the click
+  falls wherever the wheel stood when the film went on; left to chance that
+  costs up to one more frame (61.75 mm). Everything outside the cassette is
+  fogged while loading, and fresh film must then travel 75.6 mm (cassette
+  mouth, round the roller, across the window) before a whole frame of it is
+  in the window. Set as above, 2 clicks move it 80.75 mm: 5.1 mm to spare for
+  the few mm the cassette's lips may let fog (`Layout.fog_run`,
+  `Layout.loading`). If the first frame of a test roll shows fog at its
+  edge, turn the sprocket back two turns instead of one.
+* After that, one click = one frame: stop at the click (it is a detent, not
+  a stop; you can wind past it).
 
 ## Still to check (values marked ASSUMED or MEASURE in `saburo.py`)
 

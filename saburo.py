@@ -532,6 +532,38 @@ class Layout:
 
     # spools -------------------------------------------------------------------
     @property
+    def fog_run(self) -> float:
+        """Film length from the cassette mouth to the window's far (-X) edge.
+
+        Everything outside the cassette is fogged while loading; after the
+        door closes, fresh film must travel this far before a whole frame of
+        it lies in the window."""
+        s = self.p.shell
+        edge = -(s.inner_rail_x - s.inner_rail_w / 2)
+        pts, _ = self.film_path(200)
+        run = 0.0
+        for (x0, z0), (x1, z1) in itertools.pairwise(pts):
+            if abs(z1) < 0.5 and x1 <= edge <= x0:           # on the gate run, passing the edge
+                return run + (x0 - edge)
+            run += math.hypot(x1 - x0, z1 - z0)
+        raise ValueError("film path never reaches the window's far edge")
+
+    @property
+    def loading(self) -> tuple[int, int, float]:
+        """(perforations back, clicks, margin mm) for loading with the least
+        film lost. Before the film goes on the sprocket, turn the sprocket to
+        the click and then back one full turn (``sprocket_teeth``
+        perforations): the next click then comes that many perforations
+        after the door closes. Advancing ``clicks`` clicks brings fresh film
+        ``margin`` mm past ``fog_run`` (room for the few mm the cassette's
+        lips may let fog)."""
+        m, f = self.p.mech, self.p.film
+        back = m.sprocket_teeth
+        first = back * f.perf_pitch
+        clicks = 1 + max(0, math.ceil((self.fog_run - first) / self.frame_pitch))
+        return back, clicks, first + (clicks - 1) * self.frame_pitch - self.fog_run
+
+    @property
     def takeup_full_r(self) -> float:
         """Radius of a full roll on the take-up core (film area / pi + core area)."""
         f, m = self.p.film, self.p.mech

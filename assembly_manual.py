@@ -400,10 +400,14 @@ def film_page(pdf, ins, n):
         acc += d
     pg.text(*P(0, -4.5), "emulsion → lens", size=8, ha="center", color="0.3")
     pg.text(*P(0, 44), "lens side ↓      rear ↑", size=8, ha="center", color="0.3")
-    # click pictogram
-    pg.text(W - 20, 30, "→ ✓ click", size=12, ha="right", weight="bold", color=GREEN)
-    pg.text(W / 2, 10, "Cassette in (spool end into the fork first), film in front of the plate, around the roller "
-            "and over the sprocket teeth (both perforation rows), leader into the slot. Wind until it clicks.", size=9, ha="center")
+    # sprocket setting pictogram, under the sprocket
+    kx, _ = ins.L.capstan_c
+    pg.text(*P(kx, -6.5), "click, then ↺ 1 turn", size=11, ha="center", weight="bold", color=GREEN)
+    back, _, _ = ins.L.loading
+    pg.text(W / 2, 14, "Cassette in (spool end into the fork first), film in front of the plate and around the roller, "
+            "tongue into the take-up slot; wind one turn, film still off the sprocket.", size=9, ha="center")
+    pg.text(W / 2, 8, f"Turn the sprocket by hand to the click, then back one full turn ({back} teeth). "
+            f"Seat both perforation rows on the teeth without turning it.", size=9, ha="center")
     pg.save(pdf)
 
 
@@ -429,8 +433,10 @@ def finish_page(pdf, ins, parts, n):
     pg.text(x + 36, 112, "camera: multiple-exposure", size=9)
     pg.text(x, 74, "↻  ✓", size=22, weight="bold", color=GREEN)
     pg.text(x + 36, 78, "one click = one frame", size=9)
-    pg.text(W / 2, 10, "Insert on the rails, end walls in the end-plate slots; close the door: its end lips swing into the slots.",
+    pg.text(W / 2, 14, "Insert on the rails, end walls in the end-plate slots; close the door: its end lips swing into the slots.",
             size=9, ha="center")
+    _, clicks, _ = ins.L.loading
+    pg.text(W / 2, 8, f"Then wind {clicks} clicks: the next frame is the first clean one.", size=9, ha="center")
     pg.save(pdf)
 
 
