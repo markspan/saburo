@@ -2,14 +2,26 @@
 """Fast checks of the Saburo layout and supports: numbers only, no CAD
 booleans, a few seconds. The geometric checks (interference, cassette
 path and stops) run with ``python saburo.py``, which exits 1 on failure."""
+import math
 from dataclasses import replace
 
 import pytest
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-from saburo import (Insert, Layout, Params, _areas, _load_profile, mesh_report, parameter_docs,
-                    parameter_effect, profile_polygon, recorded, support_report)
+from saburo import (
+    Insert,
+    Layout,
+    Params,
+    _areas,
+    _load_profile,
+    mesh_report,
+    parameter_docs,
+    parameter_effect,
+    profile_polygon,
+    recorded,
+    support_report,
+)
 
 P = Params()
 L = Layout(P)
@@ -65,7 +77,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 105
+    assert len(docs) == len({d.name for d in docs}) == 108
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d
@@ -149,6 +161,23 @@ def test_hinge_side_wall_stays_inside_the_hinge_line():
         for z in (P.mech.wall_z0, L.rear_z):
             assert L.wall_outer_y(+1, z, x) <= L.hinge_line_y - P.mech.clearance + 1e-9
     assert L.wall_outer_y(+1, L.rear_z, hx + 1.0) > L.hinge_line_y    # the legs keep the full wall
+
+
+def test_leader_slot_passes_rod_c():
+    """The take-up leader slot is within the ISO 1019 slot widths, misses
+    rod C's bore with a printable wall, and takes the tongue at least 8 mm
+    deep and at least a full tongue wide."""
+    m = P.mech
+    bore_r = (m.axle_d + m.bore_clear) / 2
+    inner = m.leader_slot_offset - m.leader_slot_w / 2
+    outer = m.leader_slot_offset + m.leader_slot_w / 2
+    assert 0.7 <= m.leader_slot_w <= 1.5
+    assert inner - bore_r >= 0.8
+    depth = math.sqrt(m.takeup_core_r ** 2 - m.leader_slot_offset ** 2) + \
+        math.sqrt(m.takeup_core_r ** 2 - outer ** 2) - 1.2
+    assert depth >= 8.0
+    assert 2 * m.leader_slot_half_len >= 30.0
+    assert m.takeup_half_len - m.leader_slot_half_len >= 1.5     # end walls hold the core together
 
 
 def test_original_frame_profile():

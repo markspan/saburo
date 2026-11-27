@@ -71,6 +71,9 @@
       "takeup_z": 17.0,
       "takeup_core_r": 6.0,
       "takeup_half_len": 17.8,
+      "leader_slot_w": 1.2,
+      "leader_slot_half_len": 16.0,
+      "leader_slot_offset": 2.6,
       "miter_m": 0.6,
       "miter_teeth": 12,
       "miter_face": 2.0,
@@ -953,6 +956,33 @@
       ]
     },
     {
+      "name": "mech.leader_slot_w",
+      "value": 1.2,
+      "unit": "mm",
+      "meaning": "take-up leader slot width (ISO 1019 spool slots: 0.7 to 1.5)",
+      "used_by": [
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.leader_slot_half_len",
+      "value": 16.0,
+      "unit": "mm",
+      "meaning": "leader slot runs |y| <= this: any tongue, or a straight-cut end",
+      "used_by": [
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.leader_slot_offset",
+      "value": 2.6,
+      "unit": "mm",
+      "meaning": "leader slot's centre plane from the core axis: passes rod C",
+      "used_by": [
+        "takeup_spool"
+      ]
+    },
+    {
       "name": "mech.miter_m",
       "value": 0.6,
       "unit": "mm",
@@ -1516,7 +1546,7 @@
       {
         "a": "takeup_spool",
         "b": "DUMMY_takeup_full",
-        "volume_mm3": 3687.261,
+        "volume_mm3": 3475.405,
         "expected": true
       },
       {

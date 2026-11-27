@@ -205,6 +205,9 @@ class Mech:
     takeup_z: float = 17.0             # take-up axis height behind the film plane
     takeup_core_r: float = 6.0         # take-up core radius (first turn of film)
     takeup_half_len: float = 17.8      # core half-length along Y (film 35 wide)
+    leader_slot_w: float = 1.2         # take-up leader slot width (ISO 1019 spool slots: 0.7 to 1.5)
+    leader_slot_half_len: float = 16.0 # leader slot runs |y| <= this: any tongue, or a straight-cut end
+    leader_slot_offset: float = 2.6    # leader slot's centre plane from the core axis: passes rod C
     # gears and drive ------------------------------------------------------------
     miter_m: float = 0.6               # advance: 1:1 miter pair, shaft (X) to take-up (Y)
     miter_teeth: int = 12              # teeth on each miter
@@ -1039,12 +1042,21 @@ class Insert:
     def takeup_spool(self) -> cq.Workplane:
         """Take-up core with the leader slot, the take-up miter at its -Y end
         and hubs out to both side walls (axial stops). Runs on rod C.
+
+        The leader slot is a blind cut along a chord of the core, beside rod
+        C rather than through it, so the tongue goes in about 9 mm before it
+        stops; nearly the core's full length, so any tongue fits, or a
+        straight-cut end. Push the tongue in and turn the knob: the first
+        turn of film wraps over the slot's mouth and holds it.
         """
         L, m = self.L, self.p.mech
         tx, tz = m.takeup_x, m.takeup_z
-        hl = m.takeup_half_len
-        core = cyl_y(m.takeup_core_r, -hl, hl, tx, tz)
-        core = core.cut(box(tx - 0.6, tx + 0.6, -11, 11, tz - m.takeup_core_r - 1, tz + 1.5))
+        hl, r = m.takeup_half_len, m.takeup_core_r
+        core = cyl_y(r, -hl, hl, tx, tz)
+        x0, x1 = tx + m.leader_slot_offset - m.leader_slot_w / 2, tx + m.leader_slot_offset + m.leader_slot_w / 2
+        top = tz + math.sqrt(r ** 2 - (x1 - tx) ** 2) - 1.2          # stops 1.2 short of the far side
+        hs = m.leader_slot_half_len
+        core = core.cut(box(x0, x1, -hs, hs, tz - r - 1, top))
         gy = L.takeup_gear_y
         gear = axis_y(miter_gear(m.miter_teeth, m.miter_m, m.miter_face), -1, tx, gy, tz)
         neck = cyl_y(2.4, -hl, gy, tx, tz)

@@ -178,7 +178,8 @@ def part_meta(p: Params) -> dict[str, Meta]:
                              gears=[spur_det]),
         "takeup_spool": Meta("Take-up spool with miter gear", material="PETG",
                              notes=["Runs on Ø2 steel rod through both side walls.",
-                                    "Slot takes the film leader."], gears=[miter]),
+                                    "Leader slot: 1.2 wide, 32 long, ~9 deep, beside the rod. Push the tongue in, "
+                                    "turn the knob: the first turn holds it."], gears=[miter]),
         "advance_shaft": Meta("Advance shaft with miter gear", material="PETG or resin",
                               notes=["D-flat end takes the advance knob. Print standing.",
                                      "Runs in the reamed Ø4.1 bore of the end plate and tube; "

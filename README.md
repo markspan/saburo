@@ -160,6 +160,10 @@ checks, the dummies or the report say "not on a part".
 * Set the body to multiple exposure, so the crank only cocks the shutter.
 * Cover the shell's wind-gear slot with black tape while this insert is in use
   (the 220 insert's gear normally fills it).
+* Loading: push the film's tongue into the take-up spool's slot (1.2 mm wide,
+  32 mm long, about 9 mm deep, beside the rod, so a straight-cut end fits
+  too), then turn the advance knob: the first turn of film wraps over the
+  slot's mouth and holds it. Turn the slot to face you with the knob first.
 * Advance until the detent clicks once.
 
 ## Still to check (values marked ASSUMED or MEASURE in `saburo.py`)
