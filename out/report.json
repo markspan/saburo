@@ -1902,6 +1902,182 @@
         }
       ]
     },
+    "print_poses": {
+      "body": {
+        "up": "-Z",
+        "overhang_mm2": 342,
+        "bed_mm2": 1302.2,
+        "height_mm": 39.7,
+        "ok": true
+      },
+      "pressure_plate": {
+        "up": "+Z",
+        "overhang_mm2": 298,
+        "bed_mm2": 2033.0,
+        "height_mm": 10.9,
+        "ok": true
+      },
+      "plate_carrier": {
+        "up": "+Z",
+        "overhang_mm2": 2,
+        "bed_mm2": 275.6,
+        "height_mm": 5.2,
+        "ok": true
+      },
+      "plate_retainer": {
+        "up": "+Z",
+        "overhang_mm2": 0,
+        "bed_mm2": 156.8,
+        "height_mm": 1.0,
+        "ok": true
+      },
+      "capstan_roller": {
+        "up": "+Y",
+        "overhang_mm2": 8,
+        "bed_mm2": 23.9,
+        "height_mm": 39.9,
+        "ok": true
+      },
+      "capstan_gear": {
+        "up": "+Y",
+        "overhang_mm2": 0,
+        "bed_mm2": 9.3,
+        "height_mm": 1.5,
+        "ok": true
+      },
+      "idler_roller": {
+        "up": "+Y",
+        "overhang_mm2": 0,
+        "bed_mm2": 24.6,
+        "height_mm": 35.4,
+        "ok": true
+      },
+      "detent_wheel": {
+        "up": "+Y",
+        "overhang_mm2": 0,
+        "bed_mm2": 183.8,
+        "height_mm": 2.7,
+        "ok": true
+      },
+      "takeup_spool": {
+        "up": "-Y",
+        "overhang_mm2": 31,
+        "bed_mm2": 27.8,
+        "height_mm": 47.9,
+        "ok": true
+      },
+      "advance_shaft": {
+        "up": "-X",
+        "overhang_mm2": 6,
+        "bed_mm2": 13.9,
+        "height_mm": 34.2,
+        "ok": true
+      },
+      "rewind_fork": {
+        "up": "+Y",
+        "overhang_mm2": 167,
+        "bed_mm2": 6.5,
+        "height_mm": 4.5,
+        "ok": true
+      },
+      "rewind_shaft": {
+        "up": "+X",
+        "overhang_mm2": 9,
+        "bed_mm2": 11.2,
+        "height_mm": 24.2,
+        "ok": true
+      },
+      "knob_advance": {
+        "up": "+X",
+        "overhang_mm2": 12,
+        "bed_mm2": 120.7,
+        "height_mm": 5.1,
+        "ok": true
+      },
+      "knob_rewind": {
+        "up": "-X",
+        "overhang_mm2": 0,
+        "bed_mm2": 120.7,
+        "height_mm": 5.0,
+        "ok": true
+      },
+      "fork_test": {
+        "up": "+Z",
+        "overhang_mm2": 0,
+        "bed_mm2": 78.5,
+        "height_mm": 4.5,
+        "ok": true
+      }
+    },
+    "print_plate": {
+      "bed_mm": [
+        220.0,
+        220.0
+      ],
+      "file": "saburo_plate.stl",
+      "centres": {
+        "body": [
+          -55.8,
+          -10.5
+        ],
+        "pressure_plate": [
+          35.7,
+          -30.5
+        ],
+        "plate_carrier": [
+          -3.4,
+          -23.1
+        ],
+        "plate_retainer": [
+          74.3,
+          -30.5
+        ],
+        "capstan_roller": [
+          10.9,
+          35.4
+        ],
+        "capstan_gear": [
+          34.7,
+          35.2
+        ],
+        "idler_roller": [
+          22.9,
+          35.4
+        ],
+        "detent_wheel": [
+          91.0,
+          -39.3
+        ],
+        "takeup_spool": [
+          -34.3,
+          38.4
+        ],
+        "advance_shaft": [
+          -2.2,
+          36.5
+        ],
+        "rewind_fork": [
+          -91.7,
+          39.9
+        ],
+        "rewind_shaft": [
+          45.9,
+          34.8
+        ],
+        "knob_advance": [
+          -71.7,
+          38.9
+        ],
+        "knob_rewind": [
+          -52.7,
+          38.9
+        ],
+        "fork_test": [
+          -17.3,
+          37.4
+        ]
+      }
+    },
     "pieces": {
       "body": 1,
       "pressure_plate": 1,

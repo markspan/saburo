@@ -73,8 +73,13 @@ plate rotation, rods) in a couple of seconds.
 * `measurements.md`: every measured value and how it was taken.
 * `out/saburo_assembly.step`: the assembly, with the steel rods, dummy
   cassette, full take-up roll and shell/cover obstacle.
-* `out/stl/*.stl`: printable parts in assembly coordinates (re-orient in the
-  slicer), including `fork_test.stl`.
+* `out/stl/*.stl`: printable parts, each already turned to its print pose and
+  set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
+  Includes `fork_test.stl`. The STEP assembly keeps every part in place.
+* `out/saburo_plate.stl`: all fifteen parts in one file, laid out on one
+  220 x 220 mm bed (6 mm apart, room for a brim), centred on the bed's
+  middle: load it as one object and slice. Most slicers can split it into
+  objects ("split to objects") to give the body its own settings.
 * `out/report.json`: parameters (with what reads each one), layout, rods and
   every check (interference, gear meshes, supports, cassette path and stops,
   door swing, one solid per part, body overhang when printed, unused parameters).
@@ -93,7 +98,7 @@ the model, so its output can never disagree with it.
 
 | Command | Writes | Time |
 |---|---|---|
-| `python saburo.py` | `out/stl/`, `out/saburo_assembly.step`, `out/report.json`; exit status 1 if a check fails | ~20 s |
+| `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembly.step`, `out/report.json`; exit status 1 if a check fails | ~20 s |
 | `python -m pytest tests` | nothing: fast numeric checks | ~3 s |
 | `python render.py` | `out/preview_*.png` | ~15 s |
 | `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~225 builds) on all cores | ~4 min on 2 cores |
@@ -149,10 +154,24 @@ checks, the dummies or the report say "not on a part".
   plate needed support filling the whole inside.
   `out/preview_print.png` shows where; `python saburo.py` fails if a change
   adds more than 350 mm².
-* Knob shafts standing. Ream both knob-shaft bearings with a 4.1 mm drill from
-  the outside: the bore fit sets the gear play.
-* Pressure plate: face-down on a smooth bed; the bows are arches and need no
-  support. The face must be flat to within ~0.05 mm.
+* Every STL comes in its print pose (`PRINT_POSE` in `saburo.py`; `python
+  saburo.py` lists each with its flat area on the bed and what overhangs):
+  flat parts flat, round parts standing on an end, the pressure plate's
+  film face on the bed. Support where listed here, nowhere else:
+
+| Part | Pose | Support |
+|---|---|---|
+| body | rear plane down | lip stop bar, yoke arms, bracket tips, slot bridges (above) |
+| pressure plate | film face down | under the two bows (shallow arches, 45 mm span) |
+| rewind fork | standing on its hub, teeth and tines up | under the crown's plain back (0.8 mm up) |
+| take-up spool | standing on the +Y hub (a 48 deg cone), miter on top | none: a 1.8 mm ledge under the miter and a 1.2 mm bridge at the slot's end |
+| others | as written | none |
+
+* The rollers, shafts and take-up spool stand 24 to 48 mm tall on 11 to
+  28 mm²: print them with a brim.
+* Ream both knob-shaft bearings with a 4.1 mm drill from the outside: the
+  bore fit sets the gear play.
+* Pressure plate: the face must be flat to within ~0.05 mm; use a smooth bed.
 * Print `fork_test.stl` first and try it in a real cassette (see below).
 
 ## Using it

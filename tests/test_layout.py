@@ -2,6 +2,7 @@
 """Fast checks of the Saburo layout and supports: numbers only, no CAD
 booleans, a few seconds. The geometric checks (interference, cassette
 path and stops) run with ``python saburo.py``, which exits 1 on failure."""
+import itertools
 import math
 from dataclasses import replace
 
@@ -190,6 +191,33 @@ def test_loading_rule_leaves_frame_one_clean():
     assert (back, clicks) == (4, 2)
     assert L.fog_run == pytest.approx(75.6, abs=0.1)
     assert margin == pytest.approx(5.1, abs=0.1)
+
+
+def test_every_part_has_a_print_pose():
+    """Every printed part has a pose to go on the bed in (STLs are written
+    in it), and every pose is one of the six axis directions."""
+    from saburo import PRINT_POSE, PRINT_POSES
+    assert set(PRINT_POSE) == set(Insert(P).part_builders())
+    assert set(PRINT_POSE.values()) <= set(PRINT_POSES)
+
+
+def test_pack_plate_keeps_parts_apart_and_on_the_bed():
+    """The plate packer leaves the gap between parts and from the edges,
+    and refuses what does not fit."""
+    from saburo import PRINT_GAP, pack_plate
+    sizes = {"a": (90, 75), "b": (60, 35), "c": (16, 16), "d": (12, 12), "e": (50, 6)}
+    pos = pack_plate(sizes, (220, 220), PRINT_GAP)
+    for n, (x, y) in pos.items():
+        w, d = sizes[n]
+        assert x >= PRINT_GAP and y >= PRINT_GAP and x + w + PRINT_GAP <= 220 and y + d + PRINT_GAP <= 220
+    for a, b in itertools.combinations(pos, 2):
+        (ax, ay), (bx, by) = pos[a], pos[b]
+        (aw, ad), (bw, bd) = sizes[a], sizes[b]
+        apart_x = ax + aw + PRINT_GAP <= bx + 1e-9 or bx + bw + PRINT_GAP <= ax + 1e-9
+        apart_y = ay + ad + PRINT_GAP <= by + 1e-9 or by + bd + PRINT_GAP <= ay + 1e-9
+        assert apart_x or apart_y
+    with pytest.raises(ValueError):
+        pack_plate({"big": (230, 10)}, (220, 220), PRINT_GAP)
 
 
 def test_original_frame_profile():

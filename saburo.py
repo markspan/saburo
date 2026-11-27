@@ -832,6 +832,18 @@ def crown_gear(teeth: int, module: float, r_in: float, r_out: float,
     return disc
 
 
+def without_voids(wp: cq.Workplane) -> cq.Workplane:
+    """The solid with any closed cavity filled: only its outer shell kept.
+    The booleans can leave a sealed sliver of air inside (the body had a
+    0.2 mm one by the -X end plate); a slicer would print its walls."""
+    solid = wp.val()
+    shells = solid.Shells()
+    if len(shells) <= 1:
+        return wp
+    outer = max(shells, key=lambda sh: sh.BoundingBox().DiagonalLength)
+    return cq.Workplane("XY").add(cq.Solid.makeSolid(outer))
+
+
 def cyl_y(r: float, y0: float, y1: float, x: float, z: float) -> cq.Workplane:
 
 
@@ -1080,6 +1092,9 @@ class Insert:
         stops; nearly the core's full length, so any tongue fits, or a
         straight-cut end. Push the tongue in and turn the knob: the first
         turn of film wraps over the slot's mouth and holds it.
+
+        The +Y hub is a 48 degree cone from the core, so the spool prints
+        standing on that hub's end with nothing overhanging (``PRINT_POSE``).
         """
         L, m = self.L, self.p.mech
         tx, tz = m.takeup_x, m.takeup_z
@@ -1093,7 +1108,8 @@ class Insert:
         gear = axis_y(miter_gear(m.miter_teeth, m.miter_m, m.miter_face), -1, tx, gy, tz)
         neck = cyl_y(2.4, -hl, gy, tx, tz)
         inner_pos = self._wall_inner_y(+1, tz, tx) - m.clearance
-        hub_pos = cyl_y(2.4, hl, inner_pos, tx, tz)
+        hub_pos = cq.Workplane("XY").add(cq.Solid.makeCone(   # 48 deg off the bed: no support
+            r, r - 0.9 * (inner_pos - hl), inner_pos - hl, cq.Vector(tx, hl, tz), cq.Vector(0, 1, 0)))
         hub_neg = cyl_y(1.6, gy - L.miter_h, self._wall_inner_y(-1, tz, tx) + m.clearance, tx, tz)
         s = core.union(gear).union(neck).union(hub_pos).union(hub_neg)
         return s.cut(cyl_y((m.axle_d + m.bore_clear) / 2, -45, 45, tx, tz))
@@ -1353,7 +1369,7 @@ class Insert:
         for end in (-1, 1):
             zone = box(end * x_ch, end * x_face, -60, 60, m.wall_z0, 60)
             b = b.cut(zone.cut(yz_prism(keep, end * (x_ch - 1), end * (x_face + 1))))
-        return b
+        return without_voids(b)
 
     # ---- supports -------------------------------------------------------------------
     def journals(self) -> list[Journal]:
@@ -1995,15 +2011,16 @@ def support_report(p: Params) -> list[dict]:
     return out
 
 
-def print_overhangs(solid: cq.Shape) -> list[tuple[cq.Face, np.ndarray]]:
-    """Faces of ``solid`` that need support when it prints with ``PRINT_UP``
-    up, each with its overhanging triangles ((n, 3, 3) array, mm).
+def print_overhangs(solid: cq.Shape, up_dir: tuple[float, float, float] = PRINT_UP) -> list[tuple[cq.Face, np.ndarray]]:
+    """Faces of ``solid`` that need support when it prints with ``up_dir``
+    (default ``PRINT_UP``, the body's) up, each with its overhanging
+    triangles ((n, 3, 3) array, mm).
 
     A triangle overhangs when it looks down more steeply than 45 degrees
     and is not on the bed. Round holes and bosses up to ``PRINT_ARCH_R``
     arch over on their own and are left out.
     """
-    up = np.array(PRINT_UP)
+    up = np.array(up_dir)
     bed = min(np.dot(up, v.toTuple()) for v in solid.Vertices())
     out = []
     for face in solid.Faces():
@@ -2014,11 +2031,117 @@ def print_overhangs(solid: cq.Shape) -> list[tuple[cq.Face, np.ndarray]]:
             continue
         tri = np.array([v.toTuple() for v in verts])[np.array(tris)]
         cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-        steep = cross @ up < -math.cos(math.radians(45)) * np.linalg.norm(cross, axis=1) - 1e-9
+        # 45 degrees exactly (a cone made to print) still counts as printable
+        steep = cross @ up < -(math.cos(math.radians(45)) + 1e-3) * np.linalg.norm(cross, axis=1)
         above = tri.mean(axis=1) @ up > bed + 0.2
         if (steep & above).any():
             out.append((face, tri[steep & above]))
     return out
+
+
+# Print poses: which assembly direction points up on the printer, and the
+# rotation that brings it to +Z (axis, degrees).
+PRINT_POSES: dict[str, tuple[tuple[float, float, float], tuple[tuple[int, int, int], float] | None]] = {
+    "+Z": ((0, 0, 1), None),
+    "-Z": ((0, 0, -1), ((1, 0, 0), 180.0)),
+    "+X": ((1, 0, 0), ((0, 1, 0), -90.0)),
+    "-X": ((-1, 0, 0), ((0, 1, 0), 90.0)),
+    "+Y": ((0, 1, 0), ((1, 0, 0), 90.0)),
+    "-Y": ((0, -1, 0), ((1, 0, 0), -90.0)),
+}
+
+
+def _tri_area(tri: np.ndarray) -> float:
+    """Total area of an (n, 3, 3) triangle array."""
+    return float(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum() / 2)
+
+
+# How each part goes on the printer: the assembly direction that points up
+# (``PRINT_POSES``). Flat faces down, round parts standing on an end, and
+# where a part has a face that must be smooth, that face on the bed.
+PRINT_POSE: dict[str, str] = {
+    "body": "-Z",            # rear plane down (PRINT_UP); see print_report
+    "pressure_plate": "+Z",  # film face down on a smooth bed: flattest; the bows arch over
+    "plate_carrier": "+Z",   # flat bottom down, tabs up
+    "plate_retainer": "+Z",  # flat
+    "capstan_roller": "+Y",  # standing, sprocket end down
+    "capstan_gear": "+Y",    # flat face down
+    "idler_roller": "+Y",    # standing
+    "detent_wheel": "+Y",    # gear face down, notched disc on top
+    "takeup_spool": "-Y",    # standing on the +Y hub (a 48 degree cone from the core)
+    "advance_shaft": "-X",   # standing on the miter's back face
+    "rewind_fork": "+Y",     # on its hub, crown teeth and tines up; support under the disc's plain back
+    "rewind_shaft": "+X",    # standing on the pinion end
+    "knob_advance": "+X",    # flat face down
+    "knob_rewind": "-X",     # flat face down
+    "fork_test": "+Z",       # base down
+}
+PRINT_BED_MIN = 5.0          # mm2: least flat area on the bed for a part to stand
+
+
+PRINT_BED = (220.0, 220.0)   # mm: ASSUMED printer bed (X, Y), the smallest common size; the plate must fit
+PRINT_GAP = 6.0              # mm between parts on the plate: room for a brim
+
+
+def pack_plate(sizes: dict[str, tuple[float, float]], bed: tuple[float, float] = PRINT_BED,
+               gap: float = PRINT_GAP) -> dict[str, tuple[float, float]]:
+    """Shelf packing: lower-left corner (x, y) on the bed for each footprint
+    (w, d), largest first, rows filled left to right, ``gap`` between parts
+    and from the bed's edges. Raises ValueError if they do not fit."""
+    order = sorted(sizes, key=lambda n: (-sizes[n][1], -sizes[n][0]))
+    out: dict[str, tuple[float, float]] = {}
+    x, y, row_d = gap, gap, 0.0
+    for name in order:
+        w, d = sizes[name]
+        if x + w + gap > bed[0]:                       # next row
+            x, y, row_d = gap, y + row_d + gap, 0.0
+        if x + w + gap > bed[0] or y + d + gap > bed[1]:
+            raise ValueError(f"{name} ({w:.0f} x {d:.0f} mm) does not fit on the {bed[0]:g} x {bed[1]:g} bed")
+        out[name] = (x, y)
+        x, row_d = x + w + gap, max(row_d, d)
+    return out
+
+
+def print_plate(parts: dict[str, cq.Workplane]) -> tuple[cq.Workplane, dict]:
+    """All parts in their print poses (``on_bed``) laid out on one bed
+    (``pack_plate``), as one compound for a single STL, centred on the bed.
+    Returns it with each part's centre on the plate."""
+    placed = {name: on_bed(wp, PRINT_POSE[name]).val() for name, wp in parts.items()}
+    sizes = {n: (sh.BoundingBox().xlen, sh.BoundingBox().ylen) for n, sh in placed.items()}
+    corners = pack_plate(sizes)
+    used_x = max(corners[n][0] + sizes[n][0] for n in sizes)        # the packed area, centred on the bed
+    used_y = max(corners[n][1] + sizes[n][1] for n in sizes)
+    ox, oy = -(used_x + PRINT_GAP) / 2, -(used_y + PRINT_GAP) / 2
+    shapes, centres = [], {}
+    for name, sh in placed.items():
+        bb = sh.BoundingBox()
+        dx, dy = corners[name][0] - bb.xmin + ox, corners[name][1] - bb.ymin + oy
+        shapes.append(sh.translate(cq.Vector(dx, dy, 0)))
+        centres[name] = (round(bb.center.x + dx, 1), round(bb.center.y + dy, 1))
+    return cq.Workplane("XY").add(cq.Compound.makeCompound(shapes)), centres
+
+
+def on_bed_report(wp: cq.Workplane, pose: str) -> dict:
+    """A part in its print pose (``on_bed``): overhang that needs support
+    (``print_overhangs``), flat area on the bed and height."""
+    placed = on_bed(wp, pose).val()
+    overhang = sum(_tri_area(tri) for _, tri in print_overhangs(placed, (0.0, 0.0, 1.0)))
+    contact = sum(f.Area() for f in placed.Faces()
+                  if f.geomType() == "PLANE" and f.normalAt().z < -0.999 and abs(f.Center().z) < 0.01)
+    bb = placed.BoundingBox()
+    return {"up": pose, "overhang_mm2": round(overhang), "bed_mm2": round(contact, 1),
+            "height_mm": round(bb.zlen, 1), "ok": contact >= PRINT_BED_MIN}
+
+
+def on_bed(wp: cq.Workplane, pose: str) -> cq.Workplane:
+    """The part turned to ``pose`` and set on the printer's bed: up is +Z,
+    the lowest point at z = 0, centred on x = y = 0. STLs are written so,
+    ready to slice."""
+    rot = PRINT_POSES[pose][1]
+    shape = wp.val() if rot is None else wp.val().rotate((0, 0, 0), rot[0], rot[1])
+    bb = shape.BoundingBox()
+    return cq.Workplane("XY").add(shape.translate(cq.Vector(-(bb.xmin + bb.xmax) / 2, -(bb.ymin + bb.ymax) / 2,
+                                                            -bb.zmin)))
 
 
 def print_report(body: cq.Workplane) -> dict:
@@ -2151,8 +2274,11 @@ def export_all(out: Path, p: Params = V1) -> dict:
     parts = {name: run(name, lambda ins, n=name: ins.part_builders()[n]()) for name in Insert(p).part_builders()}
     rods = run("rods", lambda ins: ins.hardware())
     dummies = run("dummies", lambda ins: ins.dummies())
-    for name, wp in parts.items():
-        cq.exporters.export(wp, str(out / "stl" / f"{name}.stl"), tolerance=0.01, angularTolerance=0.1)
+    for name, wp in parts.items():   # each in its print pose, on the bed: ready to slice
+        cq.exporters.export(on_bed(wp, PRINT_POSE[name]), str(out / "stl" / f"{name}.stl"),
+                            tolerance=0.01, angularTolerance=0.1)
+    plate, plate_centres = print_plate(parts)   # and all of them on one bed, in one file
+    cq.exporters.export(plate, str(out / "saburo_plate.stl"), tolerance=0.01, angularTolerance=0.1)
     assy = cq.Assembly(name="saburo")
     for name, wp in parts.items():
         col = (0.25, 0.25, 0.28) if name == "body" else (0.85, 0.55, 0.15)
@@ -2171,6 +2297,8 @@ def export_all(out: Path, p: Params = V1) -> dict:
         "cassette": run("checks", lambda ins: cassette_report(ins, parts["body"])),
         "door": run("checks", lambda ins: door_report(ins, parts["body"])),
         "print": print_report(parts["body"]),
+        "print_poses": {name: on_bed_report(wp, PRINT_POSE[name]) for name, wp in parts.items()},
+        "print_plate": {"bed_mm": list(PRINT_BED), "file": "saburo_plate.stl", "centres": plate_centres},
         # a part that falls apart in pieces prints as loose pieces
         "pieces": {name: len(wp.val().Solids()) for name, wp in parts.items()},
     }
@@ -2197,6 +2325,7 @@ def failures(report: dict) -> list[str]:
     bad += [] if c["cassette"]["ok"] else ["cassette"]
     bad += [] if c["door"]["ok"] else ["door swing"]
     bad += [] if c["print"]["ok"] else ["body overhang"]
+    bad += [f"{name} has no flat face on the bed" for name, r in c["print_poses"].items() if not r["ok"]]
     bad += [f"{name} is {n} separate pieces" for name, n in c["pieces"].items() if n != 1]
     bad += [f"parameter {name} is read by nothing" for name in c["unused_parameters"]]
     return bad
@@ -2218,6 +2347,11 @@ def main() -> int:
         print(f"  {'ok ' if r['ok'] else '!! '}" + ", ".join(f"{k}={v}" for k, v in r.items() if k != "ok"))
     print(f"\nCassette: {c['cassette']}")
     print(f"Door swing: {c['door']}")
+    print("\nPrint poses (STLs are written so, on the bed):")
+    for name, r in c["print_poses"].items():
+        print(f"  {'ok ' if r['ok'] else '!! '}{name:<16} up {r['up']}  bed {r['bed_mm2']:7.1f} mm2  "
+              f"overhang {r['overhang_mm2']:4d} mm2  height {r['height_mm']:5.1f} mm")
+    print(f"All parts on one {PRINT_BED[0]:g} x {PRINT_BED[1]:g} mm bed: out/saburo_plate.stl")
     print(f"Body print, {c['print']['orientation']}: {c['print']['overhang_mm2']} mm2 to support "
           f"(limit {c['print']['limit_mm2']:g})")
     print(f"Pieces per part: {'all one solid' if set(c['pieces'].values()) == {1} else c['pieces']}")

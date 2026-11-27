@@ -82,6 +82,10 @@ TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are bl
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
 TXT = 7.0                              # points (~2.5 mm)
+ORD_MAX = 12                           # ordinate dimensions per view axis, at most
+ORD_MERGE = 0.3                        # positions closer than this (mm) get one ordinate
+ORD_MIN_AREA = 0.5                     # planar faces smaller than this (mm²) get none
+ORD_GAP = 2.3                          # ordinate labels at least this far apart on the page, mm
 
 # Views: (name, direction from the part towards the eye, screen-x direction).
 # Verified with an asymmetric test body: no view is mirrored.
@@ -174,7 +178,9 @@ def part_meta(p: Params) -> dict[str, Meta]:
         "idler_roller": Meta("Idler roller (supply side U-turn)", material="PETG or resin",
                              notes=["Runs on Ø2 steel rod."]),
         "detent_wheel": Meta("Detent wheel (one notch = one frame)", material="PETG or resin",
-                             notes=["Runs on pin E (Ø2 steel), held by the yoke on both sides."],
+                             notes=["Runs on pin E (Ø2 steel), held by the yoke on both sides.",
+                                    ("Notch: V in the disc's rim, 0.8 deep, 1.1 wide at the rim; the pawl bump "
+                                     "drops into it once per turn (one frame).")],
                              gears=[spur_det]),
         "takeup_spool": Meta("Take-up spool with miter gear", material="PETG",
                              notes=["Runs on Ø2 steel rod through both side walls.",
@@ -321,6 +327,61 @@ def cylinders(shape: cq.Shape) -> list[Cyl]:
     return grouped
 
 
+def view_axes(view_dir, x_dir) -> tuple[tuple, tuple]:
+    """The 3D directions of a view's page-right and page-up axes."""
+    z, x = view_dir, x_dir
+    y = (z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0])
+    return x, y
+
+
+def stations(shape: cq.Shape, axis, cyls: list[Cyl], end_on: int, limit: int = ORD_MAX) -> list[float]:
+    """Positions along ``axis`` (a signed unit 3-vector) worth an ordinate
+    dimension: the part's two extremes, the centres of the cylinders seen
+    end-on in this view (``end_on``: their axis index), and the planar faces
+    square to ``axis``, largest first, up to ``limit`` in all. Positions
+    closer than ``ORD_MERGE`` count as one."""
+    def dot(p) -> float:
+        return sum(a * b for a, b in zip(p, axis, strict=True))
+
+    bb = shape.BoundingBox()
+    corners = [dot(c) for c in ((bb.xmin, bb.ymin, bb.zmin), (bb.xmax, bb.ymax, bb.zmax))]
+    must = [min(corners), max(corners)] + [dot(c.centre) for c in cyls if c.axis.index(1) == end_on]
+    faces = []
+    for f in shape.Faces():
+        if f.geomType() != "PLANE":
+            continue
+        n = f.normalAt()
+        if abs(n.x * axis[0] + n.y * axis[1] + n.z * axis[2]) > 0.999:
+            c = f.Center()
+            faces.append((f.Area(), dot((c.x, c.y, c.z))))
+    out: list[float] = []
+
+    def add(u: float) -> None:
+        if all(abs(u - q) >= ORD_MERGE for q in out):
+            out.append(u)
+
+    for u in must:
+        add(u)
+    for area, u in sorted(faces, reverse=True):
+        if len(out) >= limit or area < ORD_MIN_AREA:
+            break
+        add(u)
+    return sorted(out)
+
+
+def spread(xs: list[float], gap: float) -> list[float]:
+    """Label positions for sorted ``xs``: as close to each as possible, at
+    least ``gap`` apart (forward pass, then pulled back towards the marks)."""
+    out: list[float] = []
+    for x in xs:
+        out.append(max(x, out[-1] + gap) if out else x)
+    shift = (sum(out) - sum(xs)) / max(len(xs), 1)       # centre the clusters on their marks
+    out = [o - shift for o in out]
+    for i in range(1, len(out)):                         # keep the gap after centring
+        out[i] = max(out[i], out[i - 1] + gap)
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Sheet drawing primitives (page coordinates in mm)
 # --------------------------------------------------------------------------- #
@@ -378,6 +439,23 @@ class Sheet:
         self.arrow((x_dim, y0), (x_dim, ym))
         self.arrow((x_dim, y1), (x_dim, ym))
         self.text(x_dim - 0.8, ym, f"{value:.2f}", ha="right", va="center", rot=90)
+
+    def ordinates_h(self, xs: list[float], values: list[float], y_obj: float, y_row: float) -> float:
+        """Ordinate dimensions along page x above a view: a tick on the
+        row at each mark, a jogged leader to its label, the value from the
+        datum. Returns the y of the labels' top."""
+        labels = spread(xs, ORD_GAP)
+        for x, xl, v in zip(xs, labels, values, strict=True):
+            self.line([(x, y_obj), (x, y_row), (xl, y_row + 1.6), (xl, y_row + 2.0)], lw=LW_THIN, color="0.25")
+            self.text(xl, y_row + 2.3, f"{v:.2f}", size=TXT - 2, ha="center", va="bottom", rot=90)
+        return y_row + 2.3 + 6.0
+
+    def ordinates_v(self, ys: list[float], values: list[float], x_obj: float, x_row: float) -> None:
+        """Ordinate dimensions along page y to the right of a view."""
+        labels = spread(ys, ORD_GAP)
+        for y, yl, v in zip(ys, labels, values, strict=True):
+            self.line([(x_obj, y), (x_row, y), (x_row + 1.6, yl), (x_row + 2.0, yl)], lw=LW_THIN, color="0.25")
+            self.text(x_row + 2.3, yl, f"{v:.2f}", size=TXT - 2, ha="left", va="center")
 
     def table(self, x, y_top, title, rows, col_w=(48, 62), row_h=4.6, size=TXT - 0.5):
         """Titled table with one ruled line per row; every row has one cell
@@ -613,16 +691,35 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         x1, y1 = P((ext[1], ext[3]))
         sh.dim_h(x0, x1, y0, y0 - 8, ext[1] - ext[0])
         sh.dim_v(y0, y1, x0, x0 - 8, ext[3] - ext[2])
-        sh.text((x0 + x1) / 2, y1 + 6, vname, ha="center", weight="bold")
-        # label cylindrical features seen end-on in this view
+        # ordinate dimensions from the datum: faces square to each view axis
+        # and the centres of the bores and bosses seen end-on
         k = [abs(c) for c in vdir].index(1)
+        du, dv = to_view(datum, vdir, xdir)
+        ax_h, ax_v = view_axes(vdir, xdir)
+        us = stations(shape, ax_h, cyls, k)
+        vs = stations(shape, ax_v, cyls, k)
+        y_top = sh.ordinates_h([P((u, 0))[0] for u in us], [abs(u - du) for u in us], y1 + 0.8, y1 + 2.5)
+        sh.ordinates_v([P((0, v))[1] for v in vs], [abs(v - dv) for v in vs], x1 + 0.8, x1 + 2.5)
+        sh.text((x0 + x1) / 2, y_top + 1.5, vname, ha="center", weight="bold")
+        # label cylindrical features seen end-on in this view, with their Ø;
+        # concentric ones share one cross and stack their labels
+        marks: list[tuple[float, float, list[str]]] = []
         for c in cyls:
             if c.axis.index(1) != k:
                 continue
             u, v = P(to_view(c.centre, vdir, xdir))
-            sh.text(u + 0.6, v + 0.6, c.tag, size=TXT - 1.5, color="tab:blue")
+            for mu, mv, lines in marks:
+                if math.dist((u, v), (mu, mv)) < 1.0:
+                    lines.append(f"{c.tag} Ø{c.diameter:.2f}")
+                    break
+            else:
+                marks.append((u, v, [f"{c.tag} Ø{c.diameter:.2f}"]))
+        for u, v, lines in marks:
             sh.line([(u - 1.2, v), (u + 1.2, v)], lw=LW_THIN, color="tab:blue")
             sh.line([(u, v - 1.2), (u, v + 1.2)], lw=LW_THIN, color="tab:blue")
+            sh.ax.text(u + 0.8, v + 0.8, "\n".join(lines), fontsize=TXT - 2, ha="left", va="bottom",
+                       color="tab:blue", family=["DejaVu Sans"], linespacing=1.1,
+                       bbox={"boxstyle": "square,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.8}, zorder=4)
         # datum marker
         dux, duy = P(to_view(datum, vdir, xdir))
         sh.ax.plot([dux], [duy], marker="o", ms=2.5, mfc="white", mec="tab:red", mew=0.6)
@@ -690,7 +787,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     tb_x0, tb_y1 = MARGIN, MARGIN + TITLE_H
     sh.text(tb_x0 + 1.5, tb_y1 + 2.5,
             "Views are named by the side they are seen from (assembly axes: X film path, Y across film, "
-            "Z to the rear). Hidden edges dashed. Generated from the CAD model: dimensions are model values.",
+            "Z to the rear). Hidden edges dashed. Ordinate dimensions (above and right of each view) are from the "
+            "datum (red ○). Generated from the CAD model: dimensions are model values.",
             size=TXT - 1.8, color="0.3")
     sh.save(pdf, OUT / f"{name}.pdf")
 
