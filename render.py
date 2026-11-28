@@ -41,7 +41,7 @@ from saburo import PRINT_UP, Insert, Layout, Params, print_overhangs, profile_po
 
 OUT = Path(__file__).with_name("out")
 DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
-COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "plate_carrier": "#888888",
+COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "bow_spring": "#d35400", "bow_spring_2": "#d35400", "plate_carrier": "#888888",
            "DUMMY_cassette": "#3a7bd5", "DUMMY_takeup_full": "#9fc5ff", "DUMMY_shell_cover": "#c0392b",
            "DUMMY_hinge_space": "#f1c40f"}
 TESSELLATION = (0.05, 0.3)                      # linear (mm) and angular (rad) tolerance
@@ -216,7 +216,7 @@ def main() -> None:
     """Tessellate the parts once and write the four preview images."""
     p = Params()
     ins = Insert(p)
-    parts = {k: v for k, v in {**ins.printed_parts(), **ins.dummies()}.items() if k != "fork_test"}
+    parts = {k: v for k, v in {**ins.assembled_parts(), **ins.dummies()}.items() if k != "fork_test"}
     meshes = {k: tessellate(v) for k, v in parts.items()}
     OUT.mkdir(exist_ok=True)
     render_iso(meshes, OUT / "preview_iso.png")

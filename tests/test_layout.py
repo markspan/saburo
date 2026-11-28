@@ -78,7 +78,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 108
+    assert len(docs) == len({d.name for d in docs}) == 115
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d

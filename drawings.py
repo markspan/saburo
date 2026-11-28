@@ -156,11 +156,17 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "on the shell. Hinge side open between the legs. Check on the real back first.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
-        "pressure_plate": Meta("Pressure plate with bow springs", notes=[
+        "pressure_plate": Meta("Pressure plate", notes=[
             "Print face-down on a smooth bed. Face flat within 0.05.",
-            "Bows are arches: no support needed.",
+            f"Four grooves in the back, {m.bow_groove_d:g} deep: the bow springs' ends glue in here.",
             "Two posts: the plate cannot turn, so its notches stay on the sprocket teeth.",
             "Matte black."]),
+        "bow_spring": Meta("Bow spring (pressure plate): flat strip", qty=2, notes=[
+            "Print flat (as the STL), 0.2 mm layers: the layers run along the strip.",
+            ("Bend it up and glue its ends flat into two of the plate's grooves, each end against "
+             "the groove's outer end: the strip is long enough to stand up in place."),
+            (f"Bent in place it rises {m.carrier_z0 + m.bow_preload - Layout(p).plate_z1:.2f} above the plate's back: "
+             f"{m.bow_preload:g} more than the carrier, so the plate stays pressed.")]),
         "plate_carrier": Meta("Pressure plate carrier", notes=[
             "End tabs push into the side-wall pockets.",
             "The plate's posts slide in the two holes."]),

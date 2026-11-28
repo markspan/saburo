@@ -196,6 +196,13 @@ class Mech:
     plate_notch_x: float = 28.4        # plate stops here in the perforation rows (-X end)
     plate_t: float = 1.2               # plate thickness
     bow_preload: float = 0.6           # bow spring compression with film under the plate
+    bow_y: float = 9.0                 # the two bow springs' centre planes, |y|
+    bow_w: float = 3.2                 # bow spring width (Y)
+    bow_t: float = 0.8                 # bow spring thickness: printed flat, 4 layers of 0.2
+    bow_end_in: float = 6.0            # the bends start this far in from the plate's ends
+    bow_foot_len: float = 3.0          # flat end of each strip past the bend, glued in a groove in the plate
+    bow_groove_d: float = 0.6          # foot groove depth in the plate's back (plate_t 1.2: 0.6 left)
+    bow_glue_gap: float = 0.1          # groove clearance round the foot, each side, for the glue
     carrier_z0: float = 7.0            # underside of the carrier bar (bows push against it)
     carrier_t: float = 2.5             # carrier bar thickness
     # spools -------------------------------------------------------------------
@@ -1022,8 +1029,12 @@ class Insert:
 
     def pressure_plate(self) -> cq.Workplane:
         """Matte black plate pressing the film onto inner rails A only, with
-        two printed bow springs and two locating posts. Two posts, not one:
-        the plate must not turn, or its notches leave the sprocket teeth."""
+        two locating posts and four grooves in its back for the ends of the
+        two bow springs (``bow_spring``: flat strips, glued in, that bend up
+        in place). Each groove runs as far in as the bent strip lies below
+        the plate's back, plus the glue gap. Two
+        posts, not one: the plate must not turn, or its notches leave the
+        sprocket teeth."""
         L, m = self.L, self.p.mech
         hx, hy = m.plate_half_x, m.plate_half_y
         plate = box(-hx, hx, -hy, hy, L.plate_z0, L.plate_z1).edges("|Z").fillet(1.0)
@@ -1032,19 +1043,66 @@ class Insert:
         for row in (-1, 1):
             y0 = row * f.perf_row_y - m.tooth_wy / 2 - m.notch_clear
             plate = plate.cut(box(-hx - 1, -m.plate_notch_x, y0, y0 + m.tooth_wy + 2 * m.notch_clear, -1, 5))
-        s = m.carrier_z0 - L.plate_z1 + m.bow_preload      # free bow height
-        c = hx - 6.0
-        r = (c * c + s * s) / (2 * s)
-        zc = L.plate_z1 + s - r
-        for y in (-9.0, 9.0):
-            bow = cyl_y(r, y - 1.6, y + 1.6, 0, zc).cut(cyl_y(r - 0.8, y - 2, y + 2, 0, zc))
-            plate = plate.union(bow.intersect(box(-c, c, y - 2, y + 2, L.plate_z1, L.plate_z1 + s + 1)))
+        # foot grooves: where each spring lies below the plate's back, plus the glue gap
+        g = m.bow_glue_gap
+        for side in (-1, 1):
+            feet = self.bow_spring_installed(side).intersect(box(-60, 60, -60, 60, -10, L.plate_z1))
+            for foot in feet.val().Solids():
+                bb = foot.BoundingBox()
+                plate = plate.cut(box(bb.xmin - g, bb.xmax + g, bb.ymin - g, bb.ymax + g,
+                                      L.plate_z1 - m.bow_groove_d, L.plate_z1 + 1))
         # posts run up through the carrier and carry the retainer bar
         post_top = self.retainer_z0 + m.retainer_t
         for y in (-m.post_y, m.post_y):
             plate = plate.union(cq.Workplane("XY").circle(m.post_r).extrude(post_top - L.plate_z1)
                                 .translate((0, y, L.plate_z1)))
         return plate
+
+    def bow_centreline(self, n: int = 81) -> list[tuple[float, float]]:
+        """(x, z) of a bow spring's centre line where it sits: flat feet in
+        the plate's grooves, and between them the shape a straight strip
+        takes when its ends are held flat and pushed together (a clamped
+        strip buckled in its first mode, z = h/2 (1 + cos(2 pi x / L))),
+        rising until its top is ``bow_preload`` above the carrier bar."""
+        L, m = self.L, self.p.mech
+        c = m.plate_half_x - m.bow_end_in                 # where each foot ends and the bow begins
+        z_f = L.plate_z1 - m.bow_groove_d + m.bow_t / 2   # foot centre line, in the groove
+        h = m.carrier_z0 + m.bow_preload - m.bow_t / 2 - z_f
+        bow = [(x, z_f + h / 2 * (1 + math.cos(math.pi * x / c))) for x in np.linspace(-c, c, n)]
+        return [(-c - m.bow_foot_len, z_f), *bow, (c + m.bow_foot_len, z_f)]
+
+    @property
+    def bow_length(self) -> float:
+        """Length of a bow spring's centre line: the flat strip to print."""
+        pts = self.bow_centreline(401)
+        return sum(math.dist(a, b) for a, b in itertools.pairwise(pts))
+
+    def bow_spring(self) -> cq.Workplane:
+        """A bow spring as printed: a flat strip, ``bow_length`` long,
+        ``bow_w`` wide, ``bow_t`` thick (layers along its length). Its ends
+        glue flat into grooves in the plate's back (``pressure_plate``);
+        pushed together that far, it bends up in place to the carrier bar
+        (``bow_spring_installed``). Shown lying on the plate's +Y half."""
+        L, m = self.L, self.p.mech
+        hl, hw, y = self.bow_length / 2, m.bow_w / 2, m.bow_y
+        z0 = L.plate_z1 + m.carrier_z0                     # clear of the plate: only drawn, not assembled
+        return box(-hl, hl, y - hw, y + hw, z0, z0 + m.bow_t)
+
+    def bow_spring_installed(self, side: int = 1) -> cq.Workplane:
+        """A bow spring bent in place on ``side`` (+Y or -Y half of the
+        plate): the flat strip swept along ``bow_centreline``. This is what
+        the assembly and its checks use."""
+        m = self.p.mech
+        y = side * m.bow_y
+        # a polyline of short straight pieces, not a spline: plane faces keep
+        # the booleans (grooves, checks) reliable; 40 pieces follow the bend
+        # within 0.01 mm
+        pts = [cq.Vector(x, y, z) for x, z in self.bow_centreline(41)]
+        path = cq.Wire.makePolygon(pts)
+        corners = ((-m.bow_w / 2, -m.bow_t / 2), (m.bow_w / 2, -m.bow_t / 2),
+                   (m.bow_w / 2, m.bow_t / 2), (-m.bow_w / 2, m.bow_t / 2))
+        section = cq.Wire.makePolygon([pts[0] + cq.Vector(0, dy, dz) for dy, dz in corners], close=True)
+        return cq.Workplane("XY").add(cq.Solid.sweep(section, [], path, transitionMode="right"))
 
     @property
     def retainer_z0(self) -> float:
@@ -1619,6 +1677,7 @@ class Insert:
         return {
             "body": self.body,
             "pressure_plate": self.pressure_plate,
+            "bow_spring": self.bow_spring,
             "plate_carrier": self.plate_carrier,
             "plate_retainer": self.plate_retainer,
             "capstan_roller": lambda: self.roller(-1),
@@ -1637,6 +1696,18 @@ class Insert:
     def printed_parts(self) -> dict[str, cq.Workplane]:
         """Every printed part by STL name, built, in assembly position."""
         return {name: build() for name, build in self.part_builders().items()}
+
+    def assembled_parts(self) -> dict[str, cq.Workplane]:
+        """``printed_parts`` as they sit in the assembly (``in_place``): the
+        whole assembly."""
+        return self.in_place(self.printed_parts())
+
+    def in_place(self, parts: dict[str, cq.Workplane]) -> dict[str, cq.Workplane]:
+        """Printed parts as they sit in the assembly: the bow springs bent in
+        place (printed flat), and the extra copies of parts used more than
+        once (``PRINT_COPIES``) where they go."""
+        placed = {**parts, "bow_spring": self.bow_spring_installed(+1)}
+        return {**placed, **copies_in_place(placed)}
 
     def rods(self) -> list[Rod]:
         """The five Ø2 steel rods, with where each one is glued."""
@@ -1911,7 +1982,8 @@ EXPECTED: dict[frozenset, float | None] = {frozenset(k): v for k, v in (
     (("takeup_spool", "advance_shaft"), MESH_MAX_MM3),      # miter mesh
     (("rewind_fork", "rewind_shaft"), MESH_MAX_MM3),        # crown/pinion mesh
     (("capstan_gear", "detent_wheel"), MESH_MAX_MM3),       # spur mesh
-    (("pressure_plate", "plate_carrier"), None),            # spring preload
+    (("bow_spring", "plate_carrier"), None),                # spring preload
+    (("bow_spring_2", "plate_carrier"), None),              # spring preload
     (("capstan_gear", "capstan_roller"), None),             # glued on the hub
     (("plate_retainer", "pressure_plate"), None),           # glued on the posts
     (("detent_wheel", "body"), None),                       # pawl preload
@@ -2061,7 +2133,8 @@ def _tri_area(tri: np.ndarray) -> float:
 # where a part has a face that must be smooth, that face on the bed.
 PRINT_POSE: dict[str, str] = {
     "body": "-Z",            # rear plane down (PRINT_UP); see print_report
-    "pressure_plate": "+Z",  # film face down on a smooth bed: flattest; the bows arch over
+    "pressure_plate": "+Z",  # film face down on a smooth bed: flattest
+    "bow_spring": "+Z",      # a flat strip, flat on the bed: layers along it
     "plate_carrier": "+Z",   # flat bottom down, tabs up
     "plate_retainer": "+Z",  # flat
     "capstan_roller": "+Y",  # standing, sprocket end down
@@ -2076,6 +2149,23 @@ PRINT_POSE: dict[str, str] = {
     "knob_rewind": "-X",     # flat face down
     "fork_test": "+Z",       # base down
 }
+# Parts used more than once: how many to print, and where the extra copies
+# go in the assembly (a mirror plane through the origin, normal named).
+PRINT_COPIES: dict[str, tuple[int, str]] = {
+    "bow_spring": (2, "XZ"),  # the second spring: the first (bent in place) mirrored to the -Y half
+}
+
+
+def copies_in_place(parts: dict[str, cq.Workplane]) -> dict[str, cq.Workplane]:
+    """The extra copies of parts used more than once, in assembly position,
+    named ``<part>_2`` and on."""
+    out = {}
+    for name, (n, plane) in PRINT_COPIES.items():
+        for i in range(2, n + 1):
+            out[f"{name}_{i}"] = parts[name].mirror(plane)
+    return out
+
+
 PRINT_BED_MIN = 5.0          # mm2: least flat area on the bed for a part to stand
 
 
@@ -2107,6 +2197,9 @@ def print_plate(parts: dict[str, cq.Workplane]) -> tuple[cq.Workplane, dict]:
     (``pack_plate``), as one compound for a single STL, centred on the bed.
     Returns it with each part's centre on the plate."""
     placed = {name: on_bed(wp, PRINT_POSE[name]).val() for name, wp in parts.items()}
+    for name, (n, _) in PRINT_COPIES.items():
+        for i in range(2, n + 1):
+            placed[f"{name}_{i}"] = placed[name]
     sizes = {n: (sh.BoundingBox().xlen, sh.BoundingBox().ylen) for n, sh in placed.items()}
     corners = pack_plate(sizes)
     used_x = max(corners[n][0] + sizes[n][0] for n in sizes)        # the packed area, centred on the bed
@@ -2277,10 +2370,11 @@ def export_all(out: Path, p: Params = V1) -> dict:
     for name, wp in parts.items():   # each in its print pose, on the bed: ready to slice
         cq.exporters.export(on_bed(wp, PRINT_POSE[name]), str(out / "stl" / f"{name}.stl"),
                             tolerance=0.01, angularTolerance=0.1)
-    plate, plate_centres = print_plate(parts)   # and all of them on one bed, in one file
+    plate, plate_centres = print_plate(parts)   # and all of them (copies too) on one bed, in one file
     cq.exporters.export(plate, str(out / "saburo_plate.stl"), tolerance=0.01, angularTolerance=0.1)
     assy = cq.Assembly(name="saburo")
-    for name, wp in parts.items():
+    whole = run("bow_spring", lambda ins: ins.in_place(parts))
+    for name, wp in whole.items():
         col = (0.25, 0.25, 0.28) if name == "body" else (0.85, 0.55, 0.15)
         assy.add(wp, name=name, color=cq.Color(*col))
     for name, wp in rods.items():
@@ -2288,7 +2382,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
     for name, wp in dummies.items():
         assy.add(wp, name=name, color=cq.Color(0.3, 0.6, 0.9, 0.35))
     assy.save(str(out / "saburo_assembly.step"))
-    checked = {k: v for k, v in parts.items() if k != "fork_test"}
+    checked = {k: v for k, v in whole.items() if k != "fork_test"}
     inter = interference_report({**checked, **rods, **dummies})
     checks = {
         "interference": inter,

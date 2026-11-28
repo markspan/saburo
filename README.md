@@ -16,7 +16,7 @@ before printing the whole body.**
 | Function | Implementation |
 |---|---|
 | Frame | Full gate 55.8 x 35 mm, perforations exposed. The shell's own aperture is the mask. A 24 x 54 gate/mask can be added later without changing the insert. |
-| Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17) presses the film onto rails A only, sprung by two printed bows from a carrier bar and located by two posts, so it cannot turn. |
+| Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17) presses the film onto rails A only, sprung by two printed bow springs from a carrier bar and located by two posts, so it cannot turn. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.6 mm past the carrier bar. |
 | Film path | Cassette (+X) -> U-turn idler roller (r 3, behind the film) -> across the gate -> U-turn capstan roller (-X) -> take-up (-X), both spools behind the pressure plate. Rollers touch the film base only. |
 | Metering | The -X U-turn roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film wraps it ~153 deg (1-2 teeth per row engaged) and drives it. A 12:39 spur pair (m0.4) turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the -X end in the perforation rows to clear the teeth. |
 | Advance | Knob on the -X end plate -> 1:1 miter pair (12T m0.6) -> take-up spool. About 1 to 1.6 knob turns per frame. |
@@ -76,9 +76,9 @@ plate rotation, rods) in a couple of seconds.
 * `out/stl/*.stl`: printable parts, each already turned to its print pose and
   set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
   Includes `fork_test.stl`. The STEP assembly keeps every part in place.
-* `out/saburo_plate.stl`: all fifteen parts in one file, laid out on one
-  220 x 220 mm bed (6 mm apart, room for a brim), centred on the bed's
-  middle: load it as one object and slice. Most slicers can split it into
+* `out/saburo_plate.stl`: all parts in one file (both bow springs too),
+  laid out on one 220 x 220 mm bed (6 mm apart, room for a brim), centred
+  on the bed's middle: load it as one object and slice. Most slicers can split it into
   objects ("split to objects") to give the body its own settings.
 * `out/report.json`: parameters (with what reads each one), layout, rods and
   every check (interference, gear meshes, supports, cassette path and stops,
@@ -162,7 +162,8 @@ checks, the dummies or the report say "not on a part".
 | Part | Pose | Support |
 |---|---|---|
 | body | rear plane down | lip stop bar, yoke arms, bracket tips, slot bridges (above) |
-| pressure plate | film face down | under the two bows (shallow arches, 45 mm span) |
+| pressure plate | film face down | none (the bow springs are separate parts) |
+| bow spring (2x) | a flat strip, flat on the bed | none |
 | rewind fork | standing on its hub, teeth and tines up | under the crown's plain back (0.8 mm up) |
 | take-up spool | standing on the +Y hub (a 48 deg cone), miter on top | none: a 1.8 mm ledge under the miter and a 1.2 mm bridge at the slot's end |
 | others | as written | none |

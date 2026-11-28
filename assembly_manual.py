@@ -41,7 +41,7 @@ from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 import cadquery as cq
 
 from drawings import _discretise
-from saburo import Insert, Params, Rod
+from saburo import PRINT_COPIES, Insert, Params, Rod
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "manual"
@@ -234,7 +234,12 @@ def cover_page(pdf, ins, parts):
 NUM = {"body": 1, "idler_roller": 2, "capstan_roller": 3, "capstan_gear": 4, "detent_wheel": 5,
        "advance_shaft": 6, "takeup_spool": 7, "knob_advance": 8, "rewind_fork": 9,
        "rewind_shaft": 10, "knob_rewind": 11, "plate_carrier": 12, "pressure_plate": 13,
-       "plate_retainer": 14}
+       "plate_retainer": 14, "bow_spring": 15}
+
+
+def base(name: str) -> str:
+    """The part a name stands for: ``bow_spring_2`` is a copy of ``bow_spring``."""
+    return name if name in NUM else name.rsplit("_", 1)[0]
 
 
 def draw_glue(pg, x, y, k=1.0):
@@ -260,7 +265,8 @@ def parts_page(pdf, ins, parts, rodlist):
         sc.add([parts[name]], color=BLACK, lw=0.35)
         sc.draw(pg, (x0 + 4, y1 - ch + 8, x0 + cw - 4, y1 - 2))
         pg.badge(x0 + 4, y1 - 4, NUM[name])
-        pg.text(x0 + cw - 4, y1 - ch + 6, "1×", size=9, ha="right", weight="bold")
+        qty = PRINT_COPIES.get(name, (1, ""))[0]
+        pg.text(x0 + cw - 4, y1 - ch + 6, f"{qty}×", size=9, ha="right", weight="bold")
         pg.text(x0 + 4, y1 - ch + 3, f"{name}.stl", size=5.5, color="0.4")
     # hardware column, 1:1
     hx = 14 + cols * cw + 10
@@ -314,7 +320,7 @@ def step_page(pdf, ins, parts, done: list[str], step: Step, rodmap):
         sc.add([moved(wp, ex)], color=BLACK, lw=0.55)
         if any(ex):
             arrows.append((add(c, ex, 0.75), add(c, ex, 0.12)))
-        badges.append((add(c, ex), NUM[name]))
+        badges.append((add(c, ex), NUM[base(name)]))
     for key, (x, y0, y1, z), ex in step.rods:
         rod = cq.Workplane("XZ", origin=(0, max(y0, y1), 0)).center(x, z).circle(1.0).extrude(abs(y1 - y0))
         sc.add([moved(rod, ex)], color=BLACK, lw=0.55)
@@ -322,14 +328,17 @@ def step_page(pdf, ins, parts, done: list[str], step: Step, rodmap):
         arrows.append((add(mid, ex, 0.8), add(mid, ex, 0.15)))
         badges.append((add(add(mid, ex), (0, (y1 - y0) / 2 + 3 if ex[1] >= 0 else -(y1 - y0) / 2 - 3, 0)), key))
     sc.draw(pg, (40, 18, 230, H - 14), arrows=arrows, badges=badges)
-    # needed-parts box
-    bx, by = 238, H - 16
-    pg.ax.add_patch(Rectangle((bx, by - 10 - 9 * (len(step.new) + len(step.rods))), 48, 12 + 9 * (len(step.new) + len(step.rods)),
-                              fc="white", ec="k", lw=0.6))
-    yy = by - 8
+    # needed-parts box: each part once, with how many (copies count with their part)
+    counts: dict[str, int] = {}
     for name, _ in step.new:
+        counts[base(name)] = counts.get(base(name), 0) + 1
+    rows = len(counts) + len(step.rods)
+    bx, by = 238, H - 16
+    pg.ax.add_patch(Rectangle((bx, by - 10 - 9 * rows), 48, 12 + 9 * rows, fc="white", ec="k", lw=0.6))
+    yy = by - 8
+    for name, n in counts.items():
         pg.badge(bx + 7, yy + 1.5, NUM[name])
-        pg.text(bx + 14, yy, "1×", size=9, weight="bold")
+        pg.text(bx + 14, yy, f"{n}×", size=9, weight="bold")
         yy -= 9
     for key, *_ in step.rods:
         pg.badge(bx + 7, yy + 1.5, key)
@@ -444,7 +453,7 @@ def main() -> None:
     """Build the manual. The step list below is the assembly order."""
     OUT.mkdir(exist_ok=True)
     ins = Insert(Params())
-    parts = ins.printed_parts()
+    parts = ins.assembled_parts()
     rodlist = ins.rods()
     rodmap = {r.key: r.length for r in rodlist}
     rod = {r.key: r for r in rodlist}
@@ -473,14 +482,16 @@ def main() -> None:
              caption="Ream the bearing. Shaft in from the inside until its hub stops. Fork in beside the pinion,\n"
                      "slide it into mesh, pin D through the wall into the fork (glue in the wall). Knob on the flat.",
              glue=True),
-        Step(6, FRONT, [("pressure_plate", (0, 0, -26)), ("plate_carrier", (0, 0, -12)), ("plate_retainer", (0, 0, 6))],
-             caption="Both posts through the carrier, glue the bar on the posts (not on the carrier), "
-                     "carrier tabs into the wall pockets.", glue=True),
+        Step(6, FRONT, [("pressure_plate", (0, 0, -30)), ("bow_spring", (0, 0, -20)), ("bow_spring_2", (0, 0, -20)),
+                        ("plate_carrier", (0, 0, -10)), ("plate_retainer", (0, 0, 6))],
+             caption="Bend each spring strip up, glue its ends flat in two grooves, against their outer ends. Both posts\n"
+                     "through the carrier, glue the bar on the posts (not on the carrier), carrier tabs into the "
+                     "wall pockets.", glue=True),
     ]
     order = ["body"]
     with PdfPages(OUT / "saburo_assembly_manual.pdf") as pdf:
         cover_page(pdf, ins, parts)
-        parts_page(pdf, ins, parts, rodlist)
+        parts_page(pdf, ins, ins.printed_parts(), rodlist)   # as printed: the springs flat
         for st in steps:
             step_page(pdf, ins, parts, order, st, rodmap)
             order = order + [n for n, _ in st.new]
