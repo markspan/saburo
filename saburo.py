@@ -2173,45 +2173,126 @@ PRINT_BED = (220.0, 220.0)   # mm: ASSUMED printer bed (X, Y), the smallest comm
 PRINT_GAP = 6.0              # mm between parts on the plate: room for a brim
 
 
+# Parts printed together as one block on the plate: the members in a row
+# above the leader (+Y on the bed), ``PRINT_GROUP_GAP`` apart, each centred.
+PRINT_GROUPS: dict[str, list[str]] = {"pressure_plate": ["bow_spring", "bow_spring_2"]}
+PRINT_GROUP_GAP = 3.0        # mm: flat, wide-footed parts need no brim between them
+
+
+def _skyline(sizes: list[tuple[float, float]], width: float) -> tuple[list[tuple[float, float, bool]], float]:
+    """Bottom-left skyline packing of rectangles (w, d), in the order given,
+    into a strip ``width`` wide; each may turn 90 degrees. Returns the
+    lower-left corner and turn of each, and the height used."""
+    sky = [(0.0, 0.0, width)]                          # segments (x, y, w), left to right
+    out = []
+    for w0, d0 in sizes:
+        best = None
+        for w, d, turned in ((w0, d0, False), (d0, w0, True)):
+            if w > width + 1e-9:
+                continue
+            for i, (x, _, _) in enumerate(sky):
+                if x + w > width + 1e-9:
+                    break
+                y = max(sy for sx, sy, sw in sky[i:] if sx < x + w - 1e-9)
+                key = (y + d, x)
+                if best is None or key < best[0]:
+                    best = (key, x, y, w, d, turned)
+        if best is None:
+            raise ValueError(f"a {w0:.0f} x {d0:.0f} mm part is wider than the {width:.0f} mm strip")
+        _, x, y, w, d, turned = best
+        out.append((x, y, turned))
+        new = []                                       # the skyline with the part on it
+        for sx, sy, sw in sky:
+            for a0, a1 in ((sx, min(sx + sw, x)), (max(sx, x + w), sx + sw)):
+                if a1 - a0 > 1e-9:
+                    new.append((a0, sy, a1 - a0))
+        new.append((x, y + d, w))
+        new.sort()
+        sky = []
+        for seg in new:                                # merge level neighbours
+            if sky and abs(sky[-1][1] - seg[1]) < 1e-9 and abs(sky[-1][0] + sky[-1][2] - seg[0]) < 1e-9:
+                sky[-1] = (sky[-1][0], sky[-1][1], sky[-1][2] + seg[2])
+            else:
+                sky.append(seg)
+    return out, max(y + (w if t else d) for (x, y, t), (w, d) in zip(out, sizes, strict=True))
+
+
 def pack_plate(sizes: dict[str, tuple[float, float]], bed: tuple[float, float] = PRINT_BED,
-               gap: float = PRINT_GAP) -> dict[str, tuple[float, float]]:
-    """Shelf packing: lower-left corner (x, y) on the bed for each footprint
-    (w, d), largest first, rows filled left to right, ``gap`` between parts
-    and from the bed's edges. Raises ValueError if they do not fit."""
-    order = sorted(sizes, key=lambda n: (-sizes[n][1], -sizes[n][0]))
-    out: dict[str, tuple[float, float]] = {}
-    x, y, row_d = gap, gap, 0.0
-    for name in order:
-        w, d = sizes[name]
-        if x + w + gap > bed[0]:                       # next row
-            x, y, row_d = gap, y + row_d + gap, 0.0
-        if x + w + gap > bed[0] or y + d + gap > bed[1]:
-            raise ValueError(f"{name} ({w:.0f} x {d:.0f} mm) does not fit on the {bed[0]:g} x {bed[1]:g} bed")
-        out[name] = (x, y)
-        x, row_d = x + w + gap, max(row_d, d)
-    return out
+               gap: float = PRINT_GAP) -> dict[str, tuple[float, float, bool]]:
+    """Lower-left corner (x, y) on the bed and whether it turns 90 degrees,
+    for each footprint (w, d): ``gap`` between parts and from the bed's
+    edges, packed into the smallest rectangle found. Tries every strip
+    width (1 mm steps) and three orders (tallest, largest, longest side
+    first) with bottom-left skyline packing, and keeps the layout whose
+    rectangle has the least area (the squarer one on a tie). Raises
+    ValueError if nothing fits on the bed."""
+    names = list(sizes)
+    padded = {n: (w + gap, d + gap) for n, (w, d) in sizes.items()}
+    orders = [sorted(names, key=key) for key in (
+        lambda n: (-max(sizes[n]), -min(sizes[n])),
+        lambda n: -sizes[n][0] * sizes[n][1],
+        lambda n: (-min(sizes[n]), -max(sizes[n])))]
+    widest = max(min(p) for p in padded.values())
+    best = None
+    for width in np.arange(math.ceil(widest), bed[0] - gap + 1e-9, 1.0):
+        for order in orders:
+            try:
+                spots, height = _skyline([padded[n] for n in order], float(width))
+            except ValueError:
+                continue
+            used_x = max(x + (padded[n][1] if t else padded[n][0]) for n, (x, _, t) in zip(order, spots, strict=True))
+            if used_x + gap > bed[0] + 1e-9 or height + gap > bed[1] + 1e-9:
+                continue
+            key = (round(used_x * height), abs(used_x - height))
+            if best is None or key < best[0]:
+                best = (key, {n: (x + gap, y + gap, t) for n, (x, y, t) in zip(order, spots, strict=True)})
+    if best is None:
+        raise ValueError(f"the parts do not fit on the {bed[0]:g} x {bed[1]:g} bed")
+    return best[1]
 
 
 def print_plate(parts: dict[str, cq.Workplane]) -> tuple[cq.Workplane, dict]:
-    """All parts in their print poses (``on_bed``) laid out on one bed
-    (``pack_plate``), as one compound for a single STL, centred on the bed.
-    Returns it with each part's centre on the plate."""
+    """All parts in their print poses (``on_bed``) laid out on one bed as
+    one compound for a single STL, centred on the bed: grouped parts
+    (``PRINT_GROUPS``) as one block, then everything packed as tightly as
+    ``pack_plate`` finds. Returns it with each part's centre on the plate."""
     placed = {name: on_bed(wp, PRINT_POSE[name]).val() for name, wp in parts.items()}
     for name, (n, _) in PRINT_COPIES.items():
         for i in range(2, n + 1):
             placed[f"{name}_{i}"] = placed[name]
-    sizes = {n: (sh.BoundingBox().xlen, sh.BoundingBox().ylen) for n, sh in placed.items()}
-    corners = pack_plate(sizes)
-    used_x = max(corners[n][0] + sizes[n][0] for n in sizes)        # the packed area, centred on the bed
-    used_y = max(corners[n][1] + sizes[n][1] for n in sizes)
-    ox, oy = -(used_x + PRINT_GAP) / 2, -(used_y + PRINT_GAP) / 2
-    shapes, centres = [], {}
-    for name, sh in placed.items():
-        bb = sh.BoundingBox()
-        dx, dy = corners[name][0] - bb.xmin + ox, corners[name][1] - bb.ymin + oy
-        shapes.append(sh.translate(cq.Vector(dx, dy, 0)))
-        centres[name] = (round(bb.center.x + dx, 1), round(bb.center.y + dy, 1))
-    return cq.Workplane("XY").add(cq.Compound.makeCompound(shapes)), centres
+    size = {n: (sh.BoundingBox().xlen, sh.BoundingBox().ylen) for n, sh in placed.items()}
+    # blocks: lists of (name, x, y) in the block's own frame, and the block's size
+    blocks: dict[str, tuple[list[tuple[str, float, float]], float, float]] = {}
+    grouped = {m for members in PRINT_GROUPS.values() for m in members}
+    for name in placed:
+        if name in grouped:
+            continue
+        members = [name, *PRINT_GROUPS.get(name, [])]
+        width = max(size[m][0] for m in members)
+        items, y = [], 0.0
+        for m in members:
+            items.append((m, (width - size[m][0]) / 2, y))
+            y += size[m][1] + PRINT_GROUP_GAP
+        blocks[name] = (items, width, y - PRINT_GROUP_GAP)
+    spots = pack_plate({n: (w, d) for n, (_, w, d) in blocks.items()})
+    shapes, where = [], {}
+    for name, (items, w, d) in blocks.items():
+        bx, by, turned = spots[name]
+        for m, lx, ly in items:
+            sh = placed[m]
+            mw, md = size[m]
+            if turned:                                     # the block turned 90 degrees anticlockwise
+                sh = sh.rotate((0, 0, 0), (0, 0, 1), 90)
+                lx, ly, mw, md = d - (ly + md), lx, md, mw
+            bb = sh.BoundingBox()
+            where[m] = (bx + lx - bb.xmin, by + ly - bb.ymin)
+            shapes.append(sh.translate(cq.Vector(*where[m], 0)))
+    compound = cq.Compound.makeCompound(shapes)
+    bb = compound.BoundingBox()                        # centre the packed area on the bed
+    shift = cq.Vector(-(bb.xmin + bb.xmax) / 2, -(bb.ymin + bb.ymax) / 2, 0)
+    compound = compound.translate(shift)
+    return cq.Workplane("XY").add(compound), {"footprint_mm": (round(bb.xlen, 1), round(bb.ylen, 1)),
+                                              "parts": len(shapes)}
 
 
 def on_bed_report(wp: cq.Workplane, pose: str) -> dict:
@@ -2370,7 +2451,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
     for name, wp in parts.items():   # each in its print pose, on the bed: ready to slice
         cq.exporters.export(on_bed(wp, PRINT_POSE[name]), str(out / "stl" / f"{name}.stl"),
                             tolerance=0.01, angularTolerance=0.1)
-    plate, plate_centres = print_plate(parts)   # and all of them (copies too) on one bed, in one file
+    plate, plate_info = print_plate(parts)   # and all of them (copies too) on one bed, in one file
     cq.exporters.export(plate, str(out / "saburo_plate.stl"), tolerance=0.01, angularTolerance=0.1)
     assy = cq.Assembly(name="saburo")
     whole = run("bow_spring", lambda ins: ins.in_place(parts))
@@ -2392,7 +2473,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
         "door": run("checks", lambda ins: door_report(ins, parts["body"])),
         "print": print_report(parts["body"]),
         "print_poses": {name: on_bed_report(wp, PRINT_POSE[name]) for name, wp in parts.items()},
-        "print_plate": {"bed_mm": list(PRINT_BED), "file": "saburo_plate.stl", "centres": plate_centres},
+        "print_plate": {"bed_mm": list(PRINT_BED), "file": "saburo_plate.stl", **plate_info},
         # a part that falls apart in pieces prints as loose pieces
         "pieces": {name: len(wp.val().Solids()) for name, wp in parts.items()},
     }
@@ -2445,7 +2526,8 @@ def main() -> int:
     for name, r in c["print_poses"].items():
         print(f"  {'ok ' if r['ok'] else '!! '}{name:<16} up {r['up']}  bed {r['bed_mm2']:7.1f} mm2  "
               f"overhang {r['overhang_mm2']:4d} mm2  height {r['height_mm']:5.1f} mm")
-    print(f"All parts on one {PRINT_BED[0]:g} x {PRINT_BED[1]:g} mm bed: out/saburo_plate.stl")
+    print(f"All parts on one {PRINT_BED[0]:g} x {PRINT_BED[1]:g} mm bed: out/saburo_plate.stl, "
+          f"{c['print_plate']['footprint_mm'][0]} x {c['print_plate']['footprint_mm'][1]} mm")
     print(f"Body print, {c['print']['orientation']}: {c['print']['overhang_mm2']} mm2 to support "
           f"(limit {c['print']['limit_mm2']:g})")
     print(f"Pieces per part: {'all one solid' if set(c['pieces'].values()) == {1} else c['pieces']}")

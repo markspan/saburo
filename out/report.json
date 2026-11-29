@@ -2109,76 +2109,11 @@
         220.0
       ],
       "file": "saburo_plate.stl",
-      "centres": {
-        "body": [
-          -55.8,
-          -15.1
-        ],
-        "pressure_plate": [
-          35.7,
-          -35.1
-        ],
-        "bow_spring": [
-          -71.2,
-          50.5
-        ],
-        "plate_carrier": [
-          -3.4,
-          -27.7
-        ],
-        "plate_retainer": [
-          74.3,
-          -35.1
-        ],
-        "capstan_roller": [
-          10.9,
-          30.8
-        ],
-        "capstan_gear": [
-          34.7,
-          30.6
-        ],
-        "idler_roller": [
-          22.9,
-          30.8
-        ],
-        "detent_wheel": [
-          91.0,
-          -43.9
-        ],
-        "takeup_spool": [
-          -34.3,
-          33.8
-        ],
-        "advance_shaft": [
-          -2.2,
-          31.9
-        ],
-        "rewind_fork": [
-          -91.7,
-          35.3
-        ],
-        "rewind_shaft": [
-          45.9,
-          30.2
-        ],
-        "knob_advance": [
-          -71.7,
-          34.3
-        ],
-        "knob_rewind": [
-          -52.7,
-          34.3
-        ],
-        "fork_test": [
-          -17.3,
-          32.8
-        ],
-        "bow_spring_2": [
-          -9.1,
-          50.5
-        ]
-      }
+      "footprint_mm": [
+        153.0,
+        92.9
+      ],
+      "parts": 17
     },
     "pieces": {
       "body": 1,

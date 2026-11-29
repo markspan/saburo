@@ -203,21 +203,25 @@ def test_every_part_has_a_print_pose():
 
 def test_pack_plate_keeps_parts_apart_and_on_the_bed():
     """The plate packer leaves the gap between parts and from the edges,
+    turns parts only by 90 degrees, packs tighter than one row per part,
     and refuses what does not fit."""
     from saburo import PRINT_GAP, pack_plate
-    sizes = {"a": (90, 75), "b": (60, 35), "c": (16, 16), "d": (12, 12), "e": (50, 6)}
+    sizes = {"a": (90, 75), "b": (60, 35), "c": (16, 16), "d": (12, 12), "e": (50, 6), "f": (48, 8)}
     pos = pack_plate(sizes, (220, 220), PRINT_GAP)
-    for n, (x, y) in pos.items():
-        w, d = sizes[n]
-        assert x >= PRINT_GAP and y >= PRINT_GAP and x + w + PRINT_GAP <= 220 and y + d + PRINT_GAP <= 220
-    for a, b in itertools.combinations(pos, 2):
-        (ax, ay), (bx, by) = pos[a], pos[b]
-        (aw, ad), (bw, bd) = sizes[a], sizes[b]
+    rects = {n: (x, y, *(sizes[n][::-1] if t else sizes[n])) for n, (x, y, t) in pos.items()}
+    for x, y, w, d in rects.values():
+        assert x >= PRINT_GAP - 1e-9 and y >= PRINT_GAP - 1e-9
+        assert x + w + PRINT_GAP <= 220 + 1e-9 and y + d + PRINT_GAP <= 220 + 1e-9
+    for (ax, ay, aw, ad), (bx, by, bw, bd) in itertools.combinations(rects.values(), 2):
         apart_x = ax + aw + PRINT_GAP <= bx + 1e-9 or bx + bw + PRINT_GAP <= ax + 1e-9
         apart_y = ay + ad + PRINT_GAP <= by + 1e-9 or by + bd + PRINT_GAP <= ay + 1e-9
         assert apart_x or apart_y
+    used = (max(x + w for x, _, w, _ in rects.values()) - PRINT_GAP) * \
+        (max(y + d for _, y, _, d in rects.values()) - PRINT_GAP)
+    total = sum(w * d for w, d in sizes.values())
+    assert used < 1.6 * total                       # tight packing, not one long row
     with pytest.raises(ValueError):
-        pack_plate({"big": (230, 10)}, (220, 220), PRINT_GAP)
+        pack_plate({"big": (230, 230)}, (220, 220), PRINT_GAP)
 
 
 def test_original_frame_profile():

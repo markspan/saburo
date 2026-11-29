@@ -76,9 +76,11 @@ plate rotation, rods) in a couple of seconds.
 * `out/stl/*.stl`: printable parts, each already turned to its print pose and
   set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
   Includes `fork_test.stl`. The STEP assembly keeps every part in place.
-* `out/saburo_plate.stl`: all parts in one file (both bow springs too),
-  laid out on one 220 x 220 mm bed (6 mm apart, room for a brim), centred
-  on the bed's middle: load it as one object and slice. Most slicers can split it into
+* `out/saburo_plate.stl`: all parts in one file, laid out on one 220 x 220 mm
+  bed, packed as small as the packer finds (now 153 x 93 mm; parts may be
+  turned 90 degrees on the bed), 6 mm apart for a brim and centred. The two
+  bow springs lie just above the pressure plate, 3 mm apart. Load it as one
+  object and slice. Most slicers can split it into
   objects ("split to objects") to give the body its own settings.
 * `out/report.json`: parameters (with what reads each one), layout, rods and
   every check (interference, gear meshes, supports, cassette path and stops,
