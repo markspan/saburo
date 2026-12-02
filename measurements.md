@@ -123,3 +123,18 @@ Original 220 insert, end-block slot (caliper, 2026-11-26)
   wall_x 36.55 (inside) and cover_end_x 37.2 (outside), 0.65 apart.
 * Still to measure: G4, where the frame's end wall top edge (the part that goes
   into the slot from the front) sits, measured like M2.
+
+End blocks from Mark's SolidCraft design (Bronica Trace.sc, 2026-12-02)
+* Mark traced the original's end block in SolidCraft over Saburo's body STL
+  (print pose, 2026-11-27) and built one end block, mirrored for the other
+  end. Imported by tools/import_endblock.py into data/end_block_*.csv.
+* X stack: inner flange 35.5-36.5 (1.0; the original's is 1.5, G3), slot
+  36.5-37.5 (1.0, end wall 36.55-37.25 inside it), outer plate 37.5-43.5
+  (inner faces 75 apart), seat 37.5-39.0 on M2, relief 0.5 beyond.
+* Outlines (this model's frame): plate y -35.10..37.41, z -2.0..37.7; core
+  y -22.10..24.41, z 3.0..24.7; flange y -34.10..36.41, z -3.5..36.2.
+* The model keeps the plate and core as drawn; the flange is cut to the
+  door's inside as it swings (our door model: the tunnel, about 61 wide
+  behind the end lip), to above the M3 strips, and clear of the rollers,
+  sprocket, capstan gear and film; it is carried on to the rear plane so
+  it prints on the bed.

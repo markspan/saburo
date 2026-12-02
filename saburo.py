@@ -145,7 +145,6 @@ class Shell:
     strip_z: float = -0.8               # M3: strips between the C bars and the frame's long walls
     strip_w_hinge: float = 8.3          # M3: strip width, hinge side (+Y)
     strip_w_other: float = 6.5          # M3: strip width, other side
-    end_block_half_w: float = 36.4      # original end block, 72.8 wide at the front (caliper)
     roller_inner_y: float = 22.15       # R1-R3: original hinge-side roller's inner edge, from the cover centre
     hinge_free_half_x: float = 24.0     # ASSUMED (photo): hinge side open between the original's legs, |x| <
     cover_t: float = 0.7                # door sheet thickness at its open ends (caliper)
@@ -227,10 +226,10 @@ class Mech:
     capstan_hub_r: float = 1.5         # runs in the +Y bracket, carries the glued gear
     # body and fits ----------------------------------------------------------------
     wall: float = 1.6                  # side-wall thickness (and other thin walls)
-    end_plate_out: float = 6.0         # end plate thickness (X) beyond the door gap
+    end_plate_out: float = 6.0         # outer plate thickness (X), outside the slot
+    end_gap: float = 75.0              # between the outer plates' inner faces (Mark's end blocks, 2026-12-02)
     slot_w: float = 1.0                # end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)
-    slot_depth: float = 3.0            # G2: how far the end wall reaches into the slot
-    flange_t: float = 1.5              # G3: inner flange, inside the end wall
+    flange_t: float = 1.0              # inner flange, inside the end wall (Mark's; the original's is 1.5)
     door_gap: float = 0.25             # door (and frame) to the core and flange of the end plates
     end_relief: float = 0.5            # end plate front stands this far off M2, except its seat
     end_seat_w: float = 1.5            # seat: the strip of the end plate front beside the end wall, on M2
@@ -285,6 +284,15 @@ def _load_profile(name: str) -> np.ndarray:
     (``cover_outer``) or the original insert's end frame (``frame_original``,
     y about its own centre; made by ``tools/digitise_tracing.py``)."""
     return np.loadtxt(HERE / "data" / f"{name}.csv", delimiter=",")
+
+
+def end_block_outline(layer: str) -> Polygon:
+    """(y, z) outline of one layer ("plate", "core" or "flange") of the end
+    block Mark drew in SolidCraft over the original (2026-12-02), in this
+    model's frame: ``data/end_block_<layer>.csv``, written by
+    ``tools/import_endblock.py``."""
+    pts = np.loadtxt(HERE / "data" / f"end_block_{layer}.csv", delimiter=",", skiprows=1)
+    return Polygon(pts)
 
 
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
@@ -692,15 +700,14 @@ class Layout:
     # plates straddle it like the original's end blocks: inner flange inside,
     # the wall in a slot, outer plate outside; a core fills the opening.
     @property
-    def slot_x0(self) -> float:
-        """Inner face of the end-plate slot (+X end); the end wall is centred in it."""
-        s, m = self.p.shell, self.p.mech
-        return s.wall_x - (m.slot_w - s.end_wall_t) / 2
+    def slot_x1(self) -> float:
+        """Outer face of the end-plate slot (+X end): the outer plate's inner face."""
+        return self.p.mech.end_gap / 2
 
     @property
-    def slot_x1(self) -> float:
-        """Outer face of the slot: the outer plate starts here."""
-        return self.slot_x0 + self.p.mech.slot_w
+    def slot_x0(self) -> float:
+        """Inner face of the slot: the inner flange's outer face."""
+        return self.slot_x1 - self.p.mech.slot_w
 
     @property
     def end_inner_x(self) -> float:
@@ -1258,28 +1265,39 @@ class Insert:
         return self.L.wall_outer_y(side, z, x) - side * self.p.mech.wall
 
     def end_plate_sections(self) -> dict[str, Polygon]:
-        """(y, z) outlines of the end plate's three layers (see ``end_plate``).
+        """(y, z) outlines of the end plate's three layers (see ``end_plate``),
+        from the end block Mark drew in SolidCraft over the original
+        (``data/end_block_*.csv``, ``tools/import_endblock.py``), each kept
+        where it has to be:
 
-        * core: fills the end opening in the slot's X range: what the
-          swinging door's lip and sheet never reach (``swing_clear_inside``)
-          and, below the door's rim, the frame between its long walls, down
-          to just above the frame's end wall.
-        * flange: the core grown by ``slot_depth`` (the end wall's overlap),
-          inside the door's sheet as it swings (``swing_clear_behind``) and
-          the frame's long walls; it leaves room for the U-turn rollers, the
-          capstan gear and the film in front.
-        * plate: the original end frame's traced outline, carried forward to
-          the shell: full width (``end_block_half_w``) to ``end_relief``
-          above M2.
+        * plate: Mark's outline as drawn, front edge at M2 (the seat;
+          ``end_plate`` cuts the relief).
+        * core: Mark's core, inside the end opening: what the swinging door's
+          lip and sheet never reach (``swing_clear_inside``) and, below the
+          door's rim, the frame between its long walls above its end wall.
+        * flange: Mark's flange, carried on to the rear plane, inside the
+          door's sheet as it swings
+          (``swing_clear_behind``) and the frame's long walls, above the M3
+          strips, and clear of the U-turn rollers, the capstan gear and the
+          film in front.
         """
         L, s, m = self.L, self.p.shell, self.p.mech
         lo, hi = L.frame_y
         g = m.door_gap
-        frame = rect(lo + g, s.end_wall_top_z + g, hi - g, s.cover_rim_z + 1.0)
-        core = Polygon(self.swing_clear_inside(g)).union(frame)
+        drawn = {k: end_block_outline(k) for k in ("plate", "core", "flange")}
+        opening = Polygon(self.swing_clear_inside(g)).union(
+            rect(lo + g, s.end_wall_top_z + g, hi - g, s.cover_rim_z + 1.0))
+        core = drawn["core"].intersection(opening)
         behind = Polygon(self.swing_clear_behind(g)).union(
-            rect(lo + g, s.end_wall_top_z - m.slot_depth, hi - g, s.cover_rim_z + 1.0))
-        flange = core.buffer(m.slot_depth, join_style="mitre").intersection(behind)
+            rect(lo + g, s.strip_z + g, hi - g, s.cover_rim_z + 1.0))
+        # Mark's flange stops 1.5 short of the rear plane; carried on to it, it
+        # prints standing on the bed instead of overhanging (the door's inside
+        # behind its end lip leaves room: ``swing_clear_behind``)
+        f = drawn["flange"]
+        z_top = f.bounds[3]
+        band = f.intersection(rect(-60, z_top - 3.0, 60, 80))
+        f = f.union(affinity.translate(band, 0, L.rear_z - z_top + 0.1))
+        flange = f.intersection(behind)
         # keep out of the U-turn parts and the film: rollers, sprocket teeth,
         # capstan gear (on +Y, outboard of the bracket)
         tip = m.roller_gear_m * (m.roller_gear_teeth + 2) / 2
@@ -1288,16 +1306,14 @@ class Insert:
         y_keep = L.gear_y0 + 1.5 + m.clearance
         flange = flange.difference(rect(-y_keep, -10, y_keep, z_keep))
         flange = max(getattr(flange, "geoms", [flange]), key=lambda q: q.area)
-        yc, w = s.cover_centre_y, s.end_block_half_w
-        trace = Polygon([(y + yc, z) for y, z in profile_polygon("frame_original", 40.0, 0.0)])
-        z_front = s.end_rest_z + m.end_relief
-        plate = trace.union(rect(yc - w, z_front, yc + w, min(z for _, z in trace.exterior.coords) + 1.0))
         cut = rect(-60, L.rear_z, 60, 80)
         return {k: _areas(v.difference(cut)) for k, v in
-                {"core": core, "flange": flange, "plate": plate}.items()}
+                {"core": core, "flange": flange, "plate": drawn["plate"]}.items()}
 
     def end_plate(self, side: int) -> cq.Workplane:
-        """End plate, laid out like the original 220 insert's end blocks.
+        """End plate, laid out like the original 220 insert's end blocks, in
+        the shape of the end block Mark drew over the original
+        (``end_plate_sections``).
 
         At each end the back's interior is closed by a 0.7 wall: the frame's
         end wall up to ``end_wall_top_z``, the door's end lip above it. The
@@ -1320,12 +1336,14 @@ class Insert:
                 out = solid if out is None else out.union(solid)
             return out
 
-        plate = (prism(sec["plate"], L.slot_x1, L.end_outer_x)
+        # the outer plate: its front on M2 along the end wall (the seat), and
+        # ``end_relief`` clear of it further out
+        seat_x = L.slot_x1 + m.end_seat_w
+        relieved = sec["plate"].intersection(rect(-60, s.end_rest_z + m.end_relief, 60, 80))
+        plate = (prism(sec["plate"], L.slot_x1, seat_x + 0.01)
+                 .union(prism(relieved, seat_x, L.end_outer_x))
                  .union(prism(sec["core"], L.slot_x0 - 0.01, L.slot_x1 + 0.01))
-                 .union(prism(sec["flange"], L.end_inner_x, L.slot_x0)))
-        yc, w = s.cover_centre_y, s.end_block_half_w
-        plate = plate.union(box(L.slot_x1, L.slot_x1 + m.end_seat_w, yc - w, yc + w,
-                                s.end_rest_z, s.end_rest_z + m.end_relief + 0.01))
+                 .union(prism(sec["flange"], L.end_inner_x, L.slot_x0 + 0.01)))
         if side < 0:
             plate = plate.mirror("YZ")
         # roller brackets hang down into the shell, both sides of the film

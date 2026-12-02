@@ -21,7 +21,7 @@ before printing the whole body.**
 | Metering | The -X U-turn roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film wraps it ~153 deg (1-2 teeth per row engaged) and drives it. A 12:39 spur pair (m0.4) turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the -X end in the perforation rows to clear the teeth. |
 | Advance | Knob on the -X end plate -> 1:1 miter pair (12T m0.6) -> take-up spool. About 1 to 1.6 knob turns per frame. |
 | Rewind | Knob on the +X end plate -> 8T pinion -> 26T crown wheel on the rewind fork. A crown wheel's teeth are radial, so the pinion sits on the crown's +X radius, the only place where they run along its axis. About 3.25 knob turns per spool turn. |
-| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks: a 1.5 mm inner flange inside it, the wall in a 1.0 mm slot (original 0.8; widened to print) overlapping 3 mm, a core through the opening, and the outer plate outside, with the original end frame's traced outline, carried forward to the shell. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), between the original's legs, nothing passes the inner edge of the original's hinge-side roller, so the hinge has the room it has with the original (checked against a no-go block). The closing door clamps the insert. No lock features. |
+| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), between the original's legs, nothing passes the inner edge of the original's hinge-side roller, so the hinge has the room it has with the original (checked against a no-go block). The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
@@ -70,6 +70,12 @@ plate rotation, rods) in a couple of seconds.
 * `data/frame_original.csv`: the original 220 insert's end frame outline, made
   by `tools/digitise_tracing.py` from the photo in `data/tracings/` (rulers for
   scale, paper edge as the film plane, pen offset removed).
+* `data/end_block_plate.csv`, `end_block_core.csv`, `end_block_flange.csv`:
+  the three layers of the end block Mark drew in SolidCraft (`Bronica
+  Trace.sc`, 2026-12-02), as (y, z) outlines in this model's frame. Made by
+  `python tools/import_endblock.py "<path to Bronica Trace.sc>"`, which reads
+  the design file's B-rep directly (no SolidCraft needed) and prints the
+  layers' X positions.
 * `measurements.md`: every measured value and how it was taken.
 * `out/saburo_assembly.step`: the assembly, with the steel rods, dummy
   cassette, full take-up roll and shell/cover obstacle.
@@ -254,8 +260,8 @@ checks, the dummies or the report say "not on a part".
 * **Rewind pinion play** is the tightest margin (0.12 of 0.125 mm). It needs
   the reamed bore: each extra 0.05 mm of clearance adds 0.12 mm at the pinion.
 * **Light trap at the ends.** As on the original, the back's end wall (frame
-  wall below, door lip above) sits in a slot in each end plate, overlapping
-  3 mm, with 0.15 mm each side (the original has 0.05). In front of the
+  wall below, door lip above) sits in a slot in each end plate, with 0.05 mm
+  inside and 0.25 mm outside (the original has 0.05 each side). In front of the
   rollers, sprocket and capstan gear (|y| < 22.5, up to 8 mm behind rail A)
   there is no room for the inner flange, so there the trap is the slot's
   outer side and one bend over the frame wall's top. If the test print

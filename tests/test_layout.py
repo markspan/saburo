@@ -78,7 +78,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 115
+    assert len(docs) == len({d.name for d in docs}) == 114
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d
@@ -134,23 +134,24 @@ def test_swing_check_catches_a_plain_offset_core():
 
 
 def test_end_plate_straddles_the_end_wall():
-    """The slot is centred on the 0.7 end wall with the same play each side,
-    the flange is inside it and the outer plate outside, as on the original."""
+    """The 0.7 end wall (frame wall and door lip) sits in the slot, the
+    flange inside it and the outer plate outside, the door's end in the slot."""
     L, s, m = Layout(P), P.shell, P.mech
-    play = (m.slot_w - s.end_wall_t) / 2
-    assert s.wall_x - L.slot_x0 == pytest.approx(play)
-    assert L.slot_x1 - (s.wall_x + s.end_wall_t) == pytest.approx(play)
+    assert L.slot_x0 <= s.wall_x and L.slot_x1 >= s.wall_x + s.end_wall_t
+    assert L.slot_x1 - L.slot_x0 == pytest.approx(m.slot_w)
     assert L.slot_x0 - L.end_inner_x == pytest.approx(m.flange_t)
     assert L.slot_x1 > s.cover_end_x          # the door's end stays in the slot
 
 
 def test_end_plate_reaches_the_shell():
-    """The outer plate comes down to ``end_relief`` above M2 (its seat goes
-    on down to M2), and the flange overlaps the end wall by the slot depth
-    where nothing else is in the way."""
+    """The outer plate comes down to M2 (its seat; ``end_plate`` relieves
+    the rest), the flange reaches the rear plane and stays above the M3
+    strips, and the core stays above the frame's end wall."""
     sec = Insert(P).end_plate_sections()
-    assert sec["plate"].bounds[1] == pytest.approx(P.shell.end_rest_z + P.mech.end_relief)
-    assert sec["flange"].bounds[1] == pytest.approx(P.shell.end_wall_top_z - P.mech.slot_depth, abs=0.3)
+    assert sec["plate"].bounds[1] == pytest.approx(P.shell.end_rest_z)
+    assert sec["flange"].bounds[3] == pytest.approx(L.rear_z)
+    assert sec["flange"].bounds[1] >= P.shell.strip_z
+    assert sec["core"].bounds[1] >= P.shell.end_wall_top_z
 
 
 def test_hinge_side_wall_stays_inside_the_hinge_line():
