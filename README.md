@@ -31,11 +31,20 @@ About 22 frames per 36-exposure roll.
 
 Model checks (`python saburo.py`) include: no part meets another, the
 shell, the door (its traced outside included), the hinge's room or the
-dark-slide handle; the door swings 45 deg either way without touching the
-body or the caps; the cassette drops in from above with the cap off and
-the rewind knob pulled out, and turns only 5.4 deg (advance) and 3.5 deg
-(rewind) before it is stopped; the gears mesh; every part prints without
-support except where listed.
+dark-slide handle; the whole door (traced outside, tunnel and end lips)
+swings open 45 deg about its hinge past every part, the rods, the cassette
+and a full take-up roll (`door_report`); the insert stands on the back's
+frame only by its end plates' seats, 110 mm² each on M2, the pressure plate
+a film's thickness off rails A and everything else at least 0.2 mm off the
+frame (`front_report`); the cassette drops in from above with the cap off
+and the rewind knob pulled out, and turns only 5.4 deg (advance) and 3.5
+deg (rewind) before it is stopped; the gears mesh; every part prints
+without support except where listed.
+
+The door is hinged near its front edge, so as it opens its far wall swings
+in over the insert's top corners, up to 5 mm at the rear plane. The side
+walls therefore lean in towards the top, following what the door leaves
+free with the hinge on either side (`Insert.side_wall_band`).
 
 ## Supports
 
@@ -172,7 +181,7 @@ checks, the dummies or the report say "not on a part".
   have 90 deg V bottoms and the caps' steps 45 deg chamfers, so they print
   as they are. Support is needed only under the detent yoke arms and pawl
   beam, the tips of the four roller brackets and the side walls' feet near
-  the ends: about 234 mm² in all. `out/preview_print.png` shows where;
+  the ends: about 254 mm² in all. `out/preview_print.png` shows where;
   `python saburo.py` fails if a change adds more than 350 mm².
 * Every STL comes in its print pose (`PRINT_POSE` in `saburo.py`; `python
   saburo.py` lists each with its flat area on the bed and what overhangs):
@@ -256,9 +265,12 @@ checks, the dummies or the report say "not on a part".
    chamfers run in from its open ends.
 7. Y extent of rails A and B (`Shell.rail_half_len`, assumed 24): the roller
    brackets pass over rail B with 0.5 mm clearance.
-8. Hinge side: confirm the bump on the traced outline is the hinge (sets +Y).
-   The door-swing check tries both sides, with the hinge axis assumed at
-   |y| 37.5 from the cover centre, z 9.0 (`Shell.hinge_y`, `Shell.hinge_z`).
+8. Hinge side: confirm the bump on the traced outline is the hinge (sets +Y,
+   `Shell.hinge_side`; the pin in the end photo agrees). The body and caps
+   clear the door with the hinge on either side, but the knobs stand over
+   the door's end on -Y: with the hinge on -Y the door would meet them after
+   2 deg. Hinge axis assumed at |y| 37.5 from the cover centre, z 9.0
+   (`Shell.hinge_y`, `Shell.hinge_z`).
 9. Door's end lip: modelled as the 0.7 mm wall from the traced opening out to
    the door's inside further along (the tunnel). The end plates' inner flange
    grows 3 mm past the opening only where the door's inside leaves room
