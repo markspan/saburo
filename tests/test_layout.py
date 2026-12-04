@@ -4,10 +4,10 @@ booleans, a few seconds. The geometric checks (interference, cassette
 path and stops) run with ``python saburo.py``, which exits 1 on failure."""
 import itertools
 import math
-from dataclasses import replace
 
 import pytest
 from shapely.geometry import Polygon
+from shapely.geometry import box as rect
 from shapely.ops import unary_union
 
 from saburo import (
@@ -35,8 +35,9 @@ def test_one_click_is_one_frame():
 
 
 def test_sprocket_wrap_engages_teeth():
-    """The film wraps the sprocket far enough to keep teeth engaged."""
-    assert L.film_path()[1] > 150
+    """The film wraps the sprocket more than a tooth pitch, with margin, so
+    a tooth in each row is always engaged."""
+    assert L.film_path()[1] >= 360 / P.mech.sprocket_teeth + 15
 
 
 @pytest.mark.parametrize("r", mesh_report(P), ids=lambda r: r["pair"])
@@ -45,32 +46,60 @@ def test_gear_pair_can_mesh(r):
     assert r["ok"], r["detail"]
 
 
-def test_mesh_check_catches_a_crossed_pinion(monkeypatch):
-    """v1 had the pinion on top of the crown (axis tangent, teeth crossed
-    at 90 degrees): the check must reject that layout."""
-    monkeypatch.setattr(Layout, "rewind_axis", property(
-        lambda self: (-22.14, self.p.mech.cassette_z + self.crown_rp)))
-    crown = next(r for r in mesh_report(P) if r["pair"].startswith("rewind"))
-    assert not crown["ok"]
-
-
 @pytest.mark.parametrize("r", support_report(P), ids=lambda r: r["part"])
 def test_support_within_limits(r):
     """Bearing play, plate rotation and pin support meet the design rules."""
     assert r["ok"], r
 
 
-def test_rewind_bearing_needs_reaming():
-    """Unreamed (0.15 mm clearance) the rewind pinion has too much play."""
-    loose = replace(P, mech=replace(P.mech, shaft_ream_d=P.mech.shaft_d + 0.3))
-    rewind = next(r for r in support_report(loose) if r["part"] == "rewind_shaft")
-    assert not rewind["ok"]
+def test_rewind_pull_frees_the_tines():
+    """Pulled out, the rewind tines clear the cassette spool by 1 mm, and
+    the collar stops on the housing wall only after that."""
+    m = P.mech
+    tip_pulled = L.fork_y + m.tine_len + L.spindle_sign * L.crank_pull
+    spool_end = -(P.film.cassette_half_len + P.film.spindle_len)
+    assert spool_end - tip_pulled >= 1.0 - 0.15 - 1e-9
+    assert L.fork_y - m.collar_t - L.crank_pull > L.wall_in_neg
+
+
+def test_spools_sit_outside_the_door():
+    """Each crank's full bearing stands outside the slot, so its shaft and
+    knob clear the door's end; the knobs clear the door's outside; the
+    take-up's -Y hub stays outside the slot."""
+    m = P.mech
+    assert L.spool_x - (m.shaft_ream_d / 2 + m.bearing_wall) >= L.slot_x1 - 1e-9
+    door_out = -_load_profile("cover_outer")[:, 1].min()
+    assert -L.knob_y0 >= door_out + m.clearance - 1e-9
+    assert L.spool_x - L.takeup_hub_r >= L.slot_x1
+
+
+def test_cassette_passes_the_door_end_opening():
+    """Where the cassette crosses the door's end (|x| up to the slot's outer
+    face), its section lies in what the swinging door leaves free."""
+    ins = Insert(P)
+    s, f, m = P.shell, P.film, P.mech
+    lo, hi = L.frame_y
+    free = Polygon(ins.swing_clear_inside(m.door_gap)).union(
+        rect(lo + m.door_gap, s.end_wall_top_z + m.door_gap, hi - m.door_gap, s.cover_rim_z + 1.0))
+    cx, cz = L.cassette_c
+    dx = cx - L.slot_x0
+    half = math.sqrt(f.cassette_r ** 2 - dx ** 2)
+    section = rect(-f.cassette_half_len, cz - half, f.cassette_half_len, cz + half)
+    assert section.within(free)
+
+
+def test_film_leaves_the_lip_almost_straight():
+    """The film turns at most 20 degrees as it leaves the cassette's lip for
+    the sprocket, and the lip stays clear of the sprocket's teeth."""
+    from shapely.geometry import Point
+    assert L.mouth_turn_deg <= 20.0
+    assert Polygon(L.lip_polygon).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + 0.3
 
 
 def test_every_rod_has_a_length_and_one_glue_spot():
-    """Rods A to E exist, have a cut length and exactly one glue spot."""
+    """Rods A to C exist, have a cut length and exactly one glue spot."""
     rods = Insert(P).rods()
-    assert [r.key for r in rods] == list("ABCDE")
+    assert [r.key for r in rods] == list("ABC")
     for r in rods:
         assert r.length > 0 and r.glue
 
@@ -78,7 +107,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 114
+    assert len(docs) == len({d.name for d in docs}) == 111
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d
@@ -88,7 +117,7 @@ def test_recorder_sees_what_a_part_reads():
     """Building the plate retainer reads the post positions, not the gears."""
     _, used = recorded(P, lambda ins: ins.plate_retainer())
     assert {"mech.post_y", "mech.post_r", "mech.retainer_t"} <= used
-    assert not any(name.startswith("mech.miter") for name in used)
+    assert not any(name.startswith("mech.roller_gear") for name in used)
 
 
 def test_parameter_effect_finds_where_a_value_acts():
@@ -147,11 +176,12 @@ def test_end_plate_reaches_the_shell():
     """The outer plate comes down to M2 (its seat; ``end_plate`` relieves
     the rest), the flange reaches the rear plane and stays above the M3
     strips, and the core stays above the frame's end wall."""
-    sec = Insert(P).end_plate_sections()
-    assert sec["plate"].bounds[1] == pytest.approx(P.shell.end_rest_z)
-    assert sec["flange"].bounds[3] == pytest.approx(L.rear_z)
-    assert sec["flange"].bounds[1] >= P.shell.strip_z
-    assert sec["core"].bounds[1] >= P.shell.end_wall_top_z
+    for side in (-1, 1):
+        sec = Insert(P).end_plate_sections(side)
+        assert sec["plate"].bounds[1] == pytest.approx(P.shell.end_rest_z)
+        assert sec["flange"].bounds[3] == pytest.approx(L.rear_z)
+        assert sec["flange"].bounds[1] >= P.shell.strip_z
+        assert sec["core"].bounds[1] >= P.shell.end_wall_top_z
 
 
 def test_hinge_side_wall_stays_inside_the_hinge_line():
@@ -165,16 +195,12 @@ def test_hinge_side_wall_stays_inside_the_hinge_line():
     assert L.wall_outer_y(+1, L.rear_z, hx + 1.0) > L.hinge_line_y    # the legs keep the full wall
 
 
-def test_leader_slot_passes_rod_c():
-    """The take-up leader slot is within the ISO 1019 slot widths, misses
-    rod C's bore with a printable wall, and takes the tongue at least 8 mm
-    deep and at least a full tongue wide."""
+def test_leader_slot_takes_a_tongue():
+    """The take-up leader slot is within the ISO 1019 slot widths and takes
+    the tongue at least 8 mm deep and at least a full tongue wide."""
     m = P.mech
-    bore_r = (m.axle_d + m.bore_clear) / 2
-    inner = m.leader_slot_offset - m.leader_slot_w / 2
-    outer = m.leader_slot_offset + m.leader_slot_w / 2
+    outer = abs(m.leader_slot_offset) + m.leader_slot_w / 2
     assert 0.7 <= m.leader_slot_w <= 1.5
-    assert inner - bore_r >= 0.8
     depth = math.sqrt(m.takeup_core_r ** 2 - m.leader_slot_offset ** 2) + \
         math.sqrt(m.takeup_core_r ** 2 - outer ** 2) - 1.2
     assert depth >= 8.0
@@ -190,8 +216,8 @@ def test_loading_rule_leaves_frame_one_clean():
     assert back == P.mech.sprocket_teeth
     assert 2.0 <= margin < L.frame_pitch
     assert (back, clicks) == (4, 2)
-    assert L.fog_run == pytest.approx(75.6, abs=0.1)
-    assert margin == pytest.approx(5.1, abs=0.1)
+    assert L.fog_run == pytest.approx(70.9, abs=0.1)
+    assert margin == pytest.approx(9.9, abs=0.1)
 
 
 def test_every_part_has_a_print_pose():

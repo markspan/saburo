@@ -28,7 +28,8 @@
       "cover_t": 0.7,
       "hinge_y": 37.5,
       "hinge_z": 9.0,
-      "original_overall_x": 91.4
+      "original_overall_x": 91.4,
+      "dark_slide_top_z": 4.5
     },
     "film": {
       "width": 35.0,
@@ -44,7 +45,7 @@
       "hub_len": 1.4,
       "hub_r": 3.4,
       "mouth_depth": 3.8,
-      "mouth_width": 8.0
+      "lip_t": 3.0
     },
     "mech": {
       "frame_perfs": 13,
@@ -56,7 +57,7 @@
       "tooth_clear_b": 0.2,
       "roller_gear_teeth": 12,
       "roller_gear_m": 0.4,
-      "detent_angle_deg": 20.0,
+      "detent_angle_deg": 35.0,
       "plate_half_x": 30.1,
       "plate_half_y": 17.0,
       "plate_notch_x": 28.4,
@@ -71,23 +72,20 @@
       "bow_glue_gap": 0.1,
       "carrier_z0": 7.0,
       "carrier_t": 2.5,
-      "cassette_x": 19.0,
-      "cassette_z": 22.6,
-      "takeup_x": -12.0,
-      "takeup_z": 17.0,
-      "takeup_core_r": 6.0,
+      "cassette_z": 22.75,
+      "lip_deg": 199.0,
+      "takeup_z": 19.2,
+      "takeup_core_r": 8.0,
       "takeup_half_len": 17.8,
       "leader_slot_w": 1.2,
       "leader_slot_half_len": 16.0,
-      "leader_slot_offset": 2.6,
-      "miter_m": 0.6,
-      "miter_teeth": 12,
-      "miter_face": 2.0,
-      "crown_teeth": 26,
-      "crown_m": 0.5,
-      "pinion_teeth": 8,
-      "pinion_w": 2.4,
+      "leader_slot_offset": 0.0,
+      "stub_len": 1.6,
+      "socket_len": 8.0,
       "tine_len": 2.5,
+      "collar_t": 1.0,
+      "knob_r": 6.5,
+      "knob_t": 5.0,
       "capstan_hub_r": 1.5,
       "wall": 1.6,
       "end_plate_out": 6.0,
@@ -98,6 +96,8 @@
       "end_relief": 0.5,
       "end_seat_w": 1.5,
       "wall_z0": 9.2,
+      "cap_step": 1.0,
+      "cap_gap": 0.1,
       "wall_step": 2.5,
       "wall_joint_h": 8.0,
       "axle_d": 2.0,
@@ -109,16 +109,13 @@
       "shaft_ream_d": 4.1,
       "bearing_wall": 1.7,
       "axial_gap": 0.2,
-      "play_limit_m": 0.25,
-      "rewind_hub_r": 2.4,
       "post_y": 14.0,
       "post_r": 1.4,
       "plate_travel": 0.5,
       "retainer_t": 1.0,
       "notch_clear": 0.8,
       "lip_gap": 0.5,
-      "lip_bar_w": 2.5,
-      "lip_bar_z0": 4.0
+      "lip_bar_w": 2.0
     }
   },
   "parameters": [
@@ -128,6 +125,7 @@
       "unit": "mm",
       "meaning": "inner rails A, centre |x| (edges 59.7 / 55.8 apart)",
       "used_by": [
+        "checks",
         "dummies",
         "report"
       ]
@@ -138,6 +136,7 @@
       "unit": "mm",
       "meaning": "inner rail A width",
       "used_by": [
+        "checks",
         "dummies",
         "report"
       ]
@@ -167,6 +166,8 @@
       "meaning": "B top above A top (towards the rear)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -174,7 +175,6 @@
         "dummies",
         "idler_roller",
         "report",
-        "rewind_shaft",
         "rods"
       ]
     },
@@ -194,6 +194,8 @@
       "meaning": "shell side walls, interior half-length",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -201,7 +203,6 @@
         "dummies",
         "idler_roller",
         "report",
-        "rewind_shaft",
         "rods"
       ]
     },
@@ -212,6 +213,8 @@
       "meaning": "C bar to C bar = 42.0",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
         "plate_carrier",
         "report"
@@ -236,13 +239,12 @@
       "meaning": "cover centre relative to aperture centre",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "plate_carrier",
-        "report",
-        "rewind_fork",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -252,13 +254,12 @@
       "meaning": "top of the cover's high walls",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "plate_carrier",
-        "report",
-        "rewind_fork",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -268,13 +269,12 @@
       "meaning": "61.0 inside at the rim",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "plate_carrier",
-        "report",
-        "rewind_fork",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -284,13 +284,12 @@
       "meaning": "58.44 inside at the floor",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "plate_carrier",
-        "report",
-        "rewind_fork",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -300,13 +299,12 @@
       "meaning": "inside floor, centre",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "plate_carrier",
-        "report",
-        "rewind_fork",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -336,6 +334,8 @@
       "meaning": "M2: surfaces the end blocks stand on, outside the end walls",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
         "report"
       ]
@@ -356,6 +356,8 @@
       "meaning": "G4: top of the frame's end wall (the door lip carries on above it)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
         "report"
       ]
@@ -367,6 +369,8 @@
       "meaning": "M3: strips between the C bars and the frame's long walls",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
         "report"
       ]
@@ -378,6 +382,8 @@
       "meaning": "M3: strip width, hinge side (+Y)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
         "plate_carrier",
         "report"
@@ -390,6 +396,8 @@
       "meaning": "M3: strip width, other side",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
         "plate_carrier",
         "report"
@@ -404,9 +412,7 @@
         "body",
         "dummies",
         "plate_carrier",
-        "report",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -418,9 +424,7 @@
         "body",
         "dummies",
         "plate_carrier",
-        "report",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -430,6 +434,8 @@
       "meaning": "door sheet thickness at its open ends (caliper)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "report"
@@ -442,6 +448,8 @@
       "meaning": "ASSUMED: door hinge axis, |y| from the cover centre (outline bump)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "report"
       ]
@@ -453,6 +461,8 @@
       "meaning": "ASSUMED: door hinge axis height",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "report"
       ]
@@ -463,6 +473,23 @@
       "unit": "mm",
       "meaning": "whole back across the 220 insert end frames",
       "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "dummies",
+        "report"
+      ]
+    },
+    {
+      "name": "shell.dark_slide_top_z",
+      "value": 4.5,
+      "unit": "mm",
+      "meaning": "past the back's ends the dark-slide handle stays below this (Mark, 2026-12-03)",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "dummies",
         "report"
       ]
     },
@@ -472,14 +499,8 @@
       "unit": "mm",
       "meaning": "film width",
       "used_by": [
-        "body",
-        "capstan_gear",
-        "capstan_roller",
-        "checks",
-        "detent_wheel",
-        "idler_roller",
-        "report",
-        "rods"
+        "dummies",
+        "report"
       ]
     },
     {
@@ -490,6 +511,8 @@
       "used_by": [
         "body",
         "bow_spring",
+        "cap_cassette",
+        "cap_takeup",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -498,7 +521,6 @@
         "idler_roller",
         "pressure_plate",
         "report",
-        "rewind_shaft",
         "rods"
       ]
     },
@@ -508,6 +530,8 @@
       "unit": "mm",
       "meaning": "36 exposures and leader: sizes the full take-up roll",
       "used_by": [
+        "body",
+        "cap_takeup",
         "dummies",
         "report"
       ]
@@ -519,6 +543,7 @@
       "meaning": "perforation pitch (KS)",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -546,10 +571,10 @@
       "meaning": "25.1 mm shell",
       "used_by": [
         "body",
+        "cap_cassette",
         "checks",
         "dummies",
-        "report",
-        "rewind_shaft"
+        "report"
       ]
     },
     {
@@ -559,13 +584,19 @@
       "meaning": "half the shell length over the end caps (38.5)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
+        "capstan_gear",
+        "capstan_roller",
         "checks",
+        "detent_wheel",
         "dummies",
-        "knob_rewind",
+        "idler_roller",
+        "knob_advance",
         "report",
-        "rewind_fork",
         "rewind_shaft",
-        "rods"
+        "rods",
+        "takeup_spool"
       ]
     },
     {
@@ -575,13 +606,14 @@
       "meaning": "long spool end beyond the shell (rewind fork side, -Y)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
-        "knob_rewind",
+        "knob_advance",
         "report",
-        "rewind_fork",
         "rewind_shaft",
-        "rods"
+        "takeup_spool"
       ]
     },
     {
@@ -590,8 +622,11 @@
       "unit": "mm",
       "meaning": "long spool end radius",
       "used_by": [
+        "body",
+        "cap_cassette",
         "checks",
-        "dummies"
+        "dummies",
+        "report"
       ]
     },
     {
@@ -601,7 +636,7 @@
       "meaning": "MEASURE with the fork test print",
       "used_by": [
         "fork_test",
-        "rewind_fork"
+        "rewind_shaft"
       ]
     },
     {
@@ -610,8 +645,12 @@
       "unit": "mm",
       "meaning": "short spool end beyond the shell (cradle side, +Y)",
       "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "report"
       ]
     },
     {
@@ -621,6 +660,7 @@
       "meaning": "short spool end radius",
       "used_by": [
         "body",
+        "cap_cassette",
         "checks",
         "dummies",
         "report"
@@ -630,26 +670,24 @@
       "name": "film.mouth_depth",
       "value": 3.8,
       "unit": "mm",
-      "meaning": "lip (felt mouth) beyond the shell; modelled as a box",
+      "meaning": "lip's far end beyond the shell, radially; the lip runs on from the shell's tangent",
       "used_by": [
         "body",
         "checks",
         "dummies",
-        "report",
-        "rewind_shaft"
+        "report"
       ]
     },
     {
-      "name": "film.mouth_width",
-      "value": 8.0,
+      "name": "film.lip_t",
+      "value": 3.0,
       "unit": "mm",
-      "meaning": "lip width across the slot (modelled)",
+      "meaning": "lip thickness, round the film slot (modelled)",
       "used_by": [
         "body",
         "checks",
         "dummies",
-        "report",
-        "rewind_shaft"
+        "report"
       ]
     },
     {
@@ -659,6 +697,7 @@
       "meaning": "13 x 4.75 = 61.75 mm pitch: 55.8 frame + 5.95 gap",
       "used_by": [
         "body",
+        "capstan_gear",
         "checks",
         "detent_wheel",
         "report",
@@ -669,14 +708,13 @@
       "name": "mech.roller_r",
       "value": 3.0,
       "unit": "mm",
-      "meaning": "idler U-turn roller (film bend radius)",
+      "meaning": "idler roller at the +X end (film bend radius)",
       "used_by": [
         "body",
+        "cap_takeup",
         "checks",
-        "dummies",
         "idler_roller",
         "report",
-        "rewind_shaft",
         "rods"
       ]
     },
@@ -687,6 +725,7 @@
       "meaning": "capstan sprocket, per perforation row",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -703,6 +742,7 @@
       "meaning": "radial height above the hub",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -739,6 +779,7 @@
       "meaning": "tooth tip above rail B at the bottom of the turn",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "capstan_roller",
         "checks",
@@ -755,6 +796,7 @@
       "meaning": "capstan gear; detent = 12 * 13 / 4 = 39",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "checks",
         "detent_wheel",
@@ -769,6 +811,7 @@
       "meaning": "module of the capstan gear / detent wheel pair",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "checks",
         "detent_wheel",
@@ -778,11 +821,12 @@
     },
     {
       "name": "mech.detent_angle_deg",
-      "value": 20.0,
+      "value": 35.0,
       "unit": "deg",
-      "meaning": "detent wheel direction from the capstan, +Z towards +X (clear of the hinge)",
+      "meaning": "detent wheel direction from the capstan, +Z towards -X: clear of the +X flange",
       "used_by": [
         "body",
+        "capstan_gear",
         "checks",
         "detent_wheel",
         "report",
@@ -813,7 +857,7 @@
       "name": "mech.plate_notch_x",
       "value": 28.4,
       "unit": "mm",
-      "meaning": "plate stops here in the perforation rows (-X end)",
+      "meaning": "plate stops here in the perforation rows (+X end, the sprocket)",
       "used_by": [
         "pressure_plate"
       ]
@@ -931,73 +975,56 @@
       ]
     },
     {
-      "name": "mech.cassette_x",
-      "value": 19.0,
-      "unit": "mm",
-      "meaning": "cassette axis X position (the axis runs along Y)",
-      "used_by": [
-        "body",
-        "checks",
-        "dummies",
-        "report",
-        "rewind_fork",
-        "rewind_shaft",
-        "rods"
-      ]
-    },
-    {
       "name": "mech.cassette_z",
-      "value": 22.6,
+      "value": 22.75,
       "unit": "mm",
       "meaning": "cassette axis height behind the film plane",
       "used_by": [
         "body",
+        "cap_cassette",
         "checks",
         "dummies",
         "knob_rewind",
         "report",
-        "rewind_fork",
-        "rewind_shaft",
-        "rods"
+        "rewind_shaft"
       ]
     },
     {
-      "name": "mech.takeup_x",
-      "value": -12.0,
-      "unit": "mm",
-      "meaning": "low and inward: maximises sprocket wrap (~153 deg)",
+      "name": "mech.lip_deg",
+      "value": 199.0,
+      "unit": "deg",
+      "meaning": "cassette held with its lip's root here (deg from +X towards +Z, seen from -Y)",
       "used_by": [
-        "advance_shaft",
         "body",
         "checks",
         "dummies",
-        "report",
-        "rods",
-        "takeup_spool"
+        "report"
       ]
     },
     {
       "name": "mech.takeup_z",
-      "value": 17.0,
+      "value": 19.2,
       "unit": "mm",
-      "meaning": "take-up axis height behind the film plane",
+      "meaning": "take-up axis height: the full roll clears the sprocket, the housing the dark slide",
       "used_by": [
-        "advance_shaft",
         "body",
+        "cap_takeup",
         "checks",
         "dummies",
         "knob_advance",
         "report",
-        "rods",
         "takeup_spool"
       ]
     },
     {
       "name": "mech.takeup_core_r",
-      "value": 6.0,
+      "value": 8.0,
       "unit": "mm",
-      "meaning": "take-up core radius (first turn of film)",
+      "meaning": "take-up core radius: the film wraps the sprocket ~100 deg from the first turn",
       "used_by": [
+        "body",
+        "cap_takeup",
+        "checks",
         "dummies",
         "report",
         "takeup_spool"
@@ -1007,12 +1034,10 @@
       "name": "mech.takeup_half_len",
       "value": 17.8,
       "unit": "mm",
-      "meaning": "core half-length along Y (film 35 wide)",
+      "meaning": "core's +Y end from the film's centre line (film 35 wide)",
       "used_by": [
-        "advance_shaft",
         "body",
-        "checks",
-        "knob_advance",
+        "cap_takeup",
         "report",
         "takeup_spool"
       ]
@@ -1037,21 +1062,21 @@
     },
     {
       "name": "mech.leader_slot_offset",
-      "value": 2.6,
+      "value": 0.0,
       "unit": "mm",
-      "meaning": "leader slot's centre plane from the core axis: passes rod C",
+      "meaning": "leader slot's centre plane from the core axis",
       "used_by": [
         "takeup_spool"
       ]
     },
     {
-      "name": "mech.miter_m",
-      "value": 0.6,
+      "name": "mech.stub_len",
+      "value": 1.6,
       "unit": "mm",
-      "meaning": "advance: 1:1 miter pair, shaft (X) to take-up (Y)",
+      "meaning": "take-up spool's +Y stub, in a blind hole in the housing's +Y wall",
       "used_by": [
-        "advance_shaft",
         "body",
+        "cap_takeup",
         "checks",
         "knob_advance",
         "report",
@@ -1059,90 +1084,68 @@
       ]
     },
     {
-      "name": "mech.miter_teeth",
-      "value": 12,
-      "unit": "",
-      "meaning": "teeth on each miter",
+      "name": "mech.socket_len",
+      "value": 8.0,
+      "unit": "mm",
+      "meaning": "advance knob's shaft glued this deep into the take-up spool",
       "used_by": [
-        "advance_shaft",
-        "body",
-        "checks",
         "knob_advance",
-        "report",
         "takeup_spool"
-      ]
-    },
-    {
-      "name": "mech.miter_face",
-      "value": 2.0,
-      "unit": "mm",
-      "meaning": "face width along the cone",
-      "used_by": [
-        "advance_shaft",
-        "body",
-        "checks",
-        "report",
-        "takeup_spool"
-      ]
-    },
-    {
-      "name": "mech.crown_teeth",
-      "value": 26,
-      "unit": "",
-      "meaning": "rewind: crown wheel on the fork ...",
-      "used_by": [
-        "body",
-        "checks",
-        "report",
-        "rewind_fork",
-        "rewind_shaft"
-      ]
-    },
-    {
-      "name": "mech.crown_m",
-      "value": 0.5,
-      "unit": "mm",
-      "meaning": "module of the crown wheel and its pinion",
-      "used_by": [
-        "body",
-        "checks",
-        "knob_rewind",
-        "report",
-        "rewind_fork",
-        "rewind_shaft"
-      ]
-    },
-    {
-      "name": "mech.pinion_teeth",
-      "value": 8,
-      "unit": "",
-      "meaning": "... driven by the pinion on the rewind shaft",
-      "used_by": [
-        "body",
-        "checks",
-        "knob_rewind",
-        "report",
-        "rewind_shaft"
-      ]
-    },
-    {
-      "name": "mech.pinion_w",
-      "value": 2.4,
-      "unit": "mm",
-      "meaning": "covers the crown's 2.2 mm tooth length",
-      "used_by": [
-        "checks",
-        "rewind_shaft"
       ]
     },
     {
       "name": "mech.tine_len",
       "value": 2.5,
       "unit": "mm",
-      "meaning": "rewind fork tines into the cassette spool",
+      "meaning": "rewind tines into the cassette spool",
       "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
         "fork_test",
-        "rewind_fork"
+        "knob_advance",
+        "report",
+        "rewind_shaft",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.collar_t",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "rewind shaft collar: stops the pulled-out knob on the housing wall",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "knob_advance",
+        "report",
+        "rewind_shaft",
+        "takeup_spool"
+      ]
+    },
+    {
+      "name": "mech.knob_r",
+      "value": 6.5,
+      "unit": "mm",
+      "meaning": "knob radius",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind"
+      ]
+    },
+    {
+      "name": "mech.knob_t",
+      "value": 5.0,
+      "unit": "mm",
+      "meaning": "knob thickness",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
       ]
     },
     {
@@ -1152,6 +1155,7 @@
       "meaning": "runs in the +Y bracket, carries the glued gear",
       "used_by": [
         "body",
+        "cap_cassette",
         "capstan_gear",
         "capstan_roller",
         "report"
@@ -1164,11 +1168,11 @@
       "meaning": "side-wall thickness (and other thin walls)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "plate_carrier",
         "plate_retainer",
-        "report",
-        "rewind_fork",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -1177,14 +1181,11 @@
       "unit": "mm",
       "meaning": "outer plate thickness (X), outside the slot",
       "used_by": [
-        "advance_shaft",
         "body",
-        "checks",
+        "cap_cassette",
+        "cap_takeup",
         "dummies",
-        "knob_advance",
-        "knob_rewind",
-        "report",
-        "rewind_shaft"
+        "report"
       ]
     },
     {
@@ -1193,14 +1194,16 @@
       "unit": "mm",
       "meaning": "between the outer plates' inner faces (Mark's end blocks, 2026-12-02)",
       "used_by": [
-        "advance_shaft",
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "dummies",
         "knob_advance",
         "knob_rewind",
         "report",
-        "rewind_shaft"
+        "rewind_shaft",
+        "takeup_spool"
       ]
     },
     {
@@ -1210,6 +1213,8 @@
       "meaning": "end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "report"
       ]
@@ -1221,6 +1226,8 @@
       "meaning": "inner flange, inside the end wall (Mark's; the original's is 1.5)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "report"
       ]
@@ -1232,6 +1239,8 @@
       "meaning": "door (and frame) to the core and flange of the end plates",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "report"
       ]
     },
@@ -1242,6 +1251,8 @@
       "meaning": "end plate front stands this far off M2, except its seat",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "report"
       ]
     },
@@ -1252,6 +1263,8 @@
       "meaning": "seat: the strip of the end plate front beside the end wall, on M2",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "report"
       ]
     },
@@ -1262,8 +1275,32 @@
       "meaning": "side walls and brackets start here, above the door rim (7.85)",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "plate_carrier",
         "report"
+      ]
+    },
+    {
+      "name": "mech.cap_step",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "cap's light-trap step: ledge width round the drop-in opening",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.cap_gap",
+      "value": 0.1,
+      "unit": "mm",
+      "meaning": "cap to housing on the opening's sides",
+      "used_by": [
+        "cap_cassette",
+        "cap_takeup"
       ]
     },
     {
@@ -1280,7 +1317,7 @@
       "name": "mech.wall_joint_h",
       "value": 8.0,
       "unit": "mm",
-      "meaning": "... from the shell top up this far (clear of the rewind pinion)",
+      "meaning": "... from the shell top up this far",
       "used_by": [
         "body",
         "report"
@@ -1293,13 +1330,13 @@
       "meaning": "steel rod for spools/rollers/wheels",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "capstan_roller",
         "detent_wheel",
         "idler_roller",
         "report",
-        "rewind_fork",
-        "rods",
-        "takeup_spool"
+        "rods"
       ]
     },
     {
@@ -1308,11 +1345,13 @@
       "unit": "mm",
       "meaning": "knob shafts (printed)",
       "used_by": [
-        "advance_shaft",
+        "body",
         "checks",
         "knob_advance",
         "knob_rewind",
-        "rewind_shaft"
+        "report",
+        "rewind_shaft",
+        "takeup_spool"
       ]
     },
     {
@@ -1322,10 +1361,17 @@
       "meaning": "general gap between parts that must not touch",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
+        "capstan_gear",
+        "capstan_roller",
         "checks",
+        "detent_wheel",
+        "idler_roller",
+        "knob_advance",
+        "knob_rewind",
         "plate_carrier",
         "report",
-        "rewind_fork",
         "rewind_shaft",
         "rods",
         "takeup_spool"
@@ -1338,14 +1384,14 @@
       "meaning": "radial clearance: rod in a printed hole",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "capstan_roller",
         "checks",
         "detent_wheel",
         "idler_roller",
         "plate_carrier",
-        "report",
-        "rewind_fork",
-        "takeup_spool"
+        "report"
       ]
     },
     {
@@ -1355,6 +1401,8 @@
       "meaning": "side walls and plate backs stop this far below the door's floor",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "report"
       ]
     },
@@ -1375,9 +1423,15 @@
       "meaning": "knob-shaft bearings, reamed with a drill after printing",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
+        "dummies",
+        "knob_advance",
+        "knob_rewind",
         "report",
-        "rewind_shaft"
+        "rewind_shaft",
+        "takeup_spool"
       ]
     },
     {
@@ -1387,42 +1441,30 @@
       "meaning": "wall around the knob-shaft bearings",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
+        "dummies",
+        "knob_advance",
+        "knob_rewind",
         "report",
-        "rewind_shaft"
+        "rewind_shaft",
+        "takeup_spool"
       ]
     },
     {
       "name": "mech.axial_gap",
       "value": 0.2,
       "unit": "mm",
-      "meaning": "play at each thrust face and between knob and end plate",
+      "meaning": "play at each thrust face and between knob and bearing",
       "used_by": [
         "body",
+        "cap_cassette",
+        "cap_takeup",
         "checks",
         "knob_advance",
-        "knob_rewind",
         "report",
-        "rewind_shaft"
-      ]
-    },
-    {
-      "name": "mech.play_limit_m",
-      "value": 0.25,
-      "unit": "modules",
-      "meaning": "design rule: radial play at a gear <= this many modules",
-      "used_by": [
-        "checks"
-      ]
-    },
-    {
-      "name": "mech.rewind_hub_r",
-      "value": 2.4,
-      "unit": "mm",
-      "meaning": "pinion hub, outward stop on the rewind bearing",
-      "used_by": [
-        "checks",
-        "rewind_shaft"
+        "takeup_spool"
       ]
     },
     {
@@ -1482,7 +1524,7 @@
       "name": "mech.lip_gap",
       "value": 0.5,
       "unit": "mm",
-      "meaning": "cassette lip to its stop bar (rotation before contact)",
+      "meaning": "cassette lip to its rewind stop bar (rotation before contact)",
       "used_by": [
         "body",
         "report"
@@ -1490,19 +1532,9 @@
     },
     {
       "name": "mech.lip_bar_w",
-      "value": 2.5,
+      "value": 2.0,
       "unit": "mm",
-      "meaning": "stop bar width along X",
-      "used_by": [
-        "body",
-        "report"
-      ]
-    },
-    {
-      "name": "mech.lip_bar_z0",
-      "value": 4.0,
-      "unit": "mm",
-      "meaning": "stop bar underside: clear of the plate bows",
+      "meaning": "rewind stop bar thickness, square to the lip",
       "used_by": [
         "body",
         "report"
@@ -1511,70 +1543,70 @@
   ],
   "layout": {
     "body_bbox_mm": [
-      -43.5,
-      43.5,
-      -35.1,
+      -55.56,
+      56.7,
+      -36.62,
       37.41,
       -2.0,
       37.7
     ],
-    "overall_x_mm": 87.0,
+    "overall_x_mm": 112.26,
     "original_overall_x_mm": 91.4,
+    "past_original_end_mm": {
+      "+X (cassette)": 11.0,
+      "-X (take-up)": 9.9
+    },
     "frame_mm": [
       55.8,
       35.0
     ],
     "frame_pitch_mm": 61.75,
     "sprocket_pitch_r": 3.024,
-    "sprocket_wrap_deg": 152.6,
+    "sprocket_wrap_deg": 109.8,
     "capstan_centre": [
-      -32.54,
+      32.54,
       4.06
     ],
     "detent_teeth": 39,
     "frames_per_36exp": 22,
     "roller_centre": [
-      33.15,
+      -33.15,
       3.33
     ],
-    "back_run_z": 6.46,
-    "advance_axis_yz": [
-      -22.0,
-      17.0
+    "cassette_axis_xz": [
+      41.25,
+      22.75
     ],
-    "rewind_axis_yz": [
-      -22.14,
-      22.6
+    "takeup_axis_xz": [
+      -41.25,
+      19.2
     ],
-    "takeup_full_r": 10.11
+    "mouth_xz": [
+      32.8,
+      8.76
+    ],
+    "film_turn_at_lip_deg": 17.9,
+    "takeup_full_r": 11.41,
+    "knob_y_mm": [
+      -36.82,
+      -41.82
+    ]
   },
   "rods": [
     {
       "key": "A",
       "use": "idler roller",
-      "length_mm": 41.0,
+      "length_mm": 44.0,
       "glue": "one bracket"
     },
     {
       "key": "B",
       "use": "capstan sprocket",
-      "length_mm": 42.5,
+      "length_mm": 45.5,
       "glue": "the bracket without the hub"
     },
     {
       "key": "C",
-      "use": "take-up spool",
-      "length_mm": 51.5,
-      "glue": "one side wall"
-    },
-    {
-      "key": "D",
-      "use": "rewind fork",
-      "length_mm": 4.5,
-      "glue": "the side wall"
-    },
-    {
-      "key": "E",
       "use": "detent wheel",
       "length_mm": 7.5,
       "glue": "the yoke arm on the film side"
@@ -1582,12 +1614,6 @@
   ],
   "checks": {
     "interference": [
-      {
-        "a": "body",
-        "b": "detent_wheel",
-        "volume_mm3": 11.388,
-        "expected": true
-      },
       {
         "a": "bow_spring",
         "b": "plate_carrier",
@@ -1607,51 +1633,15 @@
         "expected": true
       },
       {
-        "a": "capstan_gear",
-        "b": "detent_wheel",
-        "volume_mm3": 0.019,
-        "expected": true
-      },
-      {
         "a": "takeup_spool",
         "b": "DUMMY_takeup_full",
-        "volume_mm3": 3475.405,
-        "expected": true
-      },
-      {
-        "a": "advance_shaft",
-        "b": "knob_advance",
-        "volume_mm3": 2.277,
-        "expected": true
-      },
-      {
-        "a": "rewind_fork",
-        "b": "rewind_shaft",
-        "volume_mm3": 0.069,
-        "expected": true
-      },
-      {
-        "a": "rewind_fork",
-        "b": "DUMMY_cassette",
-        "volume_mm3": 22.515,
+        "volume_mm3": 6470.001,
         "expected": true
       },
       {
         "a": "rewind_shaft",
-        "b": "knob_rewind",
-        "volume_mm3": 2.277,
-        "expected": true
-      },
-      {
-        "a": "rod_C",
-        "b": "DUMMY_takeup_full",
-        "volume_mm3": 109.956,
-        "expected": true
-      },
-      {
-        "a": "rod_D",
         "b": "DUMMY_cassette",
-        "volume_mm3": 1.1,
+        "volume_mm3": 22.813,
         "expected": true
       }
     ],
@@ -1660,44 +1650,34 @@
         "pair": "capstan_gear / detent_wheel",
         "ok": true,
         "detail": "centre distance 10.200 (nominal 10.200)"
-      },
-      {
-        "pair": "advance_shaft / takeup_spool",
-        "ok": true,
-        "detail": "cone apexes 0.0000 apart"
-      },
-      {
-        "pair": "rewind_shaft / rewind_fork",
-        "ok": true,
-        "detail": "pinion axis 0.000 off the crown centre, at crown radius 6.40 (teeth 5.3..7.5)"
       }
     ],
     "supports": [
       {
-        "part": "advance_shaft",
+        "part": "crank bearings",
         "ok": true,
-        "bore_mm": [
-          -43.5,
-          -15.8
-        ],
-        "bore_length_mm": 27.7,
-        "gear_overhang_mm": 0.9,
-        "radial_play_at_gear_mm": 0.053,
-        "limit_mm": 0.15,
-        "axial_play_mm": 0.4
+        "bore_length_mm": 7.2,
+        "min_mm": 6.0,
+        "radial_play_mm": 0.05
       },
       {
         "part": "rewind_shaft",
         "ok": true,
-        "bore_mm": [
-          32.99,
-          43.5
-        ],
-        "bore_length_mm": 10.5,
-        "gear_overhang_mm": 7.6,
-        "radial_play_at_gear_mm": 0.122,
-        "limit_mm": 0.125,
-        "axial_play_mm": 0.4
+        "tines_in_mm": 2.35,
+        "pull_mm": 3.5,
+        "collar_to_wall_pulled_mm": 0.2
+      },
+      {
+        "part": "takeup_spool",
+        "ok": true,
+        "stub_mm": 1.6,
+        "slide_room_mm": 2.0
+      },
+      {
+        "part": "cassette lip",
+        "ok": true,
+        "film_turn_deg": 17.9,
+        "limit_deg": 20.0
       },
       {
         "part": "pressure_plate",
@@ -1709,20 +1689,26 @@
         "part": "detent_wheel",
         "ok": true,
         "pin_mm": [
-          18.0,
-          25.7
+          19.55,
+          27.25
         ],
         "wheel_mm": [
-          20.7,
-          23.4
+          22.25,
+          24.95
         ]
+      },
+      {
+        "part": "capstan_roller",
+        "ok": true,
+        "wrap_deg": 109.8,
+        "tooth_pitch_deg": 90.0
       }
     ],
     "cassette": {
       "ok": true,
       "clear_from_above": true,
-      "stop_advance_deg": 3.8,
-      "stop_rewind_deg": 23.9
+      "stop_advance_deg": 5.4,
+      "stop_rewind_deg": 3.5
     },
     "door": {
       "ok": true,
@@ -1741,108 +1727,48 @@
     "print": {
       "ok": true,
       "orientation": "rear plane down (+Z down)",
-      "overhang_mm2": 336,
+      "overhang_mm2": 234,
       "limit_mm2": 350.0,
       "faces": [
         {
-          "area_mm2": 98,
+          "area_mm2": 16,
           "x": [
-            21.1,
-            23.6
+            28.9,
+            35.5
           ],
           "y": [
-            -19.6,
-            19.6
-          ],
-          "z": [
-            9.9,
-            9.9
-          ]
-        },
-        {
-          "area_mm2": 45,
-          "x": [
-            36.5,
-            37.5
-          ],
-          "y": [
-            -21.5,
-            23.7
-          ],
-          "z": [
-            24.7,
-            24.7
-          ]
-        },
-        {
-          "area_mm2": 45,
-          "x": [
-            -37.5,
-            -36.5
-          ],
-          "y": [
-            -21.5,
-            23.7
-          ],
-          "z": [
-            24.7,
-            24.7
-          ]
-        },
-        {
-          "area_mm2": 20,
-          "x": [
-            21.1,
-            23.6
-          ],
-          "y": [
-            -27.4,
+            -22.0,
             -19.5
           ],
           "z": [
-            12.7,
-            12.7
+            14.0,
+            14.0
           ]
         },
         {
-          "area_mm2": 15,
+          "area_mm2": 14,
           "x": [
-            -35.5,
-            -29.1
+            23.7,
+            35.5
           ],
           "y": [
-            18.0,
-            20.4
+            -25.0,
+            -23.7
           ],
           "z": [
-            15.2,
-            15.2
+            18.7,
+            18.7
           ]
         },
         {
           "area_mm2": 13,
           "x": [
-            -35.5,
-            -29.9
+            29.9,
+            35.5
           ],
           "y": [
-            18.0,
-            20.4
-          ],
-          "z": [
-            9.7,
-            9.7
-          ]
-        },
-        {
-          "area_mm2": 13,
-          "x": [
-            -35.5,
-            -29.9
-          ],
-          "y": [
-            -20.4,
-            -18.0
+            -22.0,
+            -19.5
           ],
           "z": [
             9.7,
@@ -1852,27 +1778,12 @@
         {
           "area_mm2": 12,
           "x": [
-            30.5,
-            35.5
+            -35.5,
+            -30.5
           ],
           "y": [
-            -20.4,
-            -18.0
-          ],
-          "z": [
-            9.7,
-            9.7
-          ]
-        },
-        {
-          "area_mm2": 12,
-          "x": [
-            30.5,
-            35.5
-          ],
-          "y": [
-            18.0,
-            20.4
+            -22.0,
+            -19.5
           ],
           "z": [
             9.7,
@@ -1888,21 +1799,6 @@
           "y": [
             26.7,
             29.2
-          ],
-          "z": [
-            17.2,
-            17.2
-          ]
-        },
-        {
-          "area_mm2": 11,
-          "x": [
-            30.7,
-            35.5
-          ],
-          "y": [
-            -27.2,
-            -24.7
           ],
           "z": [
             17.2,
@@ -1925,33 +1821,63 @@
           ]
         },
         {
-          "area_mm2": 11,
+          "area_mm2": 9,
           "x": [
             -35.5,
-            -26.1
+            -30.7
           ],
           "y": [
-            22.2,
-            23.4
+            -27.2,
+            -25.2
           ],
           "z": [
-            19.9,
-            19.9
+            17.2,
+            17.2
           ]
         },
         {
-          "area_mm2": 5,
+          "area_mm2": 9,
           "x": [
-            -35.5,
-            -30.1
+            29.9,
+            35.5
           ],
           "y": [
-            25.0,
-            26.0
+            19.5,
+            21.3
           ],
           "z": [
-            16.2,
-            16.2
+            9.7,
+            9.7
+          ]
+        },
+        {
+          "area_mm2": 9,
+          "x": [
+            30.7,
+            35.5
+          ],
+          "y": [
+            -27.2,
+            -25.2
+          ],
+          "z": [
+            17.2,
+            17.2
+          ]
+        },
+        {
+          "area_mm2": 8,
+          "x": [
+            -35.5,
+            -30.5
+          ],
+          "y": [
+            19.5,
+            21.3
+          ],
+          "z": [
+            9.7,
+            9.7
           ]
         }
       ]
@@ -1959,8 +1885,8 @@
     "print_poses": {
       "body": {
         "up": "-Z",
-        "overhang_mm2": 336,
-        "bed_mm2": 1259.1,
+        "overhang_mm2": 234,
+        "bed_mm2": 901.2,
         "height_mm": 39.7,
         "ok": true
       },
@@ -1993,14 +1919,14 @@
         "ok": true
       },
       "capstan_roller": {
-        "up": "+Y",
+        "up": "-Y",
         "overhang_mm2": 8,
         "bed_mm2": 23.9,
-        "height_mm": 39.9,
+        "height_mm": 43.0,
         "ok": true
       },
       "capstan_gear": {
-        "up": "+Y",
+        "up": "-Y",
         "overhang_mm2": 0,
         "bed_mm2": 9.3,
         "height_mm": 1.5,
@@ -2010,56 +1936,56 @@
         "up": "+Y",
         "overhang_mm2": 0,
         "bed_mm2": 24.6,
-        "height_mm": 35.4,
+        "height_mm": 38.5,
         "ok": true
       },
       "detent_wheel": {
-        "up": "+Y",
+        "up": "-Y",
         "overhang_mm2": 0,
         "bed_mm2": 183.8,
         "height_mm": 2.7,
         "ok": true
       },
       "takeup_spool": {
-        "up": "-Y",
-        "overhang_mm2": 31,
-        "bed_mm2": 27.8,
-        "height_mm": 47.9,
-        "ok": true
-      },
-      "advance_shaft": {
-        "up": "-X",
-        "overhang_mm2": 6,
-        "bed_mm2": 13.9,
-        "height_mm": 34.3,
-        "ok": true
-      },
-      "rewind_fork": {
         "up": "+Y",
-        "overhang_mm2": 167,
-        "bed_mm2": 6.5,
-        "height_mm": 4.5,
-        "ok": true
-      },
-      "rewind_shaft": {
-        "up": "+X",
-        "overhang_mm2": 9,
-        "bed_mm2": 11.2,
-        "height_mm": 24.3,
+        "overhang_mm2": 30,
+        "bed_mm2": 25.4,
+        "height_mm": 48.4,
         "ok": true
       },
       "knob_advance": {
-        "up": "+X",
-        "overhang_mm2": 12,
+        "up": "+Y",
+        "overhang_mm2": 0,
         "bed_mm2": 120.7,
-        "height_mm": 5.1,
+        "height_mm": 22.2,
+        "ok": true
+      },
+      "rewind_shaft": {
+        "up": "-Y",
+        "overhang_mm2": 6,
+        "bed_mm2": 9.7,
+        "height_mm": 19.2,
         "ok": true
       },
       "knob_rewind": {
-        "up": "-X",
+        "up": "+Y",
         "overhang_mm2": 0,
         "bed_mm2": 120.7,
         "height_mm": 5.0,
+        "ok": true
+      },
+      "cap_cassette": {
+        "up": "-Z",
+        "overhang_mm2": 39,
+        "bed_mm2": 812.1,
+        "height_mm": 14.1,
+        "ok": true
+      },
+      "cap_takeup": {
+        "up": "-Z",
+        "overhang_mm2": 42,
+        "bed_mm2": 763.1,
+        "height_mm": 17.6,
         "ok": true
       },
       "fork_test": {
@@ -2077,8 +2003,8 @@
       ],
       "file": "saburo_plate.stl",
       "footprint_mm": [
-        153.2,
-        92.4
+        190.5,
+        97.1
       ],
       "parts": 17
     },
@@ -2093,11 +2019,11 @@
       "idler_roller": 1,
       "detent_wheel": 1,
       "takeup_spool": 1,
-      "advance_shaft": 1,
-      "rewind_fork": 1,
-      "rewind_shaft": 1,
       "knob_advance": 1,
+      "rewind_shaft": 1,
       "knob_rewind": 1,
+      "cap_cassette": 1,
+      "cap_takeup": 1,
       "fork_test": 1
     },
     "unused_parameters": []

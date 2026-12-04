@@ -13,9 +13,8 @@ drawn at an exploded position with motion arrows to where they go. Hardware
 the printout. Captions are kept to a sentence or two.
 
 Pages: cover, parts (with the rods at 1:1 and the tools), one page per
-assembly step (``main`` lists them: the order matters, e.g. the rewind
-shaft goes in before the rewind fork), film threading, fitting into the
-back. Rod lengths and positions come from ``Insert.rods()``, so the manual
+assembly step (``main`` lists them: the order matters, e.g. the take-up
+spool goes in before its knob), film threading, fitting into the back. Rod lengths and positions come from ``Insert.rods()``, so the manual
 cannot disagree with the model.
 
 Drawings are hidden-line projections (OCCT HLR) of the real parts, scaled to
@@ -225,15 +224,15 @@ def cover_page(pdf, ins, parts):
     sc.draw(pg, (60, 30, 240, 165))
     pg.text(W / 2, H - 28, "SABURŌ  三郎", size=34, ha="center", weight="bold")
     pg.text(W / 2, H - 40, "35 mm insert for the Bronica ETR E220 back", size=12, ha="center")
-    pg.text(W / 2, 16, "Assembly  ·  v1  ·  GPL-3.0-or-later  ·  github.com/markspan/saburo",
+    pg.text(W / 2, 16, "Assembly  ·  v2  ·  GPL-3.0-or-later  ·  github.com/markspan/saburo",
             size=8, ha="center", color="0.35")
     pg.save(pdf)
 
 
 # Part numbers on every badge, parts page order.
 NUM = {"body": 1, "idler_roller": 2, "capstan_roller": 3, "capstan_gear": 4, "detent_wheel": 5,
-       "advance_shaft": 6, "takeup_spool": 7, "knob_advance": 8, "rewind_fork": 9,
-       "rewind_shaft": 10, "knob_rewind": 11, "plate_carrier": 12, "pressure_plate": 13,
+       "takeup_spool": 6, "knob_advance": 7, "rewind_shaft": 8, "knob_rewind": 9,
+       "cap_cassette": 10, "cap_takeup": 11, "plate_carrier": 12, "pressure_plate": 13,
        "plate_retainer": 14, "bow_spring": 15}
 
 
@@ -285,7 +284,7 @@ def parts_page(pdf, ins, parts, rodlist):
     pg.ax.add_patch(Rectangle((hx, y - 22), 12, 1.6, fc="0.4", lw=0))
     pg.text(hx + 16, y - 22, "Ø2 drill (clean holes)", size=8)
     pg.ax.add_patch(Rectangle((hx, y - 31.4), 12, 2.4, fc="0.4", lw=0))
-    pg.text(hx + 16, y - 31, "Ø4.1 drill (ream both knob bearings)", size=8)
+    pg.text(hx + 16, y - 31, "Ø4.1 drill (ream both crank bearings)", size=8)
     pg.ax.plot([hx, hx + 4, hx + 8], [y - 42, y - 38, y - 42], color="k", lw=1.2)
     pg.ax.plot([hx + 1, hx + 7], [y - 44, y - 44], color="k", lw=1.2)
     pg.text(hx + 16, y - 43, "side cutter (rod)", size=8)
@@ -357,19 +356,22 @@ def film_page(pdf, ins, n):
     m, f = p.mech, p.film
     pg = Page()
     pg.step_no(n)
-    s = 2.6
+    s = 2.2
     ox, oy = W / 2, 48
 
     def P(x, z):
         """Model (x, z) -> page mm, at the schematic's scale."""
         return (ox + x * s, oy + z * s)
 
-    # body outline (end plates) and plate
+    # body outline (end plates and spool housings) and plate
     for sg in (-1, 1):
         x_in, x_out = sg * L.end_inner_x, sg * L.end_outer_x
         z_front = p.shell.end_rest_z + m.end_relief
         pg.ax.add_patch(Polygon([P(x_in, z_front), P(x_out, z_front),
-                                 P(x_out, 42), P(x_in, 42)], closed=True, fc="0.88", ec="0.5", lw=0.5))
+                                 P(x_out, L.rear_z), P(x_in, L.rear_z)], closed=True, fc="0.88", ec="0.5", lw=0.5))
+        hx, hz = L.cassette_c if sg > 0 else L.takeup_c
+        pg.ax.add_patch(Circle(P(hx, hz), (L.cavity_r(sg) + m.wall) * s, fc="0.88", ec="0.5", lw=0.5))
+        pg.ax.add_patch(Circle(P(hx, hz), L.cavity_r(sg) * s, fc="white", ec="0.5", lw=0.3))
     pg.ax.add_patch(Polygon([P(-m.plate_half_x, L.plate_z0), P(m.plate_half_x, L.plate_z0),
                              P(m.plate_half_x, L.plate_z1), P(-m.plate_half_x, L.plate_z1)], closed=True,
                             fc="0.2", lw=0))
@@ -382,10 +384,11 @@ def film_page(pdf, ins, n):
         pg.ax.plot(*zip(P(kx + L.sprocket_rhub * math.cos(a), kz + L.sprocket_rhub * math.sin(a)),
                         P(kx + L.sprocket_tip_r * math.cos(a), kz + L.sprocket_tip_r * math.sin(a)), strict=True),
                    color="k", lw=2.0)
-    cx, cz = m.cassette_x, m.cassette_z
+    cx, cz = L.cassette_c
     pg.ax.add_patch(Circle(P(cx, cz), f.cassette_r * s, fc="#cfe0f7", ec="k", lw=0.7))
+    pg.ax.add_patch(Polygon([P(x, z) for x, z in L.lip_polygon], closed=True, fc="#cfe0f7", ec="k", lw=0.7))
     pg.text(*P(cx, cz - 1.5), "135", size=11, ha="center", weight="bold")
-    tx, tz = m.takeup_x, m.takeup_z
+    tx, tz = L.takeup_c
     pg.ax.add_patch(Circle(P(tx, tz), m.takeup_core_r * s, fc="0.85", ec="k", lw=0.7))
     pg.badge(*P(tx, tz), NUM["takeup_spool"])
     pg.badge(*P(kx, kz), NUM["capstan_roller"])
@@ -413,8 +416,10 @@ def film_page(pdf, ins, n):
     kx, _ = ins.L.capstan_c
     pg.text(*P(kx, -6.5), "click, then ↺ 1 turn", size=11, ha="center", weight="bold", color=GREEN)
     back, _, _ = ins.L.loading
-    pg.text(W / 2, 14, "Cassette in (spool end into the fork first), film in front of the plate and around the roller, "
-            "tongue into the take-up slot; wind one turn, film still off the sprocket.", size=9, ha="center")
+    pg.text(W / 2, 20, "Door open, caps off. Pull the rewind knob out, drop the cassette in (lip down, inwards), "
+            "push the knob in.", size=9, ha="center")
+    pg.text(W / 2, 14, "Film down past the sprocket, in front of the plate, round the idler; tongue into the take-up "
+            "slot; wind one turn, film still off the sprocket.", size=9, ha="center")
     pg.text(W / 2, 8, f"Turn the sprocket by hand to the click, then back one full turn ({back} teeth). "
             f"Seat both perforation rows on the teeth without turning it.", size=9, ha="center")
     pg.save(pdf)
@@ -429,7 +434,7 @@ def finish_page(pdf, ins, parts, n):
     # left: insert going into the shell (schematic shell box + insert)
     sc = Scene(REAR)
     allp = [w for k, w in parts.items() if k != "fork_test"]
-    sc.add([cq.Workplane("XY").box(74, 76, 2).translate((0, 1, -1.5))], color=GREY, lw=0.5)
+    sc.add([cq.Workplane("XY").box(91, 76, 2).translate((0, 1, -1.5))], color=GREY, lw=0.5)
     sc.add([moved(w, (0, 0, 30)) for w in allp], color=BLACK, lw=0.35)
     sc.draw(pg, (20, 40, 150, 175), arrows=[((0, 0, 50), (0, 0, 12))])
     pg.text(85, 32, "shell (E220)", size=8, ha="center", color="0.35")
@@ -442,8 +447,9 @@ def finish_page(pdf, ins, parts, n):
     pg.text(x + 36, 112, "camera: multiple-exposure", size=9)
     pg.text(x, 74, "↻  ✓", size=22, weight="bold", color=GREEN)
     pg.text(x + 36, 78, "one click = one frame", size=9)
-    pg.text(W / 2, 14, "Insert on the rails, end walls in the end-plate slots; close the door: its end lips swing into the slots.",
+    pg.text(W / 2, 20, "Insert on the rails, end walls in the end-plate slots. Load (previous page), put both caps on,",
             size=9, ha="center")
+    pg.text(W / 2, 14, "close the door: its end lips swing into the slots and hold the caps down.", size=9, ha="center")
     _, clicks, _ = ins.L.loading
     pg.text(W / 2, 8, f"Then wind {clicks} clicks: the next frame is the first clean one.", size=9, ha="center")
     pg.save(pdf)
@@ -462,31 +468,32 @@ def main() -> None:
         """A rod as a step entry: its key, axis segment and explode vector."""
         return (r.key, (r.x, r.y0, r.y1, r.z), explode)
 
+    g = ins.L.gear_side
     steps = [
         Step(1, REAR, [("idler_roller", (0, 0, 22))], rods=[place(rod["A"], (0, 40, 0))],
-             caption="Idler roller between the brackets, rod A through both. Glue the rod in one bracket only.",
+             caption="Idler roller between the -X brackets, rod A through both. Glue the rod in one bracket only.",
              glue=True),
-        Step(2, REAR, [("capstan_roller", (0, 0, 22)), ("capstan_gear", (0, 26, 8))],
-             rods=[place(rod["B"], (0, 44, 0))],
-             caption="Hub through the bracket, rod B in from the other side. "
+        Step(2, REAR, [("capstan_roller", (0, 0, 22)), ("capstan_gear", (0, g * 26, 8))],
+             rods=[place(rod["B"], (0, -g * 44, 0))],
+             caption="Hub through the -Y bracket, rod B in from the other side. "
                      "Glue rod B in its bracket and the gear on the hub, nowhere else.", glue=True),
-        Step(3, REAR, [("detent_wheel", (0, 0, 20))], rods=[place(rod["E"], (0, -22, 0))],
-             caption="Wheel between the two arms, pin E in from the film side until it stops. "
-                     "Glue it in the near arm. The wheel meshes with the sprocket gear.", glue=True),
-        Step(4, REAR, [("advance_shaft", (26, 0, 18)), ("takeup_spool", (0, 0, 34)), ("knob_advance", (-22, 0, 0))],
-             rods=[place(rod["C"], (0, 60, 0))],
-             caption="Ream the bearing with the 4.1 drill. Shaft in from the inside, spool in,\n"
-                     "rod C through both walls (glue it in one wall), knob glued on the flat.", glue=True),
-        Step(5, REAR, [("rewind_shaft", (-24, 0, 18)), ("rewind_fork", (-8, 0, 30)), ("knob_rewind", (22, 0, 0))],
-             rods=[place(rod["D"], (0, -30, 0))],
-             caption="Ream the bearing. Shaft in from the inside until its hub stops. Fork in beside the pinion,\n"
-                     "slide it into mesh, pin D through the wall into the fork (glue in the wall). Knob on the flat.",
-             glue=True),
+        Step(3, REAR, [("detent_wheel", (0, 0, 20))], rods=[place(rod["C"], (0, -g * 22, 0))],
+             caption="Wheel between the two arms. Lay pin C in the groove beside the stop bar and push it home "
+                     "until it stops.\nGlue it in the near arm. The wheel meshes with the sprocket gear.", glue=True),
+        Step(4, REAR, [("takeup_spool", (0, 0, 34)), ("knob_advance", (0, -24, 0))],
+             caption="Ream the -X boss with the 4.1 drill. Spool into its housing, then towards +Y onto its stub.\n"
+                     "Knob's shaft through the boss into the spool's socket: glue it there.", glue=True),
+        Step(5, REAR, [("rewind_shaft", (0, 0, 30)), ("knob_rewind", (0, -22, 0))],
+             caption="Ream the +X boss. Shaft into the cassette housing, flat end out through the boss.\n"
+                     "Glue the knob on the flat, outside. Pulled out, the knob frees the cassette.", glue=True),
         Step(6, FRONT, [("pressure_plate", (0, 0, -30)), ("bow_spring", (0, 0, -20)), ("bow_spring_2", (0, 0, -20)),
                         ("plate_carrier", (0, 0, -10)), ("plate_retainer", (0, 0, 6))],
              caption="Bend each spring strip up, glue its ends flat in two grooves, against their outer ends. Both posts\n"
                      "through the carrier, glue the bar on the posts (not on the carrier), carrier tabs into the "
                      "wall pockets.", glue=True),
+        Step(7, REAR, [("cap_cassette", (0, 0, 24)), ("cap_takeup", (0, 0, 24))],
+             caption="Try both caps: each drops into its housing's opening and rests on the step.\n"
+                     "Keep them off for loading; they go on before the door closes."),
     ]
     order = ["body"]
     with PdfPages(OUT / "saburo_assembly_manual.pdf") as pdf:

@@ -138,3 +138,13 @@ End blocks from Mark's SolidCraft design (Bronica Trace.sc, 2026-12-02)
   behind the end lip), to above the M3 strips, and clear of the rollers,
   sprocket, capstan gear and film; it is carried on to the rear plane so
   it prints on the bed.
+
+Door's open ends and the dark slide (photo and Mark, 2026-12-03)
+* Looking along the back with the insert out, the door is a tunnel open at
+  both ends: a 135 cassette fits through its end opening (photo). The model
+  checks that the cassette's section where it crosses the door's end lies
+  inside what the door leaves free while it swings either way.
+* Nothing on the shell intrudes more than 8 mm in from the door's side walls
+  near the ends (the metal parts seen inside at one end), and past the back's
+  ends the dark-slide handle stays below 4.5 mm behind rail A
+  (`Shell.dark_slide_top_z`).

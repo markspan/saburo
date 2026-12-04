@@ -35,7 +35,7 @@ view "from -Y" of the body is the same view of the insert you would get
 standing at -Y. Everything on a sheet is computed from the model; the only
 hand-written content is ``part_meta`` (titles, materials, notes, gear data).
 
-Usage: ``python drawings.py`` -> drawings/<part>.pdf and drawings/saburo_v1_drawings.pdf
+Usage: ``python drawings.py`` -> drawings/<part>.pdf and drawings/saburo_v2_drawings.pdf
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ ISO = ("Isometric (not to scale)", (1, -1, 1), (1, 1, 0))
 class Gear:
     """Gear data printed on a sheet. ``note`` names the mating part."""
 
-    kind: str                          # "spur", "miter 1:1", "crown", "spur pinion"
+    kind: str                          # "spur" (the crown branch is kept for other gear kinds)
     teeth: int
     module: float                      # mm
     face: float                        # face width, mm
@@ -140,20 +140,18 @@ class Meta:
 def part_meta(p: Params) -> dict[str, Meta]:
     """Title, material, notes and gear data for every printed part. Gear
     numbers come from ``p`` so they cannot drift from the model."""
-    m = p.mech
+    m, f = p.mech, p.film
     L = Layout(p)
     spur_cap = Gear("spur", m.roller_gear_teeth, m.roller_gear_m, 1.5, "detent wheel")
     spur_det = Gear("spur", L.detent_teeth, m.roller_gear_m, 1.5, "capstan gear")
-    miter = Gear("miter 1:1", m.miter_teeth, m.miter_m, m.miter_face)
-    crown = Gear("crown", m.crown_teeth, m.crown_m, 2.2, "rewind pinion")
-    pinion = Gear("spur pinion", m.pinion_teeth, m.crown_m, 2.4, "crown wheel on rewind fork")
     return {
-        "body": Meta("Body (end plates, side walls, brackets)", notes=[
-            "Print rear down (flat rear plane on the bed). Supports only under the lip stop bar, "
-            "the detent yoke arms, the roller bracket tips and a 1 mm bridge over each slot.",
-            "Ream both knob-shaft bearings with a 4.1 mm drill after printing.",
+        "body": Meta("Body (end plates, spool housings, side walls, brackets)", notes=[
+            "Print rear down (flat rear plane on the bed). Supports only under the detent yoke arms, "
+            "the pawl beam, the roller bracket tips and the side walls' feet near the ends.",
+            f"Ream both crank bearings (bosses on the -Y walls) with a {m.shaft_ream_d:g} mm drill after printing.",
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
             "on the shell. Hinge side open between the legs. Check on the real back first.",
+            "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
         "pressure_plate": Meta("Pressure plate", notes=[
@@ -165,15 +163,15 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Print flat (as the STL), 0.2 mm layers: the layers run along the strip.",
             ("Bend it up and glue its ends flat into two of the plate's grooves, each end against "
              "the groove's outer end: the strip is long enough to stand up in place."),
-            (f"Bent in place it rises {m.carrier_z0 + m.bow_preload - Layout(p).plate_z1:.2f} above the plate's back: "
+            (f"Bent in place it rises {m.carrier_z0 + m.bow_preload - L.plate_z1:.2f} above the plate's back: "
              f"{m.bow_preload:g} more than the carrier, so the plate stays pressed.")]),
         "plate_carrier": Meta("Pressure plate carrier", notes=[
             "End tabs push into the side-wall pockets.",
             "The plate's posts slide in the two holes."]),
-        "capstan_roller": Meta("Capstan sprocket (metering)", material="resin (or PETG, 0.2 mm nozzle)",
+        "capstan_roller": Meta("Capstan sprocket (metering, +X end)", material="resin (or PETG, 0.2 mm nozzle)",
                                notes=["4 teeth per perforation row, 0.8 high, 1.5 x 2.2 at the base.",
                                       "Tooth rows centred 13.84 either side of the roller centre (27.68 apart).",
-                                      "Runs on Ø2 steel rod; hub runs in the +Y bracket.",
+                                      "Runs on Ø2 steel rod B; its hub runs in the -Y bracket.",
                                       "Tooth spacing sets the frame pitch: print accurately."]),
         "capstan_gear": Meta("Capstan gear", material="PETG or resin",
                              notes=["Glued onto the capstan hub after the hub is through the bracket.",
@@ -181,37 +179,42 @@ def part_meta(p: Params) -> dict[str, Meta]:
         "plate_retainer": Meta("Pressure plate retainer bar", notes=[
             "Glued onto both post tops, above the carrier. Keep glue off the carrier.",
             "Keeps the sprung plate captive when the insert is out of the back."]),
-        "idler_roller": Meta("Idler roller (supply side U-turn)", material="PETG or resin",
-                             notes=["Runs on Ø2 steel rod."]),
+        "idler_roller": Meta("Idler roller (-X end, take-up side)", material="PETG or resin",
+                             notes=["Runs on Ø2 steel rod A."]),
         "detent_wheel": Meta("Detent wheel (one notch = one frame)", material="PETG or resin",
-                             notes=["Runs on pin E (Ø2 steel), held by the yoke on both sides.",
+                             notes=["Runs on pin C (Ø2 steel), held by the yoke on both sides.",
                                     ("Notch: V in the disc's rim, 0.8 deep, 1.1 wide at the rim; the pawl bump "
                                      "drops into it once per turn (one frame).")],
                              gears=[spur_det]),
-        "takeup_spool": Meta("Take-up spool with miter gear", material="PETG",
-                             notes=["Runs on Ø2 steel rod through both side walls.",
-                                    "Leader slot: 1.2 wide, 32 long, ~9 deep, beside the rod. Push the tongue in, "
-                                    "turn the knob: the first turn holds it."], gears=[miter]),
-        "advance_shaft": Meta("Advance shaft with miter gear", material="PETG or resin",
-                              notes=["D-flat end takes the advance knob. Print standing.",
-                                     "Runs in the reamed Ø4.1 bore of the end plate and tube; "
-                                     "the miter's back face thrusts on the tube end."],
-                              gears=[Gear("miter 1:1", m.miter_teeth, m.miter_m, m.miter_face, "take-up spool")]),
-        "rewind_fork": Meta("Rewind fork with crown wheel", material="PETG or resin",
-                            notes=["Tines enter the long end of the cassette spool: check with fork_test first.",
-                                   "Runs on Ø2 steel pin D from the -Y side wall.",
-                                   "Fit after the rewind shaft: slide it into mesh from the -X side."],
-                            gears=[crown]),
-        "rewind_shaft": Meta("Rewind shaft with pinion", material="PETG or resin",
-                             notes=["D-flat end takes the rewind knob. Print standing.",
-                                    "Pinion sits on the crown's +X radius (radial crown teeth).",
-                                    "Hub stops it on the reamed bearing; the knob stops it the other way."],
-                             gears=[pinion]),
-        "knob_advance": Meta("Advance knob", notes=["Press or glue onto the D-flat."]),
-        "knob_rewind": Meta("Rewind knob", notes=["Press or glue onto the D-flat."]),
+        "takeup_spool": Meta("Take-up spool", material="PETG",
+                             notes=["Print standing on its narrow end (the socket's).",
+                                    f"Core Ø{2 * m.takeup_core_r:g}. Leader slot: {m.leader_slot_w:g} wide, "
+                                    f"{2 * m.leader_slot_half_len:g} long. Push the tongue in, turn the knob: "
+                                    "the first turn holds it.",
+                                    "Its +Y stub turns in the blind hole in the housing's +Y wall; the advance "
+                                    "knob's shaft glues into the D-socket at the other end."]),
+        "knob_advance": Meta("Advance knob with shaft", notes=[
+            "Print outer face down, shaft up.",
+            "Push the shaft through the take-up housing's boss into the spool's D-socket and glue it there."]),
+        "rewind_shaft": Meta("Rewind shaft with tines", material="PETG or resin",
+                             notes=["Print standing on the tines (brim). Check the tines with fork_test first.",
+                                    "Goes in from inside the cassette housing, D-flat out through the boss.",
+                                    (f"Pull the knob out {L.crank_pull:g} mm to load or unload the cassette; the "
+                                     "collar stops it on the wall.")]),
+        "knob_rewind": Meta("Rewind knob", notes=["Glue onto the rewind shaft's D-flat, outside the boss."]),
+        "cap_cassette": Meta("Cassette housing cap", notes=[
+            "Print rear face down (as the STL).",
+            ("Rests on the chamfered step in the housing's opening: the light trap. Its inner tongue goes "
+             "under the door's end lip, so it goes on and comes off only with the door open."),
+            "Matte black; a thin felt strip on the step improves the seal."]),
+        "cap_takeup": Meta("Take-up housing cap", notes=[
+            "Print rear face down (as the STL).",
+            ("Rests on the chamfered step in the housing's opening: the light trap. Its inner tongue goes "
+             "under the door's end lip, so it goes on and comes off only with the door open.")]),
         "fork_test": Meta("Fork test piece", material="any",
                           notes=["Push into the long end of a cassette spool.",
-                                 "Adjust Film.spindle_bore_r in saburo.py until it fits snugly."]),
+                                 (f"Adjust Film.spindle_bore_r in saburo.py (now {f.spindle_bore_r:g}) until it "
+                                  "fits snugly.")]),
     }
 
 
@@ -788,7 +791,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     if params:
         draw_param_list(sh, tx, y - 6, params, param_sheet, tags)
 
-    draw_title_block(sh, tx - 2, meta.title, f"{name}.stl  ·  saburo.py  ·  Saburō v1 (三郎)",
+    draw_title_block(sh, tx - 2, meta.title, f"{name}.stl  ·  saburo.py  ·  Saburō v2 (三郎)",
                      f"{num}:{den}  (on A3)", sheet_no, n_sheets)
     tb_x0, tb_y1 = MARGIN, MARGIN + TITLE_H
     sh.text(tb_x0 + 1.5, tb_y1 + 2.5,
@@ -850,7 +853,7 @@ def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], na
     sh.text(MARGIN + 3, y, f"Sheet index:   {index}", size=TXT - 1.5)
     sh.text(MARGIN + 3, y - 4, "\"not on a part\": read only by the dummies, the checks or the report. "
             "python saburo.py fails if a parameter is read by nothing.", size=TXT - 1.8, color="0.3")
-    draw_title_block(sh, PAGE_W - MARGIN, "Parameters", "saburo.py: Shell, Film, Mech  ·  Saburō v1 (三郎)",
+    draw_title_block(sh, PAGE_W - MARGIN, "Parameters", "saburo.py: Shell, Film, Mech  ·  Saburō v2 (三郎)",
                      "none", sheet_no, n_sheets)
     sh.save(pdf, OUT / "parameters.pdf")
 
@@ -879,7 +882,7 @@ def analyse(job: tuple[str, str]) -> tuple[str, str, Effect]:
 def main() -> None:
     """Draw every printed part (fork test at its own origin) and the
     parameter sheet, into drawings/<part>.pdf, drawings/parameters.pdf and
-    the combined drawings/saburo_v1_drawings.pdf. Which parameters a part
+    the combined drawings/saburo_v2_drawings.pdf. Which parameters a part
     reads comes from building it through ``recorded``; where each acts
     comes from ``parameter_effect``, one job per part parameter, in
     parallel on all cores."""
@@ -902,7 +905,7 @@ def main() -> None:
                 print(f"  analysed {k}/{len(jobs)} part parameters ({time.time() - start:.0f} s)", flush=True)
     n_sheets = len(names) + 1                           # the parameter sheet comes last
     sheets_using = {d.name: [i for i, n in enumerate(names, 1) if d.name in used[n]] for d in docs}
-    with PdfPages(OUT / "saburo_v1_drawings.pdf") as pdf:
+    with PdfPages(OUT / "saburo_v2_drawings.pdf") as pdf:
         for i, name in enumerate(names, 1):
             draw_part(name, parts[name], meta[name], i, n_sheets, pdf,
                       [d for d in docs if d.name in used[name]], n_sheets, effects[name])

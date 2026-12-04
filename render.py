@@ -8,9 +8,10 @@ Quick-look PNGs of the Saburo model, for checking a change by eye.
 
 * ``out/preview_iso.png``: shaded rear three-quarter view of every part and
   the dummy cassette, body translucent.
-* ``out/preview_section.png``: two XZ sections, one through the film path
-  (y = 0, with the computed film line in green) and one through both knob
-  shafts (the advance axis), with the shell and cover obstacle in red.
+* ``out/preview_section.png``: three XZ sections: through the film path
+  (y = 0, with the computed film line in green), through the capstan gear
+  and detent wheel (gear side) and through the hinge side, with the shell
+  and cover obstacle in red.
 * ``out/preview_endplate.png``: the +X end plate cut through its inner
   flange (inside the door, with the door's sheet swinging open about either
   hinge), through its core (in the slot, with the door's end lip swinging in
@@ -41,9 +42,11 @@ from saburo import PRINT_UP, Insert, Layout, Params, print_overhangs, profile_po
 
 OUT = Path(__file__).with_name("out")
 DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
-COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "bow_spring": "#d35400", "bow_spring_2": "#d35400", "plate_carrier": "#888888",
+COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "bow_spring": "#d35400", "bow_spring_2": "#d35400",
+           "plate_carrier": "#888888", "cap_cassette": "#7f8c8d", "cap_takeup": "#7f8c8d",
            "DUMMY_cassette": "#3a7bd5", "DUMMY_takeup_full": "#9fc5ff", "DUMMY_shell_cover": "#c0392b",
-           "DUMMY_hinge_space": "#f1c40f"}
+           "DUMMY_hinge_space": "#f1c40f", "DUMMY_dark_slide": "#16a085"}
+X_LIM = (-60, 60)                               # the spools stand out past the back's ends
 TESSELLATION = (0.05, 0.3)                      # linear (mm) and angular (rad) tolerance
 PLATE_CUT_X = 40.0                              # through the +X outer plate, past the door's end
 
@@ -62,35 +65,36 @@ def render_iso(meshes: dict[str, trimesh.Trimesh], path: Path) -> None:
     light = np.array([0.4, -0.5, 0.8])
     light /= np.linalg.norm(light)
     for name, m in meshes.items():
-        if name in ("DUMMY_shell_cover", "DUMMY_takeup_full"):
+        if name in ("DUMMY_shell_cover", "DUMMY_takeup_full", "DUMMY_dark_slide"):
             continue
         base = np.array(matplotlib.colors.to_rgb(COLOURS.get(name, DEFAULT_COLOUR)))
         shade = 0.45 + 0.55 * np.clip(m.face_normals @ light, 0, 1)      # Lambert, with ambient
         rgb = np.clip(base[None, :] * shade[:, None], 0, 1)
-        alpha = {"body": 0.3, "DUMMY_hinge_space": 0.15}.get(name, 1.0)
+        alpha = {"body": 0.3, "DUMMY_hinge_space": 0.15, "cap_cassette": 0.25, "cap_takeup": 0.25}.get(name, 1.0)
         ax.add_collection3d(Poly3DCollection(m.triangles, facecolors=np.c_[rgb, np.full(len(rgb), alpha)],
                                              linewidths=0))
-    ax.set_xlim(-48, 48)
+    ax.set_xlim(*X_LIM)
     ax.set_ylim(-48, 48)
     ax.set_zlim(-2, 46)
-    ax.set_box_aspect((96, 96, 48))
+    ax.set_box_aspect((X_LIM[1] - X_LIM[0], 96, 48))
     ax.view_init(elev=35, azim=-60)
     ax.set_xlabel("X film path")
     ax.set_ylabel("Y")
     ax.set_zlabel("Z rear")
-    ax.set_title("Saburo v1, rear 3/4 view (body translucent, blue = dummy cassette, yellow = room for the hinge)")
+    ax.set_title("Saburo v2, rear 3/4 view (body and caps translucent, blue = dummy cassette,\n"
+                 "yellow = room for the hinge)")
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
 
 
 def render_sections(meshes: dict[str, trimesh.Trimesh], layout: Layout, path: Path) -> None:
-    """Three XZ sections: the film path at y = 0, the gear trains on the
-    advance axis (the rewind axis is 0.14 mm away, so it shows too), and the
-    hinge side just past the hinge line, where only the end plates may be."""
-    y_gears = layout.advance_axis[0]
+    """Three XZ sections: the film path at y = 0, the capstan gear and
+    detent wheel on the gear side, and the hinge side just past the hinge
+    line, where only the end plates may be."""
+    y_gears = layout.gear_side * (layout.gear_y0 + 0.75)
     y_hinge = layout.hinge_line_y + 2.0
-    cuts = ((0.0, "film path, y = 0"), (y_gears, f"gear trains, y = {y_gears:.0f}"),
+    cuts = ((0.0, "film path, y = 0"), (y_gears, f"capstan gear and detent wheel, y = {y_gears:.1f}"),
             (y_hinge, f"hinge side, y = {y_hinge:.1f}"))
     fig, axs = plt.subplots(3, 1, figsize=(11, 14), dpi=120)
     for ax, (y, title) in zip(axs, cuts, strict=True):
@@ -98,7 +102,8 @@ def render_sections(meshes: dict[str, trimesh.Trimesh], layout: Layout, path: Pa
             sec = m.section(plane_origin=(0, y, 0), plane_normal=(0, 1, 0))
             if sec is None:
                 continue
-            alpha = {"DUMMY_shell_cover": 0.25, "DUMMY_takeup_full": 0.45, "DUMMY_hinge_space": 0.3}.get(name, 0.9)
+            alpha = {"DUMMY_shell_cover": 0.25, "DUMMY_takeup_full": 0.45, "DUMMY_hinge_space": 0.3,
+                     "DUMMY_dark_slide": 0.3, "cap_cassette": 0.6, "cap_takeup": 0.6}.get(name, 0.9)
             for loop in sec.discrete:
                 ax.fill(loop[:, 0], loop[:, 2], color=COLOURS.get(name, DEFAULT_COLOUR), alpha=alpha, lw=0.3, ec="k")
         if y == 0.0:
@@ -106,9 +111,10 @@ def render_sections(meshes: dict[str, trimesh.Trimesh], layout: Layout, path: Pa
             ax.plot([q[0] for q in film], [q[1] for q in film], c="lime", lw=1.4)
         ax.axhline(0, c="grey", lw=0.5, ls=":")                            # film plane
         ax.set_aspect("equal")
-        ax.set_xlim(-48, 48)
+        ax.set_xlim(*X_LIM)
         ax.set_ylim(-6, 46)
-        ax.set_title(f"XZ section, {title} (green: film; red: shell and cover; yellow: room for the hinge)")
+        ax.set_title(f"XZ section, {title}\n(green: film; red: shell and cover; yellow: room for the hinge; "
+                     "teal: dark-slide handle)")
         ax.set_xlabel("X (mm)   take-up  <-  aperture  ->  cassette")
         ax.set_ylabel("Z behind film plane (mm)")
     fig.tight_layout()
@@ -199,8 +205,8 @@ def render_print(body: trimesh.Trimesh, solid: cq.Shape, path: Path) -> None:
             h = float(np.mean(tri.reshape(-1, 3) @ up) - bed)
             ax.annotate(f"{h:.0f}", ((x0 + x1) / 2, (y0 + y1) / 2), fontsize=7, ha="center", va="center",
                         bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "tab:red", "lw": 0.5})
-    ax.set_xlim(-46, 46)
-    ax.set_ylim(-40, 40)
+    ax.set_xlim(*X_LIM)
+    ax.set_ylim(-45, 40)
     ax.set_aspect("equal")
     ax.grid(alpha=0.3)
     ax.set_xlabel("X (mm)")
