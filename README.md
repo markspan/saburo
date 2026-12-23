@@ -31,7 +31,8 @@ What the new readings changed (`measurements.md`, "Frame, inside"):
 
 | Found | Fixed by | Checked by |
 |---|---|---|
-| The frame is 62.3 mm wide inside and its hinge-side wall 20 mm high; the model had 56.8 and 8.7. It had left out the raised bar and the groove between the window and the flat strips. | `Shell.frame_in_w`, `Shell.frame_wall_h`, `Layout.frame_y`. The insert was already clear of the real walls. | `interference_report`, `front_report` |
+| The frame is 62.3 mm wide inside and its hinge-side wall 20 mm high; the model had 56.8 and 8.7. It had left out the slots of the shell's film rollers, between the window and the strips. | `Shell.frame_in_w`, `Shell.frame_wall_h`, `Layout.frame_y`. The insert was already clear of the real walls. | `interference_report`, `front_report` |
+| The corners between the frame's strips and long walls are rounded; the end plates' flanges assumed them square. | The flanges and the tabs below keep clear of a 6 mm radius (`Shell.corner_r`, `Layout.frame_room`). | `front_report` |
 | In the open back nothing stopped the insert from sliding towards the hinge. | Four tabs on the end plates' flanges, beside the end walls: 0.25 mm to the hinge-side wall, 0.8 mm to the other (`Insert.frame_stops`). | `play_report` |
 | The end plates' front corners, and the housings' lowest corners away from the hinge, came down where the frame may be solid: the original has only a 64.2 mm step there. | Both are cut back to the original's flat front edge beside the step (`Layout.end_room`). | `front_report` |
 
@@ -210,7 +211,7 @@ that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
 the original. The tag sits on the region that changed (at most two places
 per parameter), in the view that shows it best; a moved face is shown
 edge-on, so the view says where along the part it is. A parameter that only
-moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 136
+moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 138
 parameters with value, unit, meaning (the comment beside each one in
 `saburo.py`) and the sheets they appear on; values read only by the
 checks, the dummies or the report say "not on a part".
@@ -339,17 +340,18 @@ checks, the dummies or the report say "not on a part".
 11. The stops across the film (`Insert.frame_stops`): the frame's long
     walls are not quite parallel, and where they are from the window was
     worked out, not measured (`Layout.frame_y`). Check with a caliper, from
-    the window's edge, raised bar and groove included: 9.4 mm to the wall
+    the side of the film roller that faces the window: 9.4 mm to the wall
     away from the hinge, 10.9 mm to the one on the hinge side. If the insert
     does not drop into the open back, file the tabs' tips, first the two on
     the hinge side. The height of the wall away from the hinge was not
-    measured: the tabs there need it to stand at least 4.5 mm above the
+    measured: the tabs there need it to stand at least 7.5 mm above the
     strip.
-12. The shell's film roller, along the window on the side away from the
-    hinge: its ends stop 10 mm short of the end wall (measured at one end;
-    `Shell.film_roller_gap`). Its diameter is not measured; the model
-    assumes that it stands no higher than rail A. Everything of the insert
-    along the roller is at least 8 mm behind rail A.
+12. The rounded corners between the frame's strips and long walls
+    (`Shell.corner_r`): the radius is not measured, 6 mm is taken to be on
+    the safe side. Lay an AAA battery (10.5 mm) in the corner: if it touches
+    strip and wall, the radius is under 5.3 mm and everything clears. The
+    shell's film rollers beside the window are taken to stand no higher than
+    rail B; the roller brackets pass over them with 0.5 mm.
 13. The springs' forces (`spring_report`): lay the plate, film side down, on
     a kitchen scale and push the carrier 0.35 to 0.6 mm onto the springs. It
     should read about 270 to 400 g; change `Mech.bow_t` if it is far off

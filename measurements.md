@@ -100,20 +100,24 @@ Frame, inside, empty back with the door open (caliper and photos, 2026-12-23)
 * D, between the frame's two long walls, beside an end wall: 62.3, "but walls
   are not exactly parallel" (Mark). The original's rollers, 60.3 outside to
   outside (R3), fit in it.
+* The shell's film rollers, thin and nearly full length, are the "C bars"
+  right beside the window (Mark), about 1.5 thick, each in a slot. They end
+  at about |x| = 32 (photo).
+* The corners between the strips and the long walls are rounded (Mark): the
+  pale stripe beside the wall in the photo. Radius not measured.
 * E, the strip on the hinge side: 8.0 (M3 gave 8.3). Asked for as "from the
-  window's edge", but the arrow in the photo started past the raised bar, and
-  only the flat strip fits the other readings: window 42.0 + strips 8.0 and
-  6.5 + bar and groove twice = 62.3 (D) gives 2.9 for bar and groove; the
-  photo, scaled by the window, 2.6 (hinge side) and 2.9.
+  window's edge", but the arrow in the photo started past the roller, and
+  only the strip beside the roller's slot fits the other readings: window
+  42.0 + strips 8.0 and 6.5 + the slot twice = 62.3 (D) gives 2.9 per slot;
+  the photo, scaled by the window, 2.6 (hinge side) and 2.9.
 * Derived: long walls at y = -30.4 and 31.9, their middle 0.75 from the
   window's towards the hinge (the shell's is at 1.0, J1/J2). The photo puts
-  them at -30.3 and 32.2 (+-0.7). To be confirmed with the caliper from the
-  window's edge: 9.4 away from the hinge, 10.9 on the hinge side.
+  them at -30.3 and 32.2 (+-0.7). To be confirmed with the caliper, from the
+  side of each film roller that faces the window: 9.4 away from the hinge, 10.9 on the hinge side.
 * F, that wall's height above the strip beside the window: 20.0. The wall
   opposite was not measured.
-* Along the window on the side away from the hinge the shell has a thin film
-  roller, nearly full length, close to the long wall (Mark; photo). G, from
-  its end to the end wall: 10.0.
+* G, 10.0: asked for as the gap from a roller's end to the end wall, but the
+  arrow pointed at the end of the rounded corner. Not used.
 * Photo of the original seated: its flat front edge meets the frame's outer
   edge in a straight seam; only the step (A) goes down inside.
 * Order of assembly (Mark): the insert goes into the open frame first, then

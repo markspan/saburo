@@ -183,7 +183,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 136
+    assert len(docs) == len({d.name for d in docs}) == 138
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"
@@ -266,7 +266,8 @@ def test_frame_matches_the_caliper():
     walls, the hinge-side one 20 high, and the original's stepped front edge
     (64.2 of 72.7). Two readings that are not inputs must fit it: the
     original's rollers, 60.3 outside to outside (R3), centred like the back
-    itself; and the bar and groove beside the window, 2.6 to 2.9 in a photo.
+    itself; and the film rollers' slots beside the window, 2.6 to 2.9 in a
+    photo.
     (With E read as the distance from the window's edge both walls came out
     3 mm off, and neither fits.)"""
     s = P.shell
@@ -289,14 +290,17 @@ def test_end_plates_go_into_the_frame_like_the_original():
         assert Insert(P).end_plate_sections(side)["plate"].distance(beside) >= 0.2
 
 
-def test_frame_stops_stand_in_the_free_corners():
-    """The stops fit between the ends of the shell's film roller and the end
-    walls, clear of rail B, and their tips pass under the door's rim."""
+def test_flange_and_stops_clear_the_rounded_corners():
+    """The corners between the frame's strips and long walls are rounded:
+    flange and stops stay out of them, the stops clear of rail B too, and
+    the stops' tips pass under the door's rim."""
     s, m = P.shell, P.mech
     x0 = L.slot_x0 - m.wall
-    assert x0 > s.wall_x - s.film_roller_gap and x0 > s.outer_rail_x + s.outer_rail_w / 2
+    assert x0 > s.film_roller_half_x and x0 > s.outer_rail_x + s.outer_rail_w / 2
     lo, hi = L.frame_y
     stops = Insert(P).frame_stop_sections()
+    for part in (*stops.values(), *(Insert(P).end_plate_sections(side)["flange"] for side in (-1, 1))):
+        assert part.distance(L.frame_corners) >= 0.2
     assert stops[+1].bounds[2] == pytest.approx(hi - m.door_gap)
     assert stops[-1].bounds[0] == pytest.approx(lo + m.stop_gap)
     rim = rect(-60, s.cover_rim_z, s.cover_centre_y - s.cover_half_w_rim, 90)      # the door on -Y, shut
