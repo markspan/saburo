@@ -30,7 +30,7 @@
       "film_roller_half_x": 32.0,
       "frame_in_w": 62.3,
       "frame_wall_h": 20.0,
-      "frame_end_w": 57.6,
+      "frame_end_w": 58.0,
       "frame_end_hinge_y": 29.3,
       "frame_end_x": 30.0,
       "frame_end_floor_z": 0.1,
@@ -535,9 +535,9 @@
     },
     {
       "name": "shell.frame_end_w",
-      "value": 57.6,
+      "value": 58.0,
       "unit": "mm",
-      "meaning": "between the long walls' thicker ends (photos, +-0.3; door tracing: 58.0)",
+      "meaning": "K: between the long walls' thicker ends (caliper, the same at both ends)",
       "used_by": [
         "body",
         "cap_cassette",
@@ -551,7 +551,7 @@
       "name": "shell.frame_end_hinge_y",
       "value": 29.3,
       "unit": "mm",
-      "meaning": "the thicker end's face on the hinge side (photos, +-0.3)",
+      "meaning": "the thicker end's face on the hinge side (photos fitted with K, +-0.2)",
       "used_by": [
         "body",
         "cap_cassette",
@@ -1591,7 +1591,7 @@
       "name": "mech.stop_gap",
       "value": 0.8,
       "unit": "mm",
-      "meaning": "flange to the frame's -Y wall end: loose, its place is known to +-0.3",
+      "meaning": "flange to the frame's -Y wall end: loose, its place is known to +-0.2",
       "used_by": [
         "body",
         "cap_cassette",
@@ -2216,20 +2216,20 @@
         "plate_carrier": 2.857,
         "plate_retainer": 10.678,
         "capstan_roller": 0.997,
-        "capstan_gear": 0.922,
+        "capstan_gear": 1.038,
         "idler_roller": 0.23,
-        "detent_wheel": 3.35,
-        "takeup_spool": 3.548,
-        "knob_advance": 3.541,
-        "rewind_shaft": 7.376,
-        "knob_rewind": 5.005,
+        "detent_wheel": 3.75,
+        "takeup_spool": 3.67,
+        "knob_advance": 3.143,
+        "rewind_shaft": 7.527,
+        "knob_rewind": 4.732,
         "cap_cassette": 10.22,
         "cap_takeup": 6.466,
         "pano_rail_2": 0.3,
         "bow_spring_2": 1.083,
         "rod_A": 2.23,
-        "rod_B": 2.606,
-        "rod_C": 2.537
+        "rod_B": 2.756,
+        "rod_C": 2.727
       }
     },
     "play": {
@@ -2266,7 +2266,7 @@
       "volume_cm3": 5.2,
       "towards_hinge_mm": 0.25,
       "away_from_hinge_mm": 0.8,
-      "bed_mm2": 468.2,
+      "bed_mm2": 468.6,
       "overhang_mm2": 0
     },
     "print": {

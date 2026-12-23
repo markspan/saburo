@@ -264,8 +264,9 @@ def test_end_plate_reaches_the_shell():
 
 def test_frame_matches_the_caliper():
     """The back's frame as measured on 2026-12-23: 62.3 between the long
-    walls, the hinge-side one 20 high, and the original's stepped front edge
-    (64.2 of 72.7). Two readings that are not inputs must fit it: the
+    walls, 58.0 between their ends, the hinge-side one 20 high, and the
+    original's stepped front edge (64.2 of 72.7). Two readings that are not
+    inputs must fit it: the
     original's rollers, 60.3 outside to outside (R3), centred like the back
     itself; and the film rollers' slots beside the window, 2.6 to 2.9 in a
     photo.
@@ -274,6 +275,7 @@ def test_frame_matches_the_caliper():
     s = P.shell
     lo, hi = L.frame_y
     assert hi - lo == pytest.approx(62.3)
+    assert L.frame_end_y[1] - L.frame_end_y[0] == pytest.approx(58.0)
     assert L.frame_wall_top_z[1] - s.strip_z == pytest.approx(20.0)
     assert lo < s.cover_centre_y - 60.3 / 2 and s.cover_centre_y + 60.3 / 2 < hi
     assert 2.3 <= hi - s.strip_w_hinge - s.aperture_half_y <= 3.2
@@ -310,8 +312,8 @@ def test_frame_ends_match_the_tracing():
 def test_flange_and_stops_clear_the_wall_ends():
     """Flange and stops go down between the thicker ends of the frame's long
     walls, clear of the rounded corners and the floor there. Together they
-    are narrow enough for an opening 0.9 narrower than modelled: its width
-    and place are known to about 0.3 each."""
+    are narrow enough for an opening 0.9 narrower than measured, since the
+    walls lean and only their open ends were measured."""
     s, m = P.shell, P.mech
     lo, hi = L.frame_end_y
     stop = Insert(P).frame_stop_section()
@@ -330,7 +332,7 @@ def test_fit_gauge_goes_in_only_where_the_body_does():
     ends of the frame's walls stand closer than its stops were made for."""
     gauge = Insert(P).fit_gauge()
     assert gauge_report(Insert(P), gauge)["ok"]
-    narrow = dataclasses.replace(P, shell=dataclasses.replace(P.shell, frame_end_w=56.4))
+    narrow = dataclasses.replace(P, shell=dataclasses.replace(P.shell, frame_end_w=56.8))
     assert not gauge_report(Insert(narrow), gauge)["ok"]
 
 

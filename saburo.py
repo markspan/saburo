@@ -162,8 +162,8 @@ class Shell:
     film_roller_half_x: float = 32.0    # ... they end at about this |x| (photo)
     frame_in_w: float = 62.3            # D: between the frame's long walls (not quite parallel)
     frame_wall_h: float = 20.0          # F: the hinge-side long wall's height above its strip (photos: 14.4)
-    frame_end_w: float = 57.6           # between the long walls' thicker ends (photos, +-0.3; door tracing: 58.0)
-    frame_end_hinge_y: float = 29.3     # the thicker end's face on the hinge side (photos, +-0.3)
+    frame_end_w: float = 58.0           # K: between the long walls' thicker ends (caliper, the same at both ends)
+    frame_end_hinge_y: float = 29.3     # the thicker end's face on the hinge side (photos fitted with K, +-0.2)
     frame_end_x: float = 30.0           # the walls are thicker from this |x| out (photos: 30.4 and 33.6)
     frame_end_floor_z: float = 0.1      # floor between the thicker ends, past the film rollers (photos: -0.1, +-0.2)
     frame_end_top_z: float = 13.6       # tops of the thicker ends (photos, +-0.2)
@@ -264,7 +264,7 @@ class Mech:
     slot_w: float = 1.0                # end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)
     flange_t: float = 1.0              # inner flange, inside the end wall (Mark's; the original's is 1.5)
     door_gap: float = 0.25             # door to the end plates' core and flange, and frame to the hinge-side stops
-    stop_gap: float = 0.8              # flange to the frame's -Y wall end: loose, its place is known to +-0.3
+    stop_gap: float = 0.8              # flange to the frame's -Y wall end: loose, its place is known to +-0.2
     end_relief: float = 0.5            # end plate front stands this far off M2, except its seat
     end_seat_w: float = 1.5            # seat: the strip of the end plate front beside the end wall, on M2
     wall_z0: float = 9.2               # side walls and brackets start here, above the door rim (7.85)

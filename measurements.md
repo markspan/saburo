@@ -135,14 +135,15 @@ Frame, thicker wall ends (photos and video of the empty back, 2026-12-23)
   what is known (window 42.0, rails A and B, door 74.4 long, end wall).
   Without D as an input the fit gives 63.0 +-0.7 for it. A wall without the
   step misses the hinge side's edges at the far end by about 20 pixels.
-* Between the ends: 57.6 +-0.3 half-way up, opening by about 0.05 per mm
-  towards the rear. Faces at y = -28.3 and 29.3 (+-0.3). The tracing of the
+* K, between the ends, right at the back's open ends: 58.0 at both (Mark,
+  caliper). The photos alone gave 57.6 +-0.3 half-way up, opening by about
+  0.05 per mm towards the rear. With K in the fit the faces are at
+  y = -28.7 and 29.3 (+-0.2 at the +X end, +-0.5 at -X). The tracing of the
   door's open end (2026-11-25, door shut) follows the same walls: 57.2 inside
   the pen line, 58.0 with 0.4 for the pen on each side.
 * They start at |x| = 30.4 at the -X end and 33.6 at the +X end (+-0.7),
   their tops are at z = 13.6, the floor between them, outside the film
   rollers, at z = -0.1 (+-0.2). Corner radius at their feet about 2.
-* Still to confirm with the caliper: the inside width right at the open end.
 
 Derived, with rail A top at z = 0 and z growing towards the rear
 * The original insert stands on its lowest end-block steps at z = -2.0; its
