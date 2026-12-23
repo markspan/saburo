@@ -4,14 +4,29 @@ sheets' layout, where a parameter acts and where its tag goes. The script
 itself takes minutes, so these are checked here on their own."""
 import dataclasses
 import itertools
+import math
 
 import cadquery as cq
 import pytest
 
-from drawings import PARAM_SHEET_ROWS, free_spot, parameter_sheets
-from saburo import Params, _middle, _solid_regions, box, cyl_y, parameter_docs
+from drawings import PARAM_SHEET_ROWS, free_spot, parameter_sheets, part_builder
+from saburo import (
+    Insert,
+    Layout,
+    Params,
+    _face_keys,
+    _middle,
+    _movement,
+    _solid_regions,
+    box,
+    cyl_y,
+    parameter_docs,
+    parameter_effect,
+)
 
-DOCS = parameter_docs(Params())
+P = Params()
+L = Layout(P)
+DOCS = parameter_docs(P)
 
 
 def section(title: str, n: int) -> list:
@@ -60,6 +75,42 @@ def test_a_failed_comparison_is_noticed():
     [(middle, _, volume)] = _solid_regions(cube, box(0, 1.1, 0, 1, 0, 1).val())
     assert middle.x == pytest.approx(1.05) and volume == pytest.approx(0.1)
     assert _solid_regions(cube, cube.translate(cq.Vector(5, 0, 0))) is None
+
+
+def test_a_part_that_grows_has_not_moved():
+    """A block with a boss on one end, moved on, longer at that end (most of
+    its faces go along) and longer at both ends."""
+    def block(x0: float, x1: float) -> cq.Shape:
+        """The block from x0 to x1, its boss beyond that."""
+        return box(x0, x1, 0, 2, 0, 3).union(box(x1 - 0.1, x1 + 0.5, 0.5, 1.5, 1, 2)).val()
+
+    base = block(0, 1)
+    assert _movement(base, base.translate(cq.Vector(0.1, 0, -0.2))).toTuple() == pytest.approx((0.1, 0, -0.2))
+    for grown in (block(0, 1.1), block(-0.1, 1.1)):
+        assert _movement(base, grown).toTuple() == (0, 0, 0)
+
+
+def test_a_part_that_also_moves_is_tagged_where_it_changes():
+    """More wall round the knob shafts' bearings puts the take-up spool
+    further out and widens its hub, higher teeth lift the sprocket: the tags
+    belong on the hub and on the two rows of teeth."""
+    def places(part: str, name: str) -> list[tuple[float, float, float]]:
+        """Where parameter ``name`` acts on ``part``, in assembly coordinates."""
+        build = part_builder(part)
+        return [at for at, _ in parameter_effect(P, name, build, build(Insert(P)).val()).regions]
+
+    [(x, _, z)] = places("takeup_spool", "mech.bearing_wall")
+    assert math.dist((x, z), L.takeup_c) == pytest.approx(L.takeup_hub_r, abs=0.11)
+    rows = sorted(y for _, y, _ in places("capstan_roller", "mech.tooth_h"))
+    assert rows == pytest.approx([-P.film.perf_row_y, P.film.perf_row_y], abs=0.1)
+
+
+def test_faces_are_recognised_whatever_the_last_bits_say():
+    """Centres and areas at half a hundredth or thousandth, a hair to either side."""
+    block = box(0, 0.01, 0, 0.35, 0, 0.35).val()
+    for hair in (1e-9, -1e-9):
+        assert _face_keys(block.translate(cq.Vector(hair, hair, hair))) == _face_keys(block)
+        assert _face_keys(box(0, 0.01, 0, 0.35, 0, 0.35 + hair).val()) == _face_keys(block)
 
 
 def test_tags_keep_clear_of_the_bore_labels():

@@ -137,8 +137,8 @@ ways. `python saburo.py` checks the numbers (`checks` in `out/report.json`).
 the springs against known solutions, the film past the flange,
 the spools and knobs clear of the door, the knobs clear of the latches and
 their arrows pointing the right way, the cassette through the door's end
-opening, the lip, plate rotation, rods, loading rule, the parameter sheets)
-in under half a minute.
+opening, the lip, plate rotation, rods, loading rule, the parameter sheets
+and their tags) in about half a minute.
 
 ## Files
 
@@ -207,11 +207,11 @@ the model, so its output can never disagree with it.
 
 | Command | Writes | Time |
 |---|---|---|
-| `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~45 s |
-| `python -m pytest tests` | nothing: fast numeric checks | ~3 s |
-| `python render.py` | `out/preview_*.png` | ~15 s |
-| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~380 builds) on all cores | ~7 min on 4 cores |
-| `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~30 s |
+| `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~1 min |
+| `python -m pytest tests` | nothing: checks the numbers and single parts | ~30 s |
+| `python render.py` | `out/preview_*.png` | ~25 s |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~420 builds) on all cores | ~11 min on 4 cores |
+| `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~1 min |
 
 Times are from the machine that built this version; yours will differ.
 
@@ -232,14 +232,14 @@ parameter it reads.
 
 Green tags P1, P2, ... in the views mark where each listed parameter acts. They
 are found, not drawn by hand: `drawings.py` rebuilds the part with only that
-parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with the
-original. The tag sits on the region that changed (at most two places per
-parameter), in the view that shows it best; a moved face is shown edge-on, so
-the view says where along the part it is. A parameter that only moves the whole
-part is marked "pos" in the list. The last sheets, `parameters.pdf`, list every
-parameter with value, unit, meaning (the comment beside each one in
-`saburo.py`) and the sheets it appears on; values read only by the checks, the
-dummies or the report say "not on a part".
+parameter nudged (0.1 mm, 1 degree, or a few teeth), moves it back if it moved
+as a whole, and compares it with the original. The tag sits on the region that
+changed (at most two places per parameter), in the view that shows it best; a
+moved face is shown edge-on, so the view says where along the part it is. A
+parameter that only moves the whole part is marked "pos" in the list. The last
+sheets, `parameters.pdf`, list every parameter with value, unit, meaning (the
+comment beside each one in `saburo.py`) and the sheets it appears on; values
+read only by the checks, the dummies or the report say "not on a part".
 
 ## Hardware
 

@@ -107,6 +107,7 @@ import json
 import math
 import re
 import sys
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -2489,14 +2490,41 @@ class Effect:
 
 
 def _face_key(face: cq.Face) -> tuple:
-    """A face's type, area and centre, rounded: equal keys = unchanged face."""
-    c = face.Center()
-    return (face.geomType(), round(face.Area(), 3), round(c.x, 2), round(c.y, 2), round(c.z, 2))
+    """A face's type, area and centre, rounded: equal keys = unchanged face.
+    The model's numbers often end in half a digit, where noise in the last
+    bits decides which way they round: they are first moved off that edge."""
+    def rounded(value: float, digits: int) -> float:
+        """``value`` to so many digits, 0.137 of the last one up first."""
+        return round(value + 0.137 * 10 ** -digits, digits)
+
+    return (face.geomType(), rounded(face.Area(), 3), *(rounded(c, 2) for c in face.Center().toTuple()))
 
 
 def _face_keys(shape: cq.Shape) -> list[tuple]:
     """Sorted face keys of a shape: equal lists = same faces."""
     return sorted(_face_key(f) for f in shape.Faces())
+
+
+def _movement(base: cq.Shape, other: cq.Shape) -> cq.Vector:
+    """How far ``base`` moved as a whole to become ``other``: along each axis
+    as far as most of its faces went, provided that all went that way (where
+    one stays or goes back, the part has grown). Faces are recognised by type
+    and area; equal ones that went equally far, as a gear's teeth, count once."""
+    was, now = defaultdict(list), defaultdict(list)     # type and area -> centres of the faces like that
+    for shape, centres in ((base, was), (other, now)):
+        for f in shape.Faces():
+            centres[_face_key(f)[:2]].append(f.Center())
+    went = [(kind, (b - a).toTuple()) for kind in was if len(was[kind]) == len(now[kind])
+            for a, b in zip(was[kind], now[kind], strict=True)]
+    move = []
+    for axis in range(3):
+        ways = {(kind, round(way[axis], 6)): way[axis] for kind, way in went}
+        votes = Counter(way for _, way in ways)
+        most = max(votes, key=votes.__getitem__, default=0.0)
+        together = min(votes, default=0.0) > 0 or max(votes, default=0.0) < 0
+        moved = together and 2 * votes[most] > len(ways)
+        move.append(next(exact for (_, way), exact in ways.items() if way == most) if moved else 0.0)
+    return cq.Vector(*move)
 
 
 def _middle(region: cq.Solid) -> cq.Vector:
@@ -2576,13 +2604,14 @@ def parameter_effect(p: Params, name: str, build: Callable[[Insert], cq.Workplan
 
     The part is rebuilt with only that parameter nudged (0.1 mm, 1 degree,
     or the smallest count step the model accepts) and compared with
-    ``base``, the part as built. If the result is ``base`` moved as a
-    whole, the parameter only positions the part ("position"). Otherwise
-    the regions that differ are where it acts: exact solid differences, or
-    the changed faces, where those fail and for parts with lofted (B-spline)
-    faces, which take solid differences far longer. The largest region is
-    kept, plus up to ``max_regions - 1`` more that are at least a quarter of
-    its size and 10 mm away (e.g. both knob bearings for the bore size).
+    ``base``, the part as built, after moving it back if it moved as a whole
+    (``_movement``). If nothing differs then, the parameter only positions
+    the part ("position"). Otherwise the regions that differ are where it
+    acts: exact solid differences, or the changed faces, where those fail and
+    for parts with lofted (B-spline) faces, which take solid differences far
+    longer. The largest region is kept, plus up to ``max_regions - 1`` more
+    that are at least a quarter of its size and 10 mm away (e.g. both knob
+    bearings for the bore size).
     """
     group, fld = name.split(".")
     value = getattr(getattr(p, group), fld)
@@ -2594,10 +2623,10 @@ def parameter_effect(p: Params, name: str, build: Callable[[Insert], cq.Workplan
             other = build(Insert(nudged(p, name, step))).val()
         except Exception:                   # the model rejects this value (e.g. teeth that no longer divide)
             continue
-        other_keys = _face_keys(other)
-        if other_keys == base_keys:         # no change at this value: try the other direction
+        if _face_keys(other) == base_keys:  # no change at this value: try the other direction
             continue
-        if _face_keys(base.translate(other.Center() - base.Center())) == other_keys:
+        other = other.translate(-_movement(base, other))
+        if _face_keys(other) == base_keys:
             return Effect("position")
         regions = _solid_regions(base, other) if exact else None
         if regions is None:

@@ -101,6 +101,7 @@ ORD_MAX = 12                           # ordinate dimensions per view axis, at m
 ORD_MERGE = 0.3                        # positions closer than this (mm) get one ordinate
 ORD_MIN_AREA = 0.5                     # planar faces smaller than this (mm²) get none
 ORD_GAP = 2.3                          # ordinate labels at least this far apart on the page, mm
+ORD_ROW, ORD_TEXT = 2.5, 2.3           # an ordinate's jog starts this far off the view, its label this much further, mm
 
 # Views: (name, direction from the part towards the eye, screen-x direction).
 # Verified with an asymmetric test body: no view is mirrored.
@@ -498,15 +499,15 @@ class Sheet:
         labels = spread(xs, ORD_GAP)
         for x, xl, v in zip(xs, labels, values, strict=True):
             self.line([(x, y_obj), (x, y_row), (xl, y_row + 1.6), (xl, y_row + 2.0)], lw=LW_THIN, color="0.25")
-            self.text(xl, y_row + 2.3, f"{v:.2f}", size=TXT - 2, ha="center", va="bottom", rot=90)
-        return y_row + 2.3 + 6.0
+            self.text(xl, y_row + ORD_TEXT, f"{v:.2f}", size=TXT - 2, ha="center", va="bottom", rot=90)
+        return y_row + ORD_TEXT + 6.0
 
     def ordinates_v(self, ys: list[float], values: list[float], x_obj: float, x_row: float) -> None:
         """Ordinate dimensions along page y to the right of a view."""
         labels = spread(ys, ORD_GAP)
         for y, yl, v in zip(ys, labels, values, strict=True):
             self.line([(x_obj, y), (x_row, y), (x_row + 1.6, yl), (x_row + 2.0, yl)], lw=LW_THIN, color="0.25")
-            self.text(x_row + 2.3, yl, f"{v:.2f}", size=TXT - 2, ha="left", va="center")
+            self.text(x_row + ORD_TEXT, yl, f"{v:.2f}", size=TXT - 2, ha="left", va="center")
 
     def table(self, x, y_top, title, rows, col_w=(48, 62), row_h=4.6, size=TXT - 0.5):
         """Titled table with one ruled line per row; every row has one cell
@@ -752,11 +753,12 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         ax_h, ax_v = view_axes(vdir, xdir)
         us = stations(shape, ax_h, cyls, k)
         vs = stations(shape, ax_v, cyls, k)
-        y_top = sh.ordinates_h([P((u, 0))[0] for u in us], [abs(u - du) for u in us], y1 + 0.8, y1 + 2.5)
-        sh.ordinates_v([P((0, v))[1] for v in vs], [abs(v - dv) for v in vs], x1 + 0.8, x1 + 2.5)
+        y_top = sh.ordinates_h([P((u, 0))[0] for u in us], [abs(u - du) for u in us], y1 + 0.8, y1 + ORD_ROW)
+        sh.ordinates_v([P((0, v))[1] for v in vs], [abs(v - dv) for v in vs], x1 + 0.8, x1 + ORD_ROW)
         sh.text((x0 + x1) / 2, y_top + 1.5, vname, ha="center", weight="bold")
         # label cylindrical features seen end-on in this view, with their Ø;
-        # concentric ones share one cross and stack their labels
+        # concentric ones share one cross and stack their labels. A label goes
+        # to the left of its cross if it would reach the ordinates' on the right
         marks: list[tuple[float, float, list[str]]] = []
         for c in cyls:
             if c.axis.index(1) != k:
@@ -771,11 +773,12 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         for u, v, lines in marks:
             sh.line([(u - 1.2, v), (u + 1.2, v)], lw=LW_THIN, color="tab:blue")
             sh.line([(u, v - 1.2), (u, v + 1.2)], lw=LW_THIN, color="tab:blue")
-            sh.ax.text(u + 0.8, v + 0.8, "\n".join(lines), fontsize=TXT - 2, ha="left", va="bottom",
+            width = TAG_CHAR_W * max(map(len, lines))
+            left = u + 0.8 if u + 0.8 + width < x1 + ORD_ROW + ORD_TEXT else u - 0.8 - width
+            sh.ax.text(left, v + 0.8, "\n".join(lines), fontsize=TXT - 2, ha="left", va="bottom",
                        color="tab:blue", family=["DejaVu Sans"], linespacing=1.1,
                        bbox={"boxstyle": "square,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.8}, zorder=4)
-            labels.append((u + 0.8, v + 0.8, u + 0.8 + TAG_CHAR_W * max(map(len, lines)),
-                           v + 0.8 + TAG_LINE_H * len(lines)))
+            labels.append((left, v + 0.8, left + width, v + 0.8 + TAG_LINE_H * len(lines)))
         # datum marker
         dux, duy = P(to_view(datum, vdir, xdir))
         sh.ax.plot([dux], [duy], marker="o", ms=2.5, mfc="white", mec="tab:red", mew=0.6)
