@@ -116,18 +116,33 @@ Frame, inside, empty back with the door open (caliper and photos, 2026-12-23)
   faces the window that makes 9.4 away from the hinge and 10.9 on the hinge
   side. Mark's caliper gave 11 for both, twice, but the corner's curve makes
   them hard to reach, and 42 + 2 x 11 = 64 is more than D (62.3, beside the end
-  wall; the walls are not quite parallel). The fit gauge goes in either way and
-  is to settle it: pushed to the hinge side its comb is 0.25 towards the hinge
-  if the walls are as derived, 0.5 away from it if they stand evenly about the
-  window; it slides about 1.0 in all if they are 62.3 apart, 2.8 if 64.
-* F, that wall's height above the strip beside the window: 20.0. The wall
-  opposite was not measured.
+  wall; the walls are not quite parallel). The photos below settle it: walls
+  at -30.4 and 32.0 (+-0.3), as derived.
+* F, that wall's height above the strip beside the window: 20.0. The photos
+  below show both walls' tops 14.4 above the strip.
 * G, 10.0: asked for as the gap from a roller's end to the end wall, but the
   arrow pointed at the end of the rounded corner. Not used.
 * Photo of the original seated: its flat front edge meets the frame's outer
   edge in a straight seam; only the step (A) goes down inside.
 * Order of assembly (Mark): the insert goes into the open frame first, then
   the hinged part, the door, closes over it.
+
+Frame, thicker wall ends (photos and video of the empty back, 2026-12-23)
+* The long walls are one piece (Mark), partly covered with faux leather, and
+  thicker over the last few mm at both ends of the back. The insert has to go
+  in between those ends; D (62.3) is the width between them, further in.
+* Worked out from four photos together: camera positions and edges fitted to
+  what is known (window 42.0, rails A and B, door 74.4 long, end wall).
+  Without D as an input the fit gives 63.0 +-0.7 for it. A wall without the
+  step misses the hinge side's edges at the far end by about 20 pixels.
+* Between the ends: 57.6 +-0.3 half-way up, opening by about 0.05 per mm
+  towards the rear. Faces at y = -28.3 and 29.3 (+-0.3). The tracing of the
+  door's open end (2026-11-25, door shut) follows the same walls: 57.2 inside
+  the pen line, 58.0 with 0.4 for the pen on each side.
+* They start at |x| = 30.4 at the -X end and 33.6 at the +X end (+-0.7),
+  their tops are at z = 13.6, the floor between them, outside the film
+  rollers, at z = -0.1 (+-0.2). Corner radius at their feet about 2.
+* Still to confirm with the caliper: the inside width right at the open end.
 
 Derived, with rail A top at z = 0 and z growing towards the rear
 * The original insert stands on its lowest end-block steps at z = -2.0; its

@@ -32,8 +32,9 @@ What the new readings changed (`measurements.md`, "Frame, inside"):
 | Found | Fixed by | Checked by |
 |---|---|---|
 | The frame is 62.3 mm wide inside and its hinge-side wall 20 mm high; the model had 56.8 and 8.7. It had left out the slots of the shell's film rollers, between the window and the strips. | `Shell.frame_in_w`, `Shell.frame_wall_h`, `Layout.frame_y`. The insert was already clear of the real walls. | `interference_report`, `front_report` |
-| The corners between the frame's strips and long walls are rounded; the end plates' flanges assumed them square. | The flanges and the tabs below keep clear of a 6 mm radius (`Shell.corner_r`, `Layout.frame_room`). | `front_report` |
-| In the open back nothing stopped the insert from sliding towards the hinge. | Four tabs on the end plates' flanges, beside the end walls: 0.25 mm to the hinge-side wall, 0.8 mm to the other (`Insert.frame_stops`). | `play_report` |
+| The long walls are thicker at both ends of the back: only 57.6 mm between them there (photos; the door's tracing gives 58.0). With the tabs first drawn for 62.3 mm the body was 61.3 mm wide there and would not have gone in. | `Shell.frame_end_w` and the parameters after it, `Layout.frame_end_walls`; the flanges and the ends of the side wall keep 0.8 mm clear of them. | `front_report`, `interference_report`, `tests/` |
+| The corners at the feet of the walls are rounded; the flanges assumed them square. | Flanges and tabs keep clear of a 6 mm radius (`Shell.corner_r`). | `front_report` |
+| In the open back nothing stopped the insert from sliding towards the hinge. | A tab on each end plate's flange, beside the end wall, 0.25 mm from the hinge-side wall (`Insert.frame_stops`); the flange's own edge stops it 0.8 mm from the other. It goes in as long as the opening is at least 56.6 mm. | `play_report` |
 | The end plates' front corners, and the housings' lowest corners away from the hinge, came down where the frame may be solid: the original has only a 64.2 mm step there. | Both are cut back to the original's flat front edge beside the step (`Layout.end_room`). | `front_report` |
 
 **Only the body has to be reprinted for this**, and the design review below
@@ -49,7 +50,7 @@ is not on the print plate. Try it in the empty back, door open:
    the right. The gauge goes in at the end nearest to you, the small hole
    towards the hinge, the frame's end wall in the slot.
 2. It should drop in and stand flat by itself. If it does not, note which of
-   the two tabs touches.
+   the two sides touches.
 3. Push it towards the hinge, open the dark slide and look through the
    window from the lens side against the light. The last tooth at each end of
    the comb should be level with the side of the film roller beside it. Teeth
@@ -90,7 +91,7 @@ Forces are calculated for PETG (E 2100 N/mm²), not measured: read them as
 | Advance | Knob straight on the take-up spool's axis, above the back's -Y side: its shaft runs in a reamed boss on the take-up housing's -Y wall and is glued into the spool. About 1.3 to 2 knob turns per frame. |
 | Rewind | Knob straight on the cassette's axis: its shaft runs in a reamed boss on the cassette housing's -Y wall, and two tines on its end engage the cassette spool's long end. Pull the knob out 3.5 mm and the tines leave the spool: the cassette lifts out. |
 | Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap fills the opening above the spool: it rests on a 45 deg chamfered step halfway up (light has to turn twice to get past it), and its inner end reaches through the slot's plane under the door's end lip, so the closed door holds it down and it comes off only with the door open. Light can reach the film only through the cap's fit and the slot, as at the end plates. |
-| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere; beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the frame's long walls place it: a tab on each flange beside the end wall comes to 0.25 mm of the hinge-side wall, a second one to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), along the door's whole length, nothing passes the inner edge of the original's hinge-side roller (checked against a no-go block). Kept open only between the original's legs (|x| < 24), the end plates came 0.31 mm from the door near the hinge, and the printed insert stopped the door there (2026-12-17); now the nearest point is over 7 mm away. The closing door clamps the insert. No lock features. |
+| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere; beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the thicker ends of the frame's long walls place it, 57.6 mm apart: a tab on each flange beside the end wall comes to 0.25 mm of the hinge-side one, the flange's edge to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), along the door's whole length, nothing passes the inner edge of the original's hinge-side roller (checked against a no-go block). Kept open only between the original's legs (|x| < 24), the end plates came 0.31 mm from the door near the hinge, and the printed insert stopped the door there (2026-12-17); now the nearest point is over 7 mm away. The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
@@ -230,7 +231,7 @@ that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
 the original. The tag sits on the region that changed (at most two places
 per parameter), in the view that shows it best; a moved face is shown
 edge-on, so the view says where along the part it is. A parameter that only
-moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 138
+moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 143
 parameters with value, unit, meaning (the comment beside each one in
 `saburo.py`) and the sheets they appear on; values read only by the
 checks, the dummies or the report say "not on a part".
@@ -356,15 +357,11 @@ checks, the dummies or the report say "not on a part".
     and has others 0.5 mm higher; where exactly those steps are was not
     measured. If the plate rocks, or meets a raised part of the shell's end
     surfaces, adjust these two.
-11. The stops across the film (`Insert.frame_stops`): the frame's long
-    walls are not quite parallel, and where they are from the window was
-    worked out, not measured (`Layout.frame_y`): from the side of the film
-    roller that faces the window, 9.4 mm to the wall away from the hinge and
-    10.9 mm to the one on the hinge side. The fit gauge checks it. If the insert
-    does not drop into the open back, file the tabs' tips, first the two on
-    the hinge side. The height of the wall away from the hinge was not
-    measured: the tabs there need it to stand at least 7.5 mm above the
-    strip.
+11. The width between the frame's long walls right at the back's open ends
+    (`Shell.frame_end_w`, 57.6): worked out from photos to about 0.3 mm. One
+    caliper reading, inside jaws, near the walls' tops, settles it: expect
+    57.5 to 58. If the insert does not drop into the open back, file the
+    tips of the tabs on the hinge side (`Insert.frame_stops`) first.
 12. The rounded corners between the frame's strips and long walls
     (`Shell.corner_r`): the radius is not measured, 6 mm is taken to be on
     the safe side. Lay an AAA battery (10.5 mm) in the corner: if it touches

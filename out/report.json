@@ -30,6 +30,11 @@
       "film_roller_half_x": 32.0,
       "frame_in_w": 62.3,
       "frame_wall_h": 20.0,
+      "frame_end_w": 57.6,
+      "frame_end_hinge_y": 29.3,
+      "frame_end_x": 30.0,
+      "frame_end_floor_z": 0.1,
+      "frame_end_top_z": 13.6,
       "roller_inner_y": 22.15,
       "hinge_free_half_x": 37.2,
       "cover_t": 0.7,
@@ -435,12 +440,8 @@
       "unit": "mm",
       "meaning": "M3: strips between the C bars and the frame's long walls",
       "used_by": [
-        "body",
-        "cap_cassette",
-        "cap_takeup",
         "checks",
-        "dummies",
-        "fit_gauge"
+        "dummies"
       ]
     },
     {
@@ -511,7 +512,7 @@
       "name": "shell.frame_in_w",
       "value": 62.3,
       "unit": "mm",
-      "meaning": "D: between the frame's long walls, beside the end walls (not quite parallel)",
+      "meaning": "D: between the frame's long walls (not quite parallel)",
       "used_by": [
         "body",
         "cap_cassette",
@@ -526,10 +527,77 @@
       "name": "shell.frame_wall_h",
       "value": 20.0,
       "unit": "mm",
-      "meaning": "F: the hinge-side long wall's height above its strip",
+      "meaning": "F: the hinge-side long wall's height above its strip (photos: 14.4)",
       "used_by": [
         "checks",
         "dummies"
+      ]
+    },
+    {
+      "name": "shell.frame_end_w",
+      "value": 57.6,
+      "unit": "mm",
+      "meaning": "between the long walls' thicker ends (photos, +-0.3; door tracing: 58.0)",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "dummies",
+        "fit_gauge"
+      ]
+    },
+    {
+      "name": "shell.frame_end_hinge_y",
+      "value": 29.3,
+      "unit": "mm",
+      "meaning": "the thicker end's face on the hinge side (photos, +-0.3)",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "dummies",
+        "fit_gauge"
+      ]
+    },
+    {
+      "name": "shell.frame_end_x",
+      "value": 30.0,
+      "unit": "mm",
+      "meaning": "the walls are thicker from this |x| out (photos: 30.4 and 33.6)",
+      "used_by": [
+        "body",
+        "checks",
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.frame_end_floor_z",
+      "value": 0.1,
+      "unit": "mm",
+      "meaning": "floor between the thicker ends, past the film rollers (photos: -0.1, +-0.2)",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "dummies",
+        "fit_gauge"
+      ]
+    },
+    {
+      "name": "shell.frame_end_top_z",
+      "value": 13.6,
+      "unit": "mm",
+      "meaning": "tops of the thicker ends (photos, +-0.2)",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -1510,7 +1578,7 @@
       "name": "mech.door_gap",
       "value": 0.25,
       "unit": "mm",
-      "meaning": "door (and frame) to the end plates' core, flange and hinge-side stops",
+      "meaning": "door to the end plates' core and flange, and frame to the hinge-side stops",
       "used_by": [
         "body",
         "cap_cassette",
@@ -1523,7 +1591,7 @@
       "name": "mech.stop_gap",
       "value": 0.8,
       "unit": "mm",
-      "meaning": "the -Y stops to the frame's wall: loose, the walls are not quite parallel",
+      "meaning": "flange to the frame's -Y wall end: loose, its place is known to +-0.3",
       "used_by": [
         "body",
         "cap_cassette",
@@ -2148,20 +2216,20 @@
         "plate_carrier": 2.857,
         "plate_retainer": 10.678,
         "capstan_roller": 0.997,
-        "capstan_gear": 1.163,
+        "capstan_gear": 0.922,
         "idler_roller": 0.23,
-        "detent_wheel": 4.117,
-        "takeup_spool": 8.687,
-        "knob_advance": 7.099,
-        "rewind_shaft": 13.209,
-        "knob_rewind": 9.962,
-        "cap_cassette": 11.901,
-        "cap_takeup": 12.26,
+        "detent_wheel": 3.35,
+        "takeup_spool": 3.548,
+        "knob_advance": 3.541,
+        "rewind_shaft": 7.376,
+        "knob_rewind": 5.005,
+        "cap_cassette": 10.22,
+        "cap_takeup": 6.466,
         "pano_rail_2": 0.3,
         "bow_spring_2": 1.083,
         "rod_A": 2.23,
-        "rod_B": 2.959,
-        "rod_C": 4.757
+        "rod_B": 2.606,
+        "rod_C": 2.537
       }
     },
     "play": {
@@ -2186,7 +2254,7 @@
           "part": "body"
         },
         "away_from_hinge": {
-          "mm": 0.21,
+          "mm": 0.32,
           "part": "body"
         }
       }
@@ -2195,10 +2263,10 @@
       "ok": true,
       "into_frame_mm3": 0.0,
       "seated": true,
-      "volume_cm3": 5.3,
+      "volume_cm3": 5.2,
       "towards_hinge_mm": 0.25,
       "away_from_hinge_mm": 0.8,
-      "bed_mm2": 472.4,
+      "bed_mm2": 468.2,
       "overhang_mm2": 0
     },
     "print": {

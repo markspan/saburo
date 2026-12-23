@@ -184,7 +184,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 138
+    assert len(docs) == len({d.name for d in docs}) == 143
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"
@@ -291,29 +291,46 @@ def test_end_plates_go_into_the_frame_like_the_original():
         assert Insert(P).end_plate_sections(side)["plate"].distance(beside) >= 0.2
 
 
-def test_flange_and_stops_clear_the_rounded_corners():
-    """The corners between the frame's strips and long walls are rounded:
-    flange and stops stay out of them, the stops clear of rail B too, and
-    the stops' tips pass under the door's rim."""
+def test_frame_ends_match_the_tracing():
+    """The long walls are thicker at the back's ends (photos, 2026-12-23).
+    A reading that is not an input must fit the width left there: the tracing
+    of the door's open end, made with the door shut, whose lowest part
+    follows the frame's walls. A pen line runs about 0.4 inside the edge. The
+    original's rollers, 60.3 outside to outside, fit between the walls only
+    further in."""
+    s = P.shell
+    lo, hi = L.frame_end_y
+    traced = _load_profile("cover_inner")
+    walls = traced[traced[:, 0] < s.frame_end_top_z]
+    assert hi - lo == pytest.approx((walls[:, 2] - walls[:, 1]).mean() + 2 * 0.4, abs=0.6)
+    assert hi - lo < 60.3 < s.frame_in_w
+    assert L.frame_y[0] < lo and hi < L.frame_y[1]
+
+
+def test_flange_and_stops_clear_the_wall_ends():
+    """Flange and stops go down between the thicker ends of the frame's long
+    walls, clear of the rounded corners and the floor there. Together they
+    are narrow enough for an opening 0.9 narrower than modelled: its width
+    and place are known to about 0.3 each."""
     s, m = P.shell, P.mech
-    x0 = L.slot_x0 - m.wall
-    assert x0 > s.film_roller_half_x and x0 > s.outer_rail_x + s.outer_rail_w / 2
-    lo, hi = L.frame_y
-    stops = Insert(P).frame_stop_sections()
-    for part in (*stops.values(), *(Insert(P).end_plate_sections(side)["flange"] for side in (-1, 1))):
-        assert part.distance(L.frame_corners) >= 0.2
-    assert stops[+1].bounds[2] == pytest.approx(hi - m.door_gap)
-    assert stops[-1].bounds[0] == pytest.approx(lo + m.stop_gap)
-    rim = rect(-60, s.cover_rim_z, s.cover_centre_y - s.cover_half_w_rim, 90)      # the door on -Y, shut
-    assert stops[-1].distance(rim) >= m.door_gap
+    lo, hi = L.frame_end_y
+    stop = Insert(P).frame_stop_section()
+    assert stop.distance(L.frame_end_walls) == pytest.approx(m.door_gap, abs=0.01)     # its arcs are chords
+    assert stop.bounds[2] == pytest.approx(hi - m.door_gap)
+    for side in (-1, 1):
+        flange = Insert(P).end_plate_sections(side)["flange"]
+        assert flange.distance(L.frame_end_walls) >= m.stop_gap - 0.01
+        assert flange.bounds[1] >= s.frame_end_floor_z + m.end_relief - 1e-9
+        low = flange.intersection(rect(-60, -10, 60, s.frame_end_top_z))
+        assert hi - lo - (stop.bounds[2] - low.bounds[0]) >= 0.9
 
 
 def test_fit_gauge_goes_in_only_where_the_body_does():
     """The gauge passes in the back as modelled, and its check fails when the
-    frame's walls stand elsewhere than its stops were made for."""
+    ends of the frame's walls stand closer than its stops were made for."""
     gauge = Insert(P).fit_gauge()
     assert gauge_report(Insert(P), gauge)["ok"]
-    narrow = dataclasses.replace(P, shell=dataclasses.replace(P.shell, frame_in_w=61.0))
+    narrow = dataclasses.replace(P, shell=dataclasses.replace(P.shell, frame_end_w=56.4))
     assert not gauge_report(Insert(narrow), gauge)["ok"]
 
 

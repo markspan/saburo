@@ -169,7 +169,7 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
             _outline(ax, list(poly.exterior.coords), c="tab:blue", lw=1.2,
                      label=f"{name}, closed" if i == 0 else None)
         ax.axhline(s.end_rest_z, c="0.4", lw=0.8, ls=":")
-    lo, hi = L.frame_y
+    lo, hi = L.frame_end_y
     axes[1].fill([lo - 2, hi + 2, hi + 2, lo - 2], [s.end_rest_z, s.end_rest_z, s.end_wall_top_z, s.end_wall_top_z],
                  color="tab:red", alpha=0.35, label="frame's end wall (in the slot)")
     axes[0].set_title(f"x = {cuts[0]:.2f}: inner flange, inside the door")
