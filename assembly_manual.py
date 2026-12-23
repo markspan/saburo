@@ -475,8 +475,9 @@ def main() -> None:
              glue=True),
         Step(2, REAR, [("capstan_roller", (0, 0, 22)), ("capstan_gear", (0, g * 26, 8))],
              rods=[place(rod["B"], (0, -g * 44, 0))],
-             caption="Hub through the -Y bracket, rod B in from the other side. "
-                     "Glue rod B in its bracket and the gear on the hub, nowhere else.", glue=True),
+             caption="Tilt the sprocket: hub into the -Y bracket first, then swing the other end in past its "
+                     "bracket. Rod B in from that side.\n"
+                     "Glue rod B in that bracket and the gear on the hub, nowhere else.", glue=True),
         Step(3, REAR, [("detent_wheel", (0, 0, 20))], rods=[place(rod["C"], (0, -g * 22, 0))],
              caption="Wheel between the two arms. Lay pin C in the groove beside the stop bar and push it home "
                      "until it stops.\nGlue it in the near arm. The wheel meshes with the sprocket gear.", glue=True),

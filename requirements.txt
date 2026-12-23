@@ -5,9 +5,9 @@
 cadquery>=2.4      # model, STL/STEP export; brings OCCT (OCP), used by the drawings too
 numpy>=1.24
 matplotlib>=3.7    # drawings, manual, preview renders
+scipy>=1.10        # mechanics.py: the bow springs' equilibrium; trimesh too
+shapely>=2         # 2D outlines in the model; trimesh too
 trimesh>=4         # preview renders: tessellated sections ...
-networkx>=3        # ... which trimesh needs these four for
-scipy>=1.10
-shapely>=2
+networkx>=3        # ... which trimesh needs these two for
 rtree>=1
 pytest>=8          # tests/

@@ -2,15 +2,17 @@
 """Fast checks of the Saburo layout and supports: numbers only, no CAD
 booleans, a few seconds. The geometric checks (interference, cassette
 path and stops) run with ``python saburo.py``, which exits 1 on failure."""
+import dataclasses
 import itertools
 import math
 
 import pytest
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 from shapely.geometry import box as rect
 from shapely.ops import unary_union
 
 from saburo import (
+    GEAR_FACE,
     Insert,
     Layout,
     Params,
@@ -21,11 +23,22 @@ from saburo import (
     parameter_effect,
     profile_polygon,
     recorded,
+    spring_report,
     support_report,
 )
 
 P = Params()
 L = Layout(P)
+
+
+def variant(**mech) -> Params:
+    """The design with some ``Mech`` values changed."""
+    return dataclasses.replace(P, mech=dataclasses.replace(P.mech, **mech))
+
+
+def by_part(report: list[dict]) -> dict[str, dict]:
+    """A report's rows by the part they are about."""
+    return {r["part"]: r for r in report}
 
 
 def test_one_click_is_one_frame():
@@ -50,6 +63,68 @@ def test_gear_pair_can_mesh(r):
 def test_support_within_limits(r):
     """Bearing play, plate rotation and pin support meet the design rules."""
     assert r["ok"], r
+
+
+@pytest.mark.parametrize("r", spring_report(P), ids=lambda r: r["part"])
+def test_springs_within_limits(r):
+    """Bow springs, pressure plate and pawl meet their force, strain and
+    flatness limits."""
+    assert r["ok"], r
+
+
+def test_spring_check_catches_the_first_v2_springs():
+    """0.8 mm bow springs on a plate without ribs pressed about 11 to 16 N,
+    were strained past 2 % and could bow the plate by 0.3 mm; the 0.8 x 1.2
+    pawl clicked with 0.14 N. The check must reject all three."""
+    old = by_part(spring_report(variant(bow_t=0.8, plate_rib_h=1e-6, pawl_t=0.8, pawl_w=1.2)))
+    assert not any(r["ok"] for r in old.values())
+    assert max(map(abs, old["pressure plate"]["bow_mm"])) > 0.2
+
+
+def test_sprocket_goes_in_between_its_brackets():
+    """The hub's bearing lets the sprocket tilt far enough to pass the other
+    bracket; a straight bore through the whole bracket would trap it."""
+    needed, allowed = L.hub_tilt_deg
+    assert allowed >= needed + 2.0
+    needed, allowed = Layout(variant(hub_land=L.bracket_y1 - L.bracket_y0)).hub_tilt_deg
+    assert allowed < needed
+
+
+def test_pawl_runs_on_the_disc_only():
+    """The pawl beam stands clear of the detent wheel's gear, which is
+    larger than the disc and turns beside it, and its bump still covers at
+    least half the disc's rim."""
+    m = P.mech
+    y0, _ = L.pawl_y
+    assert y0 >= L.gear_y0 + GEAR_FACE + m.clearance - 1e-9
+    assert L.wheel_y1 - y0 >= m.detent_disc_t / 2
+    assert L.detent_teeth * m.roller_gear_m / 2 > m.detent_disc_r          # the gear does stand higher
+
+
+def test_film_passes_the_take_up_end_plate():
+    """On its way from the idler up to the take-up the film comes no nearer
+    than ``clearance`` to the -X flange, core empty or roll full. (In the
+    first v2 it scraped along it, emulsion side, with the core empty.)"""
+    m, f = P.mech, P.film
+    flange = Insert(P).end_plate_sections(-1)["flange"]
+    for roll in (m.takeup_core_r, L.takeup_full_r):
+        path, _ = L.film_path(roll_r=roll)
+        up = LineString(path[:-8])                    # without the quarter turn on the roll, in the open housing
+        near = up.buffer(f.thickness / 2 + 0.95 * m.clearance).intersection(
+            rect(-L.slot_x0, L.roller_c[1], -L.end_inner_x, L.takeup_c[1]))
+        _, z0, _, z1 = near.bounds                    # where the film is that close to the flange's plane
+        strip = rect(-f.width / 2, z0, f.width / 2, z1)
+        assert flange.intersection(strip).area == pytest.approx(0.0, abs=1e-6)
+
+
+def test_flange_carries_the_roller_brackets():
+    """Behind each roller bracket the inner flange comes down over (nearly)
+    the bracket's whole height, not just its top corner."""
+    for side in (-1, 1):
+        flange = Insert(P).end_plate_sections(side)["flange"]
+        for y0, y1 in ((-L.bracket_y1, -L.bracket_y0), (L.bracket_y0, L.bracket_y1)):
+            bracket = rect(y0, 0.6, y1, P.mech.wall_z0)
+            assert flange.intersection(bracket).area >= 0.95 * bracket.area
 
 
 def test_rewind_pull_frees_the_tines():
@@ -107,7 +182,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 118
+    assert len(docs) == len({d.name for d in docs}) == 130
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d

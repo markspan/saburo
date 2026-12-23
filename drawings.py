@@ -149,13 +149,17 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Print rear down (flat rear plane on the bed). Supports only under the detent yoke arms, "
             "the pawl beam, the roller bracket tips and the side walls' feet near the ends.",
             f"Ream both crank bearings (bosses on the -Y walls) with a {m.shaft_ream_d:g} mm drill after printing.",
+            (f"The capstan hub's bore bears over {m.hub_land:g} mm and opens in cones to both faces, so the "
+             "sprocket can be tilted in: do not drill it out."),
+            f"The pawl beam ({m.pawl_t:g} x {m.pawl_w:g}) must spring freely: clean the support off it.",
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
             "on the shell. Hinge side open along the door. Check on the real back first.",
             "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
         "pressure_plate": Meta("Pressure plate", notes=[
-            "Print face-down on a smooth bed. Face flat within 0.05.",
+            "Print face-down on a smooth bed. Face flat within 0.05: the two ribs keep it so under the springs.",
+            f"Both ends chamfered {m.plate_lead:g} x 45° on the film side: keep them smooth, the film turns away there.",
             f"Four grooves in the back, {m.bow_groove_d:g} deep: the bow springs' ends glue in here.",
             "Two posts: the plate cannot turn, so its notches stay on the sprocket teeth.",
             "As wide as the film plus 0.15 each side: the panoramic guide rails glue to its long edges.",
@@ -165,9 +169,11 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Glue to the plate's long edge, the hook resting on the plate's back, centred along the plate.",
             ("The flange guides the film's edge; the lip runs 0.3 in front of the film and masks the "
              "perforations: frame 55.8 (the shell's opening) x 24.5."),
+            f"The film channel flares {m.pano_lead:g} over {m.pano_lead_len:g} at both ends: the leader's way in.",
             "Leave both rails off for the full 35 mm height, perforations included."]),
         "bow_spring": Meta("Bow spring (pressure plate): flat strip", qty=2, notes=[
-            "Print flat (as the STL), 0.2 mm layers: the layers run along the strip.",
+            f"Print flat (as the STL), {m.bow_t / 0.1:.0f} layers of 0.1 mm: the layers run along the strip.",
+            "Thickness sets the force (with its cube): do not print it thicker.",
             ("Bend it up and glue its ends flat into two of the plate's grooves, each end against "
              "the groove's outer end: the strip is long enough to stand up in place."),
             (f"Bent in place it rises {m.carrier_z0 + m.bow_preload - L.plate_z1:.2f} above the plate's back: "
