@@ -185,6 +185,7 @@ def test_every_parameter_has_a_unit_and_a_meaning():
     assert len(docs) == len({d.name for d in docs}) == 130
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
+        assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"
         assert d.unit in ("mm", "deg", "modules", ""), d
 
 

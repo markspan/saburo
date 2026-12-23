@@ -78,6 +78,8 @@ NOTE_CHARS = 80                        # note lines wrap at this width (fits the
 MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
 PARAM_ROW_H = 3.4                      # parameter list on a part sheet: row height, mm
 PARAM_SHEET_ROW_H = 4.4                # the parameter sheet: row height, mm (at most)
+PARAM_SHEET_ROW_MIN = 3.0              # ... and at least: its 2 mm text still reads as separate rows
+PARAM_SHEET_TOP = PAGE_H - MARGIN - 8  # the parameter sheet's heading, page y in mm
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
@@ -815,20 +817,11 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.save(pdf, OUT / f"{name}.pdf")
 
 
-def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], names: list[str],
-                    sheet_no: int, n_sheets: int, pdf: PdfPages) -> None:
-    """The parameter sheet: every parameter in saburo.py, grouped as in the
-    source, with value, unit, meaning and the sheets of the parts it shapes
-    or places (``names`` gives the sheet order, for the index). Two columns,
-    filled top to bottom."""
-    sh = Sheet()
-    sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
-    top, bottom = PAGE_H - MARGIN - 8, MARGIN + TITLE_H + 8
-    sh.text(MARGIN + 3, top + 2, "Parameters (saburo.py)", size=TXT + 3, weight="bold")
-    sh.text(PAGE_W - MARGIN - 3, top + 2, "Change a value in saburo.py and rebuild: every sheet, STL and check "
-            "follows. Sheets: the parts it shapes or places.", size=TXT - 1, ha="right", color="0.3")
-    widths = (36, 14, 13, 99, 32)                       # name, value, unit, meaning, sheets
-    col_x = (MARGIN + 3, PAGE_W / 2 + 2)
+def parameter_rows(docs: list[ParamDoc]) -> tuple[list[tuple[str, ParamDoc | None]], int, float]:
+    """Layout of the parameter sheet: its rows (section title and None, or
+    "" and a parameter), the rows per column and the row height in mm. Rows
+    shrink as the list grows; raises ValueError once they would get smaller
+    than PARAM_SHEET_ROW_MIN."""
     rows: list[tuple[str, ParamDoc | None]] = []        # section headers interleaved
     section = None
     for d in docs:
@@ -837,10 +830,32 @@ def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], na
             rows.append((section, None))
         rows.append(("", d))
     per_col = math.ceil(len(rows) / 2)
-    if rows[per_col][1] is None:                        # never end a column on a section header
+    if rows[per_col - 1][1] is None:                    # never end a column on a section header
         per_col += 1
-    # rows shrink (down to the part sheets' row height) when the list grows
-    row_h = max(PARAM_ROW_H, min(PARAM_SHEET_ROW_H, (top - bottom - 12) / per_col))
+    # 8 mm above the title block, 12 for the column headers and the sheet index
+    room = PARAM_SHEET_TOP - (MARGIN + TITLE_H + 8) - 12
+    row_h = min(PARAM_SHEET_ROW_H, room / per_col)
+    if row_h < PARAM_SHEET_ROW_MIN:
+        raise ValueError(f"{len(docs)} parameters do not fit on one parameter sheet: rows of {row_h:.2f} mm, "
+                         f"at least {PARAM_SHEET_ROW_MIN} needed; split it over two sheets")
+    return rows, per_col, row_h
+
+
+def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], names: list[str],
+                    sheet_no: int, n_sheets: int, pdf: PdfPages) -> None:
+    """The parameter sheet: every parameter in saburo.py, grouped as in the
+    source, with value, unit, meaning and the sheets of the parts it shapes
+    or places (``names`` gives the sheet order, for the index). Two columns,
+    filled top to bottom."""
+    sh = Sheet()
+    sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
+    top = PARAM_SHEET_TOP
+    sh.text(MARGIN + 3, top + 2, "Parameters (saburo.py)", size=TXT + 3, weight="bold")
+    sh.text(PAGE_W - MARGIN - 3, top + 2, "Change a value in saburo.py and rebuild: every sheet, STL and check "
+            "follows. Sheets: the parts it shapes or places.", size=TXT - 1, ha="right", color="0.3")
+    widths = (36, 14, 13, 99, 32)                       # name, value, unit, meaning, sheets
+    col_x = (MARGIN + 3, PAGE_W / 2 + 2)
+    rows, per_col, row_h = parameter_rows(docs)
     for i, (title, d) in enumerate(rows):
         col, row = divmod(i, per_col)
         x, y = col_x[col], top - 8 - row * row_h
@@ -861,7 +876,6 @@ def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], na
                 cx += w
         sh.line([(x, y), (x + sum(widths), y)], lw=LW_THIN * 0.6, color="0.65")
     y = top - 8 - per_col * row_h - 5
-    assert y - 4 > bottom - 6, "parameter sheet overflows into the title block"
     index = "   ".join(f"{i} {n}" for i, n in enumerate(names, 1)) + f"   {sheet_no} parameters"
     sh.text(MARGIN + 3, y, f"Sheet index:   {index}", size=TXT - 1.5)
     sh.text(MARGIN + 3, y - 4, "\"not on a part\": read only by the dummies, the checks or the report. "
@@ -902,6 +916,7 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     p = Params()
     meta, docs = part_meta(p), parameter_docs(p)
+    parameter_rows(docs)                                # fail now, not after minutes of analysis
     names = list(Insert(p).part_builders())
     parts, used = {}, {}
     for name in names:

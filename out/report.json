@@ -439,7 +439,7 @@
       "name": "shell.hinge_free_half_x",
       "value": 37.2,
       "unit": "mm",
-      "meaning": "hinge side kept open along the door's whole length, |x| < (its ends;",
+      "meaning": "hinge side kept open along the door's whole length, |x| < this",
       "used_by": [
         "body",
         "dummies",

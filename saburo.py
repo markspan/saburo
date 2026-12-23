@@ -156,8 +156,8 @@ class Shell:
     strip_w_hinge: float = 8.3          # M3: strip width, hinge side (+Y)
     strip_w_other: float = 6.5          # M3: strip width, other side
     roller_inner_y: float = 22.15       # R1-R3: original hinge-side roller's inner edge, from the cover centre
-    hinge_free_half_x: float = 37.2     # hinge side kept open along the door's whole length, |x| < (its ends;
-                                        # 24, between the original's legs, left 0.31 and the door hit, 2026-12-17)
+    hinge_free_half_x: float = 37.2     # hinge side kept open along the door's whole length, |x| < this
+                                        # (24, between the original's legs, left 0.31 and the door hit, 2026-12-17)
     cover_t: float = 0.7                # door sheet thickness at its open ends (caliper)
     hinge_y: float = 37.5               # ASSUMED: door hinge axis, |y| from the cover centre (outline bump)
     hinge_z: float = 9.0                # ASSUMED: door hinge axis height

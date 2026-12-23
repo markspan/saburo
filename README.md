@@ -168,7 +168,7 @@ the model, so its output can never disagree with it.
 | `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~45 s |
 | `python -m pytest tests` | nothing: fast numeric checks | ~3 s |
 | `python render.py` | `out/preview_*.png` | ~15 s |
-| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~340 builds) on all cores | ~14 min on 2 cores |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~380 builds) on all cores | ~7 min on 4 cores |
 | `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~30 s |
 
 Times are from the machine that built this version; yours will differ.
