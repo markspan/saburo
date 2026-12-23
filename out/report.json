@@ -432,7 +432,7 @@
       "name": "shell.strip_w_hinge",
       "value": 8.0,
       "unit": "mm",
-      "meaning": "E: window edge to the frame's hinge-side long wall (+Y)",
+      "meaning": "E: flat strip, hinge side (+Y), groove beside the C bar to the long wall",
       "used_by": [
         "body",
         "cap_cassette",
@@ -446,7 +446,7 @@
       "name": "shell.strip_w_other",
       "value": 6.5,
       "unit": "mm",
-      "meaning": "M3: flat strip on the other side, up to the shell's film roller",
+      "meaning": "M3: the same on the other side, where the shell's film roller lies",
       "used_by": [
         "body",
         "cap_cassette",
@@ -476,7 +476,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "plate_carrier"
       ]
     },
     {
@@ -2060,8 +2061,8 @@
     "front": {
       "ok": true,
       "seat_on_M2_mm2": {
-        "+X": 89.2,
-        "-X": 89.2
+        "+X": 93.6,
+        "-X": 93.6
       },
       "body_off_seats_mm": 0.04,
       "too_close": {},
@@ -2070,23 +2071,23 @@
         "pressure_plate": 0.13,
         "pano_rail": 0.3,
         "bow_spring": 1.083,
-        "plate_carrier": 5.765,
+        "plate_carrier": 2.857,
         "plate_retainer": 11.517,
         "capstan_roller": 0.997,
         "capstan_gear": 1.163,
         "idler_roller": 0.23,
         "detent_wheel": 4.284,
-        "takeup_spool": 8.295,
-        "knob_advance": 5.759,
-        "rewind_shaft": 13.428,
-        "knob_rewind": 9.056,
-        "cap_cassette": 9.271,
-        "cap_takeup": 9.594,
+        "takeup_spool": 8.687,
+        "knob_advance": 7.099,
+        "rewind_shaft": 13.209,
+        "knob_rewind": 9.962,
+        "cap_cassette": 11.901,
+        "cap_takeup": 12.26,
         "pano_rail_2": 0.3,
         "bow_spring_2": 1.083,
         "rod_A": 2.23,
         "rod_B": 2.959,
-        "rod_C": 7.022
+        "rod_C": 4.757
       }
     },
     "play": {
@@ -2111,7 +2112,7 @@
           "part": "body"
         },
         "away_from_hinge": {
-          "mm": 0.31,
+          "mm": 0.21,
           "part": "body"
         }
       }
@@ -2290,8 +2291,8 @@
       },
       "plate_carrier": {
         "up": "+Z",
-        "overhang_mm2": 2,
-        "bed_mm2": 275.6,
+        "overhang_mm2": 0,
+        "bed_mm2": 277.7,
         "height_mm": 5.2,
         "ok": true
       },

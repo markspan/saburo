@@ -154,7 +154,7 @@ def test_cassette_passes_the_door_end_opening():
     face), its section lies in what the swinging door leaves free."""
     ins = Insert(P)
     s, f, m = P.shell, P.film, P.mech
-    lo, hi = L.strip_y
+    lo, hi = L.low_y
     free = Polygon(ins.swing_clear_inside(m.door_gap)).union(
         rect(lo + m.door_gap, s.end_wall_top_z + m.door_gap, hi - m.door_gap, s.cover_rim_z + 1.0))
     cx, cz = L.cassette_c
@@ -263,13 +263,18 @@ def test_end_plate_reaches_the_shell():
 
 def test_frame_matches_the_caliper():
     """The back's frame as measured on 2026-12-23: 62.3 between the long
-    walls, the hinge-side one 8.0 from the window's edge and 20 high, and the
-    original's stepped front edge (64.2 of 72.7) inside its end block."""
+    walls, the hinge-side one 20 high, and the original's stepped front edge
+    (64.2 of 72.7). Two readings that are not inputs must fit it: the
+    original's rollers, 60.3 outside to outside (R3), centred like the back
+    itself; and the bar and groove beside the window, 2.6 to 2.9 in a photo.
+    (With E read as the distance from the window's edge both walls came out
+    3 mm off, and neither fits.)"""
     s = P.shell
     lo, hi = L.frame_y
-    assert hi - lo == pytest.approx(62.3) and hi - s.aperture_half_y == pytest.approx(8.0)
+    assert hi - lo == pytest.approx(62.3)
     assert L.frame_wall_top_z[1] - s.strip_z == pytest.approx(20.0)
-    assert hi - lo > 60.3                       # the original's rollers, outside to outside (R3), fit in
+    assert lo < s.cover_centre_y - 60.3 / 2 and s.cover_centre_y + 60.3 / 2 < hi
+    assert 2.3 <= hi - s.strip_w_hinge - s.aperture_half_y <= 3.2
     y0, y1 = L.end_recess_y
     assert y1 - y0 <= 64.2
 

@@ -155,8 +155,8 @@ class Shell:
     end_step_h: float = 4.9             # F1: the original's front step stands this far out of its flat front edge
     end_step_in: float = 4.5            # B: ... and starts this far in from its end block's edges (C, -Y: 4.0)
     strip_z: float = -0.8               # M3: strips between the C bars and the frame's long walls
-    strip_w_hinge: float = 8.0          # E: window edge to the frame's hinge-side long wall (+Y)
-    strip_w_other: float = 6.5          # M3: flat strip on the other side, up to the shell's film roller
+    strip_w_hinge: float = 8.0          # E: flat strip, hinge side (+Y), groove beside the C bar to the long wall
+    strip_w_other: float = 6.5          # M3: the same on the other side, where the shell's film roller lies
     film_roller_gap: float = 10.0       # G: that roller's ends to the end walls
     frame_in_w: float = 62.3            # D: between the frame's long walls, beside the end walls (not quite parallel)
     frame_wall_h: float = 20.0          # F: the hinge-side long wall's height above its strip
@@ -898,18 +898,23 @@ class Layout:
 
     @property
     def frame_y(self) -> tuple[float, float]:
-        """(lo, hi): the frame's long walls, inside. The hinge side (+Y) is
-        measured from the window's edge, the other side across from it."""
+        """(lo, hi): the frame's long walls, inside.
+
+        From the window's edge out come a raised bar, a groove, the flat
+        strip and the wall. Bar and groove were not measured; taken as wide
+        on both sides, they are what the window and the strips leave of the
+        width between the walls (2.9 each; about 2.6 and 2.9 in a photo)."""
         s = self.p.shell
-        hi = s.aperture_half_y + s.strip_w_hinge
+        bar = (s.frame_in_w - 2 * s.aperture_half_y - s.strip_w_hinge - s.strip_w_other) / 2
+        hi = s.aperture_half_y + bar + s.strip_w_hinge
         return (hi - s.frame_in_w, hi)
 
     @property
-    def strip_y(self) -> tuple[float, float]:
-        """(lo, hi): the free width beside the window: up to the shell's
-        film roller on -Y, up to the frame's long wall on +Y."""
-        s = self.p.shell
-        return (-(s.aperture_half_y + s.strip_w_other), s.aperture_half_y + s.strip_w_hinge)
+    def low_y(self) -> tuple[float, float]:
+        """(lo, hi): the free width low in the closed back: inside the
+        frame's long walls and inside the door's rim."""
+        s, (lo, hi) = self.p.shell, self.frame_y
+        return (max(lo, s.cover_centre_y - s.cover_half_w_rim), min(hi, s.cover_centre_y + s.cover_half_w_rim))
 
     @property
     def frame_wall_top_z(self) -> tuple[float, float]:
@@ -924,7 +929,7 @@ class Layout:
         """(lo, hi): where the frame's ends are known to be open down to M2:
         the original's front step goes in there. Its place across the film is
         only known to about 1.5 mm, so on the hinge side the recess is taken
-        no wider than the frame's long wall."""
+        to end at the frame's long wall."""
         s = self.p.shell
         lo, _, hi, _ = end_block_outline("plate").bounds
         return (lo + s.end_step_in, min(hi - s.end_step_in, self.frame_y[1]))
@@ -1300,8 +1305,8 @@ class Insert:
             bar = bar.union(box(-3, 3, min(y, y - sgn * 2.0), max(y, y - sgn * 2.0), z0, m.wall_z0 + 3.0))
         for y in (-m.post_y, m.post_y):
             bar = bar.cut(cyl_z(m.post_r + m.bore_clear, z0 - 1, z1 + 1, 0, y))
-        # below the door's rim the bar ends inside the strips beside the window
-        lo, hi = self.L.strip_y
+        # below the door's rim the bar ends inside the frame and the rim
+        lo, hi = self.L.low_y
         rim = self.p.shell.cover_rim_z
         # (and clear of their tops: the bows lift the carrier to its pockets' tops)
         rim = rim + m.clearance
@@ -1451,7 +1456,7 @@ class Insert:
         openings through all three.
         """
         L, s, m = self.L, self.p.shell, self.p.mech
-        lo, hi = L.strip_y
+        lo, hi = L.low_y
         g = m.door_gap
         drawn = {k: end_block_outline(k) for k in ("plate", "core", "flange")}
         opening = Polygon(self.swing_clear_inside(g)).union(
@@ -1490,13 +1495,12 @@ class Insert:
         shell's film roller and under the door's rim, so the insert stays put
         in the open frame and the door still closes over it.
 
-        The hinge-side tab sets the position (``door_gap`` to the wall that
-        was measured from the window); the other one only keeps the insert
-        from sliding off (``stop_gap``). Towards the rear they slope at 45
+        The hinge-side tab sets the position (``door_gap``); the other one
+        only keeps the insert from sliding off (``stop_gap``). Towards the rear they slope at 45
         degrees, to print without supports."""
         L, m = self.L, self.p.mech
         (lo, hi), z0, z1 = L.frame_y, *STOP_Z
-        flange = {+1: L.hinge_line_y, -1: L.strip_y[0] + m.door_gap}     # the flange's edge down there
+        flange = {+1: L.hinge_line_y, -1: L.low_y[0] + m.door_gap}     # the flange's edge down there
         tips = {+1: hi - m.door_gap, -1: lo + m.stop_gap}
         out = {}
         for side, tip in tips.items():
@@ -1930,8 +1934,8 @@ class Insert:
         on. Rails A and B, the frame's end walls, M2 outside them (and, beside
         the recess the original's front step goes into, solid up to the
         original's flat front edge), the M3 strips beside the window, the
-        film roller on the -Y one (ASSUMED: its top no higher than rail A,
-        and filling the room out to the wall) and the frame's long walls."""
+        film roller along the -Y wall (ASSUMED: 2 mm wide, its top no higher
+        than rail A) and the frame's long walls."""
         L, s = self.L, self.p.shell
         lo, hi = L.frame_y
         z_base = s.end_rest_z - 3.0
@@ -1950,7 +1954,7 @@ class Insert:
         for y0, y1 in ((lo, -s.aperture_half_y), (s.aperture_half_y, hi)):                         # M3 strips
             r = r.union(box(-s.wall_x, s.wall_x, y0, y1, z_base, s.strip_z))
         x_roller = s.wall_x - s.film_roller_gap
-        r = r.union(box(-x_roller, x_roller, lo, L.strip_y[0], z_base, 0.0))                       # film roller
+        r = r.union(box(-x_roller, x_roller, lo, lo + 2.0, z_base, 0.0))                            # film roller
         for y0, y1, z1 in zip((lo - 2.0, hi), (lo, hi + 2.0), L.frame_wall_top_z, strict=True):    # long walls
             r = r.union(box(-x_wall, x_wall, y0, y1, z_base, z1))
         return r

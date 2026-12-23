@@ -100,13 +100,20 @@ Frame, inside, empty back with the door open (caliper and photos, 2026-12-23)
 * D, between the frame's two long walls, beside an end wall: 62.3, "but walls
   are not exactly parallel" (Mark). The original's rollers, 60.3 outside to
   outside (R3), fit in it.
-* E, from the window's edge to the hinge-side long wall: 8.0 (M3 gave 8.3).
+* E, the strip on the hinge side: 8.0 (M3 gave 8.3). Asked for as "from the
+  window's edge", but the arrow in the photo started past the raised bar, and
+  only the flat strip fits the other readings: window 42.0 + strips 8.0 and
+  6.5 + bar and groove twice = 62.3 (D) gives 2.9 for bar and groove; the
+  photo, scaled by the window, 2.6 (hinge side) and 2.9.
+* Derived: long walls at y = -30.4 and 31.9, their middle 0.75 from the
+  window's towards the hinge (the shell's is at 1.0, J1/J2). The photo puts
+  them at -30.3 and 32.2 (+-0.7). To be confirmed with the caliper from the
+  window's edge: 9.4 away from the hinge, 10.9 on the hinge side.
 * F, that wall's height above the strip beside the window: 20.0. The wall
   opposite was not measured.
 * Along the window on the side away from the hinge the shell has a thin film
-  roller, nearly full length (Mark). G, from its end to the end wall: 10.0.
-  So the 6.5 wide strip of M3 is the flat part up to this roller, not the
-  distance to the frame's wall: that is 62.3 - 42.0 - 8.0 = 12.3 (derived).
+  roller, nearly full length, close to the long wall (Mark; photo). G, from
+  its end to the end wall: 10.0.
 * Photo of the original seated: its flat front edge meets the frame's outer
   edge in a straight seam; only the step (A) goes down inside.
 * Order of assembly (Mark): the insert goes into the open frame first, then
