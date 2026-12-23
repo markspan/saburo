@@ -138,7 +138,7 @@ the springs against known solutions, the film past the flange,
 the spools and knobs clear of the door, the knobs clear of the latches and
 their arrows pointing the right way, the cassette through the door's end
 opening, the lip, plate rotation, rods, loading rule, the parameter sheets
-and their tags) in about half a minute.
+and their tags, the STL export) in about half a minute.
 
 ## Files
 
@@ -183,6 +183,10 @@ and their tags) in about half a minute.
 * `out/stl/*.stl`: printable parts, each already turned to its print pose and
   set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
   Includes the test pieces `fork_test.stl` and `fit_gauge.stl`. The STEP assembly keeps every part in place.
+* `out/saburo_assembled.stl`: the insert put together, every printed part and
+  the three steel rods at their final places, in the coordinates below. To
+  look at in any STL viewer, not to print. The back, the cassette and the
+  film are left out so that the parts stay visible; the STEP assembly has them.
 * `out/saburo_plate.stl`: all parts in one file, laid out on one 220 x 220 mm
   bed, packed as small as the packer finds (now 99 x 205 mm; parts may be
   turned 90 degrees on the bed), 6 mm apart for a brim and centred. The two
@@ -207,7 +211,7 @@ the model, so its output can never disagree with it.
 
 | Command | Writes | Time |
 |---|---|---|
-| `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~1 min |
+| `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembled.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~1 min |
 | `python -m pytest tests` | nothing: checks the numbers and single parts | ~30 s |
 | `python render.py` | `out/preview_*.png` | ~25 s |
 | `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (~420 builds) on all cores | ~11 min on 4 cores |

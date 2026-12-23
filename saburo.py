@@ -3325,10 +3325,20 @@ def layout_report(p: Params, body: cq.Workplane) -> dict:
     }
 
 
+def export_stl(path: Path, *parts: cq.Workplane) -> None:
+    """Write ``parts`` to one STL file, each where it is. Every STL is meshed
+    alike: within 0.01 mm of the model, finer than any printer makes it. It
+    meshes copies: a mesh stays on its shape, and a check that measures
+    triangles (``print_overhangs``) would then depend on what was written."""
+    shapes = [shape.copy() for wp in parts for shape in wp.vals()]
+    cq.exporters.export(cq.Workplane("XY").newObject(shapes), str(path), tolerance=0.01, angularTolerance=0.1)
+
+
 def export_all(out: Path, p: Params = V1) -> dict:
-    """Write STL per printed part, the STEP assembly (parts, rods, dummies),
-    the body alone as STEP (``saburo_body.step``, beside ``out``) and
-    report.json with every check.
+    """Write STL per printed part, all of them on one plate, and the insert
+    put together (parts and rods) to look at; the STEP assembly (parts, rods,
+    dummies), the body alone as STEP (``saburo_body.step``, beside ``out``)
+    and report.json with every check.
 
     Every part, the rods, the dummies, the checks and the layout report are
     built through ``recorded``, so the report also says which parameters
@@ -3352,13 +3362,11 @@ def export_all(out: Path, p: Params = V1) -> dict:
     rods = run("rods", lambda ins: ins.hardware())
     dummies = run("dummies", lambda ins: ins.dummies())
     for name, wp in parts.items():   # each in its print pose, on the bed: ready to slice
-        cq.exporters.export(on_bed(wp, PRINT_POSE[name]), str(out / "stl" / f"{name}.stl"),
-                            tolerance=0.01, angularTolerance=0.1)
+        export_stl(out / "stl" / f"{name}.stl", on_bed(wp, PRINT_POSE[name]))
     gauge = run("fit_gauge", lambda ins: ins.fit_gauge())    # a test piece on its own: not on the plate
-    cq.exporters.export(on_bed(gauge, PRINT_POSE["body"]), str(out / "stl" / "fit_gauge.stl"),
-                        tolerance=0.01, angularTolerance=0.1)
+    export_stl(out / "stl" / "fit_gauge.stl", on_bed(gauge, PRINT_POSE["body"]))
     plate, plate_info = print_plate(parts)   # and all of them (copies too) on one bed, in one file
-    cq.exporters.export(plate, str(out / "saburo_plate.stl"), tolerance=0.01, angularTolerance=0.1)
+    export_stl(out / "saburo_plate.stl", plate)
     cq.exporters.export(parts["body"], str(out.resolve().parent / "saburo_body.step"))
     assy = cq.Assembly(name="saburo")
     whole = run("bow_spring", lambda ins: ins.in_place(parts))
@@ -3371,6 +3379,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
         assy.add(wp, name=name, color=cq.Color(0.3, 0.6, 0.9, 0.35))
     assy.save(str(out / "saburo_assembly.step"))
     checked = {k: v for k, v in whole.items() if k != "fork_test"}
+    export_stl(out / "saburo_assembled.stl", *checked.values(), *rods.values())   # to look at, not to print
     inter = interference_report({**checked, **rods, **dummies})
     checks = {
         "interference": inter,
