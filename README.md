@@ -53,7 +53,9 @@ is not on the print plate. Try it in the empty back, door open:
 3. Push it towards the hinge, open the dark slide and look through the
    window from the lens side against the light. The last tooth at each end of
    the comb should be level with the side of the film roller beside it. Teeth
-   and gaps are 1 mm wide: they are the scale for how far it is off.
+   and gaps are 1 mm wide: they are the scale for how far it is off (0.25 mm
+   towards the hinge is as designed). Push it the other way and look again:
+   it should have moved by about 1 mm.
 4. Close the door over it.
 
 ## Design review, 2026-12-23

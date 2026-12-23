@@ -114,8 +114,12 @@ Frame, inside, empty back with the door open (caliper and photos, 2026-12-23)
   window's towards the hinge (the shell's is at 1.0, J1/J2). The photo puts
   them at -30.3 and 32.2 (+-0.7). From the side of each film roller that
   faces the window that makes 9.4 away from the hinge and 10.9 on the hinge
-  side. Mark's caliper gave about 11 for both, but they are hard to reach (and
-  42 + 2 x 11 is more than D). The fit gauge is to settle it.
+  side. Mark's caliper gave 11 for both, twice, but the corner's curve makes
+  them hard to reach, and 42 + 2 x 11 = 64 is more than D (62.3, beside the end
+  wall; the walls are not quite parallel). The fit gauge goes in either way and
+  is to settle it: pushed to the hinge side its comb is 0.25 towards the hinge
+  if the walls are as derived, 0.5 away from it if they stand evenly about the
+  window; it slides about 1.0 in all if they are 62.3 apart, 2.8 if 64.
 * F, that wall's height above the strip beside the window: 20.0. The wall
   opposite was not measured.
 * G, 10.0: asked for as the gap from a roller's end to the end wall, but the
