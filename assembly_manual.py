@@ -233,7 +233,7 @@ def cover_page(pdf, ins, parts):
 NUM = {"body": 1, "idler_roller": 2, "capstan_roller": 3, "capstan_gear": 4, "detent_wheel": 5,
        "takeup_spool": 6, "knob_advance": 7, "rewind_shaft": 8, "knob_rewind": 9,
        "cap_cassette": 10, "cap_takeup": 11, "plate_carrier": 12, "pressure_plate": 13,
-       "plate_retainer": 14, "bow_spring": 15}
+       "plate_retainer": 14, "bow_spring": 15, "pano_rail": 16}
 
 
 def base(name: str) -> str:
@@ -418,8 +418,8 @@ def film_page(pdf, ins, n):
     back, _, _ = ins.L.loading
     pg.text(W / 2, 20, "Door open, caps off. Pull the rewind knob out, drop the cassette in (lip down, inwards), "
             "push the knob in.", size=9, ha="center")
-    pg.text(W / 2, 14, "Film down past the sprocket, in front of the plate, round the idler; tongue into the take-up "
-            "slot; wind one turn, film still off the sprocket.", size=9, ha="center")
+    pg.text(W / 2, 14, "Film down past the sprocket, leader pushed along the channel between plate and rails, round "
+            "the idler; tongue into the take-up slot; wind one turn, still off the sprocket.", size=9, ha="center")
     pg.text(W / 2, 8, f"Turn the sprocket by hand to the click, then back one full turn ({back} teeth). "
             f"Seat both perforation rows on the teeth without turning it.", size=9, ha="center")
     pg.save(pdf)
@@ -486,11 +486,12 @@ def main() -> None:
         Step(5, REAR, [("rewind_shaft", (0, 0, 30)), ("knob_rewind", (0, -22, 0))],
              caption="Ream the +X boss. Shaft into the cassette housing, flat end out through the boss.\n"
                      "Glue the knob on the flat, outside. Pulled out, the knob frees the cassette.", glue=True),
-        Step(6, FRONT, [("pressure_plate", (0, 0, -30)), ("bow_spring", (0, 0, -20)), ("bow_spring_2", (0, 0, -20)),
+        Step(6, FRONT, [("pressure_plate", (0, 0, -30)), ("pano_rail", (0, 14, -36)), ("pano_rail_2", (0, -14, -36)),
+                        ("bow_spring", (0, 0, -20)), ("bow_spring_2", (0, 0, -20)),
                         ("plate_carrier", (0, 0, -10)), ("plate_retainer", (0, 0, 6))],
-             caption="Bend each spring strip up, glue its ends flat in two grooves, against their outer ends. Both posts\n"
-                     "through the carrier, glue the bar on the posts (not on the carrier), carrier tabs into the "
-                     "wall pockets.", glue=True),
+             caption="Glue a guide rail on each long edge of the plate, its hook on the plate's back. Bend each spring\n"
+                     "strip up, glue its ends in two grooves. Posts through the carrier, glue the bar on the posts, "
+                     "carrier tabs into the wall pockets.", glue=True),
         Step(7, REAR, [("cap_cassette", (0, 0, 24)), ("cap_takeup", (0, 0, 24))],
              caption="Try both caps: each drops into its housing's opening and rests on the step.\n"
                      "Keep them off for loading; they go on before the door closes."),

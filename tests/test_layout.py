@@ -107,7 +107,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 112
+    assert len(docs) == len({d.name for d in docs}) == 118
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.unit in ("mm", "deg", "modules", ""), d
@@ -185,14 +185,14 @@ def test_end_plate_reaches_the_shell():
 
 
 def test_hinge_side_wall_stays_inside_the_hinge_line():
-    """Between the original's legs the hinge-side wall stands inside the
+    """Along the door's length the hinge-side wall stands inside the
     hinge line (the body as a whole is checked against DUMMY_hinge_space
     by ``python saburo.py``)."""
     hx = P.shell.hinge_free_half_x
     for x in (-hx + 0.1, 0.0, hx - 0.1):
         for z in (P.mech.wall_z0, L.rear_z):
             assert L.wall_outer_y(+1, z, x) <= L.hinge_line_y - P.mech.clearance + 1e-9
-    assert L.wall_outer_y(+1, L.rear_z, hx + 1.0) > L.hinge_line_y    # the legs keep the full wall
+    assert L.wall_outer_y(+1, L.rear_z, hx + 1.0) > L.hinge_line_y    # past the door the full wall
 
 
 def test_leader_slot_takes_a_tongue():
@@ -257,3 +257,17 @@ def test_original_frame_profile():
     t = _load_profile("frame_original")
     assert (t[:, 2] - t[:, 1]).max() == pytest.approx(72.5, abs=1.0)
     assert t[:, 0].max() == pytest.approx(38.5, abs=0.5)
+
+
+def test_pano_rails_mask_the_perforations_only():
+    """The rails' lips mask everything outside the perforation rows' inner
+    edges (with margin), stand in front of the film and clear rails A by
+    more than the plate's play on its posts."""
+    ins = Insert(P)
+    m, f, s = P.mech, P.film, P.shell
+    assert ins.pano_half_h <= f.perf_row_y - f.perf_h / 2 - 0.1
+    assert 2 * ins.pano_half_h >= 24.0
+    assert m.plate_half_y - f.width / 2 >= 0.1                       # film edge to the flange
+    bb = ins.pano_rail().val().BoundingBox()
+    assert bb.zmin < -m.pano_lip_gap < 0
+    assert (s.inner_rail_x - s.inner_rail_w / 2) - bb.xmax > m.bore_clear

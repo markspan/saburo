@@ -35,8 +35,9 @@ What the shell gives us (measured 2026-11-25, see measurements.md)
 Design (all manual, no camera coupling)
 ---------------------------------------
 * 35 mm film runs along X (the 56 mm side of the aperture): frames are
-  55.8 x 35 mm with the perforations exposed (full gate). A 24 x 54 gate/mask
-  in the shell aperture can be added later without changing this insert.
+  55.8 x 24.5 mm, the shell's whole opening across, masked up and down by
+  two guide rails on the pressure plate's edges (``pano_rail``) that wrap
+  round the film's edges; without them 55.8 x 35, perforations exposed.
 * Spools outside the door: the cassette (+X) and the take-up (-X) sit
   through the door's open ends, axes along Y, each in a housing on its end
   plate, as far in as a full bearing for its crank allows (``Layout.spool_x``).
@@ -150,7 +151,8 @@ class Shell:
     strip_w_hinge: float = 8.3          # M3: strip width, hinge side (+Y)
     strip_w_other: float = 6.5          # M3: strip width, other side
     roller_inner_y: float = 22.15       # R1-R3: original hinge-side roller's inner edge, from the cover centre
-    hinge_free_half_x: float = 24.0     # ASSUMED (photo): hinge side open between the original's legs, |x| <
+    hinge_free_half_x: float = 37.2     # hinge side kept open along the door's whole length, |x| < (its ends;
+                                        # 24, between the original's legs, left 0.31 and the door hit, 2026-12-17)
     cover_t: float = 0.7                # door sheet thickness at its open ends (caliper)
     hinge_y: float = 37.5               # ASSUMED: door hinge axis, |y| from the cover centre (outline bump)
     hinge_z: float = 9.0                # ASSUMED: door hinge axis height
@@ -168,6 +170,7 @@ class Film:
     roll_length: float = 1600.0        # 36 exposures and leader: sizes the full take-up roll
     perf_pitch: float = 4.75           # perforation pitch (KS)
     perf_row_y: float = 13.84          # perforation row centre (rows 24.89 apart, inner edges)
+    perf_h: float = 2.79               # perforation size across the film (KS)
     cassette_r: float = 12.55          # 25.1 mm shell
     cassette_half_len: float = 19.25   # half the shell length over the end caps (38.5)
     spindle_len: float = 5.3           # long spool end beyond the shell (rewind fork side, -Y)
@@ -197,7 +200,7 @@ class Mech:
     detent_angle_deg: float = 35.0     # detent wheel direction from the capstan, +Z towards -X: clear of the +X flange
     # pressure plate -----------------------------------------------------------
     plate_half_x: float = 30.1         # plate covers rails A (|x| 27.9..29.85) with margin
-    plate_half_y: float = 17.0         # just inside the film width (35)
+    plate_half_y: float = 17.65        # film width (35) + 0.15 each side: the guide rails glue to its edges
     plate_notch_x: float = 28.4        # plate stops here in the perforation rows (+X end, the sprocket)
     plate_t: float = 1.2               # plate thickness
     bow_preload: float = 0.6           # bow spring compression with film under the plate
@@ -256,6 +259,12 @@ class Mech:
     post_y: float = 14.0               # twin pressure-plate posts at (0, +-post_y): no rotation
     post_r: float = 1.4                # post radius (holes in the carrier add bore_clear)
     plate_travel: float = 0.5          # retainer gap; < bow_preload, so the bows stay loaded
+    # panoramic guide rails on the plate's edges ---------------------------------
+    pano_margin: float = 0.2           # mask edge inside the perforation rows' inner edges
+    pano_lip_gap: float = 0.3          # mask lip's back in front of the film plane (rail A)
+    pano_lip_t: float = 0.6            # mask lip thickness
+    pano_flange_t: float = 1.0         # rail's flange beside the film edge
+    pano_hook: float = 0.8             # rail's hook over the plate's back edge (sets its height)
     retainer_t: float = 1.0            # retainer bar glued on the post tops
     notch_clear: float = 0.8           # plate notch clearance around the teeth, each side
     lip_gap: float = 0.5               # cassette lip to its rewind stop bar (rotation before contact)
@@ -532,7 +541,7 @@ class Layout:
     def gear_side(self) -> int:
         """The capstan gear, detent wheel and their yoke sit outside the -Y
         roller bracket: +Y is the hinge side, where the door's hinge needs
-        the room between the original's legs."""
+        the room along its whole length."""
         return -1
 
     # spools ------------------------------------------------------------------
@@ -816,7 +825,7 @@ class Layout:
 
     @property
     def hinge_line_y(self) -> float:
-        """Between the original's legs the door's hinge needs everything
+        """Along the door's length (``Shell.hinge_free_half_x``) the hinge needs everything
         outboard of this (+Y, the hinge side): the inner edge of the
         original's hinge-side roller."""
         s = self.p.shell
@@ -824,7 +833,7 @@ class Layout:
 
     def wall_outer_y(self, side: int, z: float, x: float) -> float:
         """Outer face (y) of the side wall on ``side`` at (x, z). On the hinge
-        side, between the original's legs, the wall stands inside the hinge line."""
+        side, within ``Shell.hinge_free_half_x``, the wall stands inside the hinge line."""
         s, m = self.p.shell, self.p.mech
         y = s.cover_centre_y + side * (self.side_wall_y(z) - m.clearance)
         if side > 0 and abs(x) < s.hinge_free_half_x:
@@ -1036,7 +1045,9 @@ class Insert:
         two locating posts and four grooves in its back for the ends of the
         two bow springs (``bow_spring``: flat strips, glued in, that bend up
         in place). Each groove runs as far in as the bent strip lies below
-        the plate's back, plus the glue gap. Two posts, not one: the plate
+        the plate's back, plus the glue gap. It is as wide as the film plus
+        0.15 each side, so the panoramic guide rails (``pano_rail``) glue to
+        its edges. Two posts, not one: the plate
         must not turn, or its notches leave the sprocket teeth."""
         L, m = self.L, self.p.mech
         hx, hy = m.plate_half_x, m.plate_half_y
@@ -1060,6 +1071,33 @@ class Insert:
             plate = plate.union(cq.Workplane("XY").circle(m.post_r).extrude(post_top - L.plate_z1)
                                 .translate((0, y, L.plate_z1)))
         return plate
+
+    @property
+    def pano_half_h(self) -> float:
+        """Half the panoramic frame's height: the guide rails' mask lips stop
+        ``pano_margin`` inside the perforation rows' inner edges."""
+        f = self.p.film
+        return f.perf_row_y - f.perf_h / 2 - self.p.mech.pano_margin
+
+    def pano_rail(self, side: int = 1) -> cq.Workplane:
+        """Panoramic guide rail on ``side`` (+Y or -Y) of the pressure plate:
+        an L that wraps the film's edge. Its flange is glued to the plate's
+        edge (the hook over the plate's back sets its height) and guides the
+        film's edge; its lip runs in front of the film, ``pano_lip_gap``
+        clear of it, and masks the perforations: the frame is the shell's
+        opening across (rail A to rail A) by ``2 * pano_half_h``. The rails
+        stop ``clearance`` short of rails A, so the plate's play cannot bring
+        them onto the rails. Printed lying on the lip's front face."""
+        L, m = self.L, self.p.mech
+        s = self.p.shell
+        xr = s.inner_rail_x - s.inner_rail_w / 2 - m.clearance
+        y_in, y_f, y_out = self.pano_half_h, m.plate_half_y, m.plate_half_y + m.pano_flange_t
+        z_lip0, z_lip1 = -m.pano_lip_gap - m.pano_lip_t, -m.pano_lip_gap
+        z_top = L.plate_z1 + 0.5
+        prof = [(y_in, z_lip0), (y_out, z_lip0), (y_out, z_top), (y_f - m.pano_hook, z_top),
+                (y_f - m.pano_hook, L.plate_z1), (y_f, L.plate_z1), (y_f, z_lip1), (y_in, z_lip1)]
+        rail = yz_prism(prof, -xr, xr)
+        return rail if side > 0 else rail.mirror("XZ")
 
     def bow_centreline(self, n: int = 81) -> list[tuple[float, float]]:
         """(x, z) of a bow spring's centre line where it sits: flat feet in
@@ -1526,7 +1564,7 @@ class Insert:
         """The one-piece body: end plates (flange, core, plate, roller
         brackets) with the spool housings on them, side walls, rod bores,
         carrier pockets, detent yoke and pawl, and the cassette's rewind stop.
-        On the hinge side (+Y), between the original's legs, the wall stands
+        On the hinge side (+Y), along the door's whole length, the wall stands
         inside the hinge line and nothing reaches past it
         (``Layout.hinge_line_y``). Inside the door everything is trimmed to
         where the swinging door never passes (``swing_clear_behind``).
@@ -1565,7 +1603,7 @@ class Insert:
                 for g in getattr(strip, "geoms", [strip]):
                     b = b.union(yz_prism(list(g.exterior.coords)[:-1],
                                          end * (x_ch - m.wall_step), end * x_face))
-        # hinge side, between the original's legs: the wall stands just inside
+        # hinge side, along the door: the wall stands just inside
         # the hinge line, end plate to end plate
         y_o = L.wall_outer_y(+1, L.rear_z, 0.0)
         b = b.union(box(-L.end_inner_x - 0.1, L.end_inner_x + 0.1, y_o - m.wall, y_o, z0, L.rear_z))
@@ -1575,7 +1613,7 @@ class Insert:
         # detent wheel yoke and pawl, from the +X end plate on the gear side
         b = b.union(self.detent_yoke())
         b = b.union(self.lip_stop())
-        # hinge side: nothing past the hinge line between the original's legs
+        # hinge side: nothing past the hinge line along the door
         hx = s.hinge_free_half_x
         b = b.cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60))
         # inside the door keep only what the swinging door never meets
@@ -1718,7 +1756,7 @@ class Insert:
         return r
 
     def dummy_hinge_space(self) -> cq.Workplane:
-        """The room the door's hinge needs between the original's legs (+Y,
+        """The room the door's hinge needs along its length (+Y,
         past ``Layout.hinge_line_y``), inside the back. Anything there stops
         the door from closing, as the v1 print's side wall did."""
         s, L = self.p.shell, self.L
@@ -1844,6 +1882,7 @@ class Insert:
         return {
             "body": self.body,
             "pressure_plate": self.pressure_plate,
+            "pano_rail": self.pano_rail,
             "bow_spring": self.bow_spring,
             "plate_carrier": self.plate_carrier,
             "plate_retainer": self.plate_retainer,
@@ -2294,11 +2333,13 @@ PRINT_POSE: dict[str, str] = {
     "knob_rewind": "+Y",     # outer face down
     "cap_cassette": "-Z",    # rear face down: it is flush with the rear plane
     "cap_takeup": "-Z",      # rear face down
+    "pano_rail": "+Z",       # lying on the lip's front face, flange and hook up
     "fork_test": "+Z",       # base down
 }
 # Parts used more than once: how many to print, and where the extra copies
 # go in the assembly (a mirror plane through the origin, normal named).
 PRINT_COPIES: dict[str, tuple[int, str]] = {
+    "pano_rail": (2, "XZ"),
     "bow_spring": (2, "XZ"),  # the second spring: the first (bent in place) mirrored to the -Y half
 }
 

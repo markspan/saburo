@@ -7,6 +7,15 @@ Parametric CadQuery model (GPL-3.0-or-later) of a manual-advance 35 mm insert
 that replaces the 120/220 insert in an unmodified E220 shell. Built on the
 shell and cover measurements in `measurements.md` (2026-11-25).
 
+It should also work in the standard E120 back shell: the repair manual's
+exploded views list the same rear cover and connecting set for the E120 and
+the E220 back, which differ in their inserts. Not tried in an E120 yet.
+
+**Work in progress: the insert does not fit yet.** In the first v2 print the
+door's hinge lip hit the end plates' hinge-side corners and the door would
+not close (2026-12-17). The model now keeps the hinge side clear along the
+door's whole length; that change is not test-printed yet.
+
 **Status: v2, fitted to measured geometry. v2 puts the cassette and the
 take-up outside the door, through its open ends, each turned by a knob on
 its own axis: no gears in the drive. A handful of values are still
@@ -17,15 +26,15 @@ its housing before printing the whole body.**
 
 | Function | Implementation |
 |---|---|
-| Frame | Full gate 55.8 x 35 mm, perforations exposed. The shell's own aperture is the mask. A 24 x 54 gate/mask can be added later without changing the insert. |
-| Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17) presses the film onto rails A only, sprung by two printed bow springs from a carrier bar and located by two posts, so it cannot turn. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.6 mm past the carrier bar. |
+| Frame | Panoramic 55.8 x 24.5 mm: across, the shell's whole opening (rail A to rail A); up and down, two guide rails glued to the pressure plate's long edges. Each rail is an L round the film's edge: its flange guides the edge (0.15 mm play), its lip runs 0.3 mm in front of the film and masks the perforations (0.2 mm inside their inner edges). The plate is behind the film, so it cannot mask by itself; the rails reach round. Without the rails: full gate 55.8 x 35, perforations exposed. |
+| Film plane | Set by the shell's inner rails A. The pressure plate (|x| <= 30.1, |y| <= 17.65) presses the film onto rails A only, sprung by two printed bow springs from a carrier bar and located by two posts, so it cannot turn. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.6 mm past the carrier bar. |
 | Film path | Cassette (+X) -> down off its lip -> capstan sprocket (+X, behind the film) -> across the gate -> idler roller (-X, r 3, behind the film) -> up onto the take-up core (-X). Rollers touch the film base only. 135 film is wound emulsion-in, so it leaves the lip with its emulsion towards the cassette's axis; with the cassette behind the film plane that means it comes off the cassette's inner side, downwards, and turns 18 deg at the lip towards the sprocket. |
 | Spools | Both outside the door: the door is a tunnel open at both ends, and a cassette passes through its end opening, clear of the door as it swings either way. Each spool sits in a housing on its end plate, its axis at \|x\| = 41.25: as far in as a full bearing round its crank shaft allows outside the slot, i.e. outside the door's end. The cassette (axis 22.75 behind rail A) sticks out 11 mm past the original back's end, the take-up (axis 19.2) 9.9 mm; 112 mm overall against the original's 91.4. Past the back's ends the housings stay above the dark-slide handle (4.5 behind rail A). |
 | Metering | The +X roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film comes down to it from the lip and wraps it 110 deg (1-2 teeth per row engaged) and drives it. (At the -X end, on the way to the take-up, the wrap could only be 80 to 100 deg, under the 90 deg tooth pitch at the start of a roll.) A 12:39 spur pair (m0.4) on the -Y side turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the +X end in the perforation rows to clear the teeth. |
 | Advance | Knob straight on the take-up spool's axis, above the back's -Y side: its shaft runs in a reamed boss on the take-up housing's -Y wall and is glued into the spool. About 1.3 to 2 knob turns per frame. |
 | Rewind | Knob straight on the cassette's axis: its shaft runs in a reamed boss on the cassette housing's -Y wall, and two tines on its end engage the cassette spool's long end. Pull the knob out 3.5 mm and the tines leave the spool: the cassette lifts out. |
 | Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap fills the opening above the spool: it rests on a 45 deg chamfered step halfway up (light has to turn twice to get past it), and its inner end reaches through the slot's plane under the door's end lip, so the closed door holds it down and it comes off only with the door open. Light can reach the film only through the cap's fit and the slot, as at the end plates. |
-| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), between the original's legs, nothing passes the inner edge of the original's hinge-side roller, so the hinge has the room it has with the original (checked against a no-go block). The closing door clamps the insert. No lock features. |
+| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), along the door's whole length, nothing passes the inner edge of the original's hinge-side roller (checked against a no-go block). Kept open only between the original's legs (|x| < 24), the end plates came 0.31 mm from the door near the hinge, and the printed insert stopped the door there (2026-12-17); now the nearest point is over 7 mm away. The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
@@ -193,6 +202,7 @@ checks, the dummies or the report say "not on a part".
 | body | rear plane down | yoke arms, pawl beam, bracket tips, wall feet (above) |
 | caps | rear face down (flush with the rear plane) | none (the 1 mm tongue under the door lip overhangs 1 mm) |
 | pressure plate | film face down | none (the bow springs are separate parts) |
+| guide rail (2x) | lying on the lip's front face | none: the 0.8 mm hook overhangs 0.8 |
 | bow spring (2x) | a flat strip, flat on the bed | none |
 | take-up spool | standing on its narrow -Y end; a 50 deg cone up to the core | none: a 1.2 mm bridge at the leader slot's end |
 | rewind shaft | standing on its tines (brim) | none: the collar is a 50 deg cone |
@@ -215,8 +225,9 @@ checks, the dummies or the report say "not on a part".
      housing, lip down and inwards, long spool end towards the knob; push the
      knob in so its tines enter the spool.
   2. Turn the take-up slot towards you with the advance knob. Film down past
-     the sprocket, in front of the pressure plate, round the idler roller,
-     tongue into the take-up spool's slot (1.2 mm wide, 32 mm long, so a
+     the sprocket, then push the leader along the channel between the
+     pressure plate and its guide rails (in from the +X end, out at -X), round
+     the idler roller, tongue into the take-up spool's slot (1.2 mm wide, 32 mm long, so a
      straight-cut end fits too). Wind one turn: the first turn of film wraps
      over the slot's mouth and holds it. Keep the film off the sprocket
      teeth for now.
@@ -257,10 +268,9 @@ checks, the dummies or the report say "not on a part".
 4. The knobs stand 0.3 mm clear of the door's traced outside, above the back's
    -Y side (assumed to be the top, opposite the hinge). With a prism finder
    on, check that nothing on the camera reaches back over them.
-5. `Shell.hinge_free_half_x` (24): how far either side of the middle the hinge
-   side is open between the original's legs, read from a photo (legs about
-   48 mm apart at the back). Generous on purpose; measure it on the original
-   if the door still meets something.
+5. `Shell.hinge_free_half_x` (37.2): the hinge side is kept open along the
+   door's whole length. At 24 (between the original's legs, from a photo)
+   the printed insert stopped the door near the hinge.
 6. `Shell.cover_end_chamfer_len` (4.0): how far the cover's inner corner
    chamfers run in from its open ends.
 7. Y extent of rails A and B (`Shell.rail_half_len`, assumed 24): the roller
@@ -285,9 +295,13 @@ checks, the dummies or the report say "not on a part".
 ## Known risks
 
 * **Emulsion contact with the shell rails.** The film runs across the shell's
-  rails, so every frame's picture area slides over rail A during advance. The
-  planned 24 x 54 gate (thin plate in the aperture with its own edge rails,
-  0.05 mm proud of rail A) removes this.
+  rails, so every frame's picture area slides over rail A during advance. A
+  gate in the shell's aperture with its own edge rails, 0.05 mm proud of rail
+  A, would remove this; the guide rails on the plate do not.
+* **Threading the channel.** With the guide rails on, the film can't be laid
+  onto the plate from the front: its leader has to be pushed 55 mm along the
+  channel between plate and rails (0.43 mm deep). A leader cut square with
+  rounded corners goes in most easily.
 * **Film bends.** The film turns 18 deg as it leaves the cassette's lip and
   wraps the sprocket (r 3) and the idler (r 3) at the ends of the gate; frames
   left sitting on a roller for a long time may curl.

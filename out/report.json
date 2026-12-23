@@ -24,7 +24,7 @@
       "strip_w_hinge": 8.3,
       "strip_w_other": 6.5,
       "roller_inner_y": 22.15,
-      "hinge_free_half_x": 24.0,
+      "hinge_free_half_x": 37.2,
       "cover_t": 0.7,
       "hinge_y": 37.5,
       "hinge_z": 9.0,
@@ -38,6 +38,7 @@
       "roll_length": 1600.0,
       "perf_pitch": 4.75,
       "perf_row_y": 13.84,
+      "perf_h": 2.79,
       "cassette_r": 12.55,
       "cassette_half_len": 19.25,
       "spindle_len": 5.3,
@@ -60,7 +61,7 @@
       "roller_gear_m": 0.4,
       "detent_angle_deg": 35.0,
       "plate_half_x": 30.1,
-      "plate_half_y": 17.0,
+      "plate_half_y": 17.65,
       "plate_notch_x": 28.4,
       "plate_t": 1.2,
       "bow_preload": 0.6,
@@ -113,6 +114,11 @@
       "post_y": 14.0,
       "post_r": 1.4,
       "plate_travel": 0.5,
+      "pano_margin": 0.2,
+      "pano_lip_gap": 0.3,
+      "pano_lip_t": 0.6,
+      "pano_flange_t": 1.0,
+      "pano_hook": 0.8,
       "retainer_t": 1.0,
       "notch_clear": 0.8,
       "lip_gap": 0.5,
@@ -128,6 +134,7 @@
       "used_by": [
         "checks",
         "dummies",
+        "pano_rail",
         "report"
       ]
     },
@@ -139,6 +146,7 @@
       "used_by": [
         "checks",
         "dummies",
+        "pano_rail",
         "report"
       ]
     },
@@ -428,9 +436,9 @@
     },
     {
       "name": "shell.hinge_free_half_x",
-      "value": 24.0,
+      "value": 37.2,
       "unit": "mm",
-      "meaning": "ASSUMED (photo): hinge side open between the original's legs, |x| <",
+      "meaning": "hinge side open the door's whole length, |x| <",
       "used_by": [
         "body",
         "dummies",
@@ -539,6 +547,7 @@
         "detent_wheel",
         "dummies",
         "idler_roller",
+        "pano_rail",
         "pressure_plate",
         "report",
         "rods"
@@ -581,7 +590,17 @@
       "used_by": [
         "capstan_roller",
         "dummies",
+        "pano_rail",
         "pressure_plate"
+      ]
+    },
+    {
+      "name": "film.perf_h",
+      "value": 2.79,
+      "unit": "mm",
+      "meaning": "perforation size across the film (KS)",
+      "used_by": [
+        "pano_rail"
       ]
     },
     {
@@ -866,10 +885,11 @@
     },
     {
       "name": "mech.plate_half_y",
-      "value": 17.0,
+      "value": 17.65,
       "unit": "mm",
-      "meaning": "just inside the film width (35)",
+      "meaning": "film width (35) + 0.15 each side: the guide rails glue to its edges",
       "used_by": [
+        "pano_rail",
         "pressure_plate"
       ]
     },
@@ -889,6 +909,7 @@
       "meaning": "plate thickness",
       "used_by": [
         "bow_spring",
+        "pano_rail",
         "pressure_plate"
       ]
     },
@@ -1390,6 +1411,7 @@
         "idler_roller",
         "knob_advance",
         "knob_rewind",
+        "pano_rail",
         "plate_carrier",
         "report",
         "rewind_shaft",
@@ -1518,6 +1540,51 @@
       "used_by": [
         "plate_retainer",
         "pressure_plate"
+      ]
+    },
+    {
+      "name": "mech.pano_margin",
+      "value": 0.2,
+      "unit": "mm",
+      "meaning": "mask edge inside the perforation rows' inner edges",
+      "used_by": [
+        "pano_rail"
+      ]
+    },
+    {
+      "name": "mech.pano_lip_gap",
+      "value": 0.3,
+      "unit": "mm",
+      "meaning": "mask lip's back in front of the film plane (rail A)",
+      "used_by": [
+        "pano_rail"
+      ]
+    },
+    {
+      "name": "mech.pano_lip_t",
+      "value": 0.6,
+      "unit": "mm",
+      "meaning": "mask lip thickness",
+      "used_by": [
+        "pano_rail"
+      ]
+    },
+    {
+      "name": "mech.pano_flange_t",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "rail's flange beside the film edge",
+      "used_by": [
+        "pano_rail"
+      ]
+    },
+    {
+      "name": "mech.pano_hook",
+      "value": 0.8,
+      "unit": "mm",
+      "meaning": "rail's hook over the plate's back edge (sets its height)",
+      "used_by": [
+        "pano_rail"
       ]
     },
     {
@@ -1753,6 +1820,7 @@
       "gaps_mm": {
         "body": 0.0,
         "pressure_plate": 0.13,
+        "pano_rail": 0.3,
         "bow_spring": 1.083,
         "plate_carrier": 0.3,
         "plate_retainer": 10.718,
@@ -1766,6 +1834,7 @@
         "knob_rewind": 11.545,
         "cap_cassette": 15.862,
         "cap_takeup": 12.214,
+        "pano_rail_2": 0.3,
         "bow_spring_2": 1.083,
         "rod_A": 2.23,
         "rod_B": 2.959,
@@ -1775,39 +1844,9 @@
     "print": {
       "ok": true,
       "orientation": "rear plane down (+Z down)",
-      "overhang_mm2": 254,
+      "overhang_mm2": 210,
       "limit_mm2": 350.0,
       "faces": [
-        {
-          "area_mm2": 17,
-          "x": [
-            -35.5,
-            -30.7
-          ],
-          "y": [
-            25.4,
-            29.0
-          ],
-          "z": [
-            17.2,
-            17.2
-          ]
-        },
-        {
-          "area_mm2": 17,
-          "x": [
-            30.7,
-            35.5
-          ],
-          "y": [
-            25.4,
-            29.0
-          ],
-          "z": [
-            17.2,
-            17.2
-          ]
-        },
         {
           "area_mm2": 16,
           "x": [
@@ -1931,36 +1970,6 @@
         {
           "area_mm2": 5,
           "x": [
-            -35.5,
-            -32.2
-          ],
-          "y": [
-            24.1,
-            25.7
-          ],
-          "z": [
-            35.6,
-            35.6
-          ]
-        },
-        {
-          "area_mm2": 5,
-          "x": [
-            32.2,
-            35.5
-          ],
-          "y": [
-            24.1,
-            25.7
-          ],
-          "z": [
-            35.6,
-            35.6
-          ]
-        },
-        {
-          "area_mm2": 5,
-          "x": [
             32.2,
             35.5
           ],
@@ -1978,16 +1987,23 @@
     "print_poses": {
       "body": {
         "up": "-Z",
-        "overhang_mm2": 254,
-        "bed_mm2": 901.1,
+        "overhang_mm2": 210,
+        "bed_mm2": 871.3,
         "height_mm": 39.7,
         "ok": true
       },
       "pressure_plate": {
         "up": "+Z",
         "overhang_mm2": 0,
-        "bed_mm2": 2033.0,
+        "bed_mm2": 2111.3,
         "height_mm": 10.9,
+        "ok": true
+      },
+      "pano_rail": {
+        "up": "+Z",
+        "overhang_mm2": 44,
+        "bed_mm2": 353.6,
+        "height_mm": 2.7,
         "ok": true
       },
       "bow_spring": {
@@ -2096,14 +2112,15 @@
       ],
       "file": "saburo_plate.stl",
       "footprint_mm": [
-        190.5,
-        97.1
+        98.8,
+        201.0
       ],
-      "parts": 17
+      "parts": 19
     },
     "pieces": {
       "body": 1,
       "pressure_plate": 1,
+      "pano_rail": 1,
       "bow_spring": 1,
       "plate_carrier": 1,
       "plate_retainer": 1,

@@ -150,7 +150,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "the pawl beam, the roller bracket tips and the side walls' feet near the ends.",
             f"Ream both crank bearings (bosses on the -Y walls) with a {m.shaft_ream_d:g} mm drill after printing.",
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
-            "on the shell. Hinge side open between the legs. Check on the real back first.",
+            "on the shell. Hinge side open along the door. Check on the real back first.",
             "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
@@ -158,7 +158,14 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Print face-down on a smooth bed. Face flat within 0.05.",
             f"Four grooves in the back, {m.bow_groove_d:g} deep: the bow springs' ends glue in here.",
             "Two posts: the plate cannot turn, so its notches stay on the sprocket teeth.",
+            "As wide as the film plus 0.15 each side: the panoramic guide rails glue to its long edges.",
             "Matte black."]),
+        "pano_rail": Meta("Panoramic guide rail", qty=2, notes=[
+            "Print lying on the lip's front face (as the STL). Matte black.",
+            "Glue to the plate's long edge, the hook resting on the plate's back, centred along the plate.",
+            ("The flange guides the film's edge; the lip runs 0.3 in front of the film and masks the "
+             "perforations: frame 55.8 (the shell's opening) x 24.5."),
+            "Leave both rails off for the full 35 mm height, perforations included."]),
         "bow_spring": Meta("Bow spring (pressure plate): flat strip", qty=2, notes=[
             "Print flat (as the STL), 0.2 mm layers: the layers run along the strip.",
             ("Bend it up and glue its ends flat into two of the plate's grooves, each end against "
