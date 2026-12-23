@@ -155,10 +155,11 @@ opening, the lip, plate rotation, rods, loading rule) in a couple of seconds.
   loading, fitting into the back.
 * `drawings.py`: dimensioned technical drawings, generated from the model.
 * `drawings/<part>.pdf`, `drawings/parameters.pdf` and
-  `drawings/saburo_v2_drawings.pdf`: one A3 sheet per printed part (16) with
-  three hidden-line views, overall dimensions, a table of every bore and boss
-  (Ø, axis, position from the part datum), gear data, notes, the part's
-  parameters and a title block, plus the parameter sheet (17 sheets in all).
+  `drawings/saburo_v2_drawings.pdf`: one A3 sheet per printed part (16) and
+  one for the fork test, each with three hidden-line views, overall
+  dimensions, a table of every bore and boss (Ø, axis, position from the part
+  datum), gear data, notes, the part's parameters and a title block, plus the
+  parameter sheet (18 sheets in all).
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
   digitised from the pencil tracing.
 * `data/frame_original.csv`: the original 220 insert's end frame outline, made

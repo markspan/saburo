@@ -156,8 +156,9 @@ def part_meta(p: Params) -> dict[str, Meta]:
             f"The pawl beam ({m.pawl_t:g} x {m.pawl_w:g}) must spring freely: clean the support off it.",
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
             "on the shell. Hinge side open along the door. Check on the real back first.",
-            "Four small tabs beside the end walls place the insert across the film in the open back: "
-            "file a tab's tip if the insert does not drop in, never the seats.",
+            (f"The tab on each inner flange, beside the end wall, stops {m.door_gap:g} from the frame's hinge-side wall "
+             "and places the insert across the film. If the insert does not drop in, file the tabs' tips, never the "
+             "seats."),
             "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
