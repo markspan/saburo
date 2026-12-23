@@ -42,7 +42,8 @@ Design (all manual, no camera coupling)
   through the door's open ends, axes along Y, each in a housing on its end
   plate, as far in as a full bearing for its crank allows (``Layout.spool_x``).
   Each is turned directly by a knob on its own axis, above the back's -Y
-  side: no gears in the drive.
+  side: no gears in the drive. The knobs' rims stand off the door on necks,
+  behind the back's two latches, and an arrow shows which way each winds.
 * Film path: the film is wound emulsion-in, so it leaves the cassette's lip
   downwards on the cassette's inner side, wraps the +X sprocket (behind the
   film, base side), runs over the gate, wraps the -X idler roller and goes
@@ -176,6 +177,10 @@ class Shell:
     hinge_side: int = 1                 # ASSUMED: hinge on +Y (outline bump; the pin in Mark's end photo, 2026-12-03)
     original_overall_x: float = 91.4    # whole back across the 220 insert end frames
     dark_slide_top_z: float = 4.5       # past the back's ends the dark-slide handle stays below this (Mark, 2026-12-03)
+    latch_in_x: float = 19.5            # the frame's two latches, opposite the hinge: from this |x| (photos, +-1)
+    latch_out_x: float = 44.2           # ... to this |x|, their push pads' outer ends (photos: 40.0 and 44.2)
+    latch_out_y: float = 41.6           # ... the pads stand out to this |y| (photos, +-0.3)
+    latch_top_z: float = 7.5            # ... and reach this far to the rear (photos, +-0.3)
 
 
 @dataclass(frozen=True)
@@ -253,10 +258,16 @@ class Mech:
     # cranks and metering gears ----------------------------------------------------
     tine_len: float = 2.5              # rewind tines into the cassette spool
     collar_t: float = 1.0              # rewind shaft collar: stops the pulled-out knob on the housing wall
-    knob_r: float = 6.5                # knob radius
-    knob_t: float = 5.0                # knob thickness
     capstan_hub_r: float = 1.5         # runs in the -Y bracket, carries the glued gear
     hub_land: float = 1.2              # hub bearing length; coned open beyond it, so the sprocket can tilt in
+    # knobs ------------------------------------------------------------------------
+    knob_r: float = 8.5                # knob radius (6.5 was small to grip; 9.2 at most, for fingers on the latches)
+    knob_t: float = 7.0                # knob thickness, its neck included
+    knob_neck_t: float = 1.5           # neck on the boss: the rim clears the door's leather, fingertips fit behind it
+    knob_edge: float = 0.8             # chamfer round the outer face, this far in: deeper than the flutes
+    knob_flutes: int = 30              # flutes across the rim, for grip
+    knob_flute_d: float = 0.45         # flute depth
+    knob_mark_d: float = 0.7           # arrow cut in the outer face: a V-groove this deep, 1.2 wide
     # body and fits ----------------------------------------------------------------
     wall: float = 1.6                  # side-wall thickness (and other thin walls)
     end_plate_out: float = 6.0         # outer plate thickness (X), outside the slot
@@ -345,6 +356,13 @@ GAUGE_PLATE_T = 2.5   # mm: ... with this much of its outer plate
 GAUGE_COMB_X = (20.0, 23.0, 25.5)   # mm: the gauge's comb: teeth from, bar from, bar to
 GAUGE_TEETH = 5     # teeth at each end of the comb, 1 mm wide, 1 mm apart
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
+ADVANCE_TURN = 1    # +1: advancing turns both spools anticlockwise seen from outside (-Y); rewinding, the other way
+KNOB_RING = 0.88    # a knob's face, in shares of its radius: the ring's radius
+KNOB_ARROW = 0.53   # ... the arrow's radius
+KNOB_HEAD = 0.44    # ... and its head's length and width
+ARROW_SWEEP = 250.0   # degrees: how far round the arrow runs
+V_PROUD = 0.05      # mm: V-cutters stand this far out of the face they cut: none of their edges lies in it
+LATCH_FINGER = 2.5  # mm: room left round the latches' push pads for a fingertip
 SWING_MAX_DEG = 45.0  # door swing checked from closed to this; past it the door is clear
 # Printing the body: rear plane (Layout.rear_z) on the bed, i.e. +Z down.
 PRINT_UP = (0.0, 0.0, -1.0)
@@ -589,8 +607,7 @@ class Layout:
         a full bearing (bore plus ``bearing_wall``) that must stand outside
         the slot, i.e. outside the door's end: so the spools sit as far in as
         that allows."""
-        m = self.p.mech
-        return self.slot_x1 + m.shaft_ream_d / 2 + m.bearing_wall
+        return self.slot_x1 + self.boss_r
 
     @property
     def cassette_c(self) -> tuple[float, float]:
@@ -681,7 +698,7 @@ class Layout:
             ((a_edge, t2), 0.0, 1),
             ((-a_edge, t2), 0.0, 1),
             (self.roller_c, m.roller_r + t2, -1),
-            (self.takeup_c, (m.takeup_core_r if roll_r is None else roll_r) + t2, +1),
+            (self.takeup_c, (m.takeup_core_r if roll_r is None else roll_r) + t2, ADVANCE_TURN),
         ]
         return belt_path(pulleys, n_arc, wrap_at=1)
 
@@ -844,11 +861,38 @@ class Layout:
         return self.hub_pocket_y + m.cap_step + m.wall
 
     @property
+    def door_out_y(self) -> float:
+        """The door's outside on the -Y side, where it is widest (the traced
+        profile at its open ends; further in, leather covers it)."""
+        return float(_load_profile("cover_outer")[:, 1].min())
+
+    @property
     def knob_y0(self) -> float:
-        """Inner face of both knobs. Their discs reach in over the door's
-        end, so they stand clear of the door's outside (the traced profile)."""
-        door_out = -float(_load_profile("cover_outer")[:, 1].min())
-        return -(door_out + self.p.mech.clearance)
+        """Inner face of both knobs, i.e. of their necks, which run on the
+        bosses: just clear of the door's outside, so the bosses give the
+        shafts a long bearing."""
+        return self.door_out_y - self.p.mech.clearance
+
+    @property
+    def knob_rim_y(self) -> float:
+        """Inner face of the knobs' rims, which reach in over the door's ends."""
+        return self.knob_y0 - self.p.mech.knob_neck_t
+
+    @property
+    def knob_y1(self) -> float:
+        """Outer face of both knobs."""
+        return self.knob_y0 - self.p.mech.knob_t
+
+    @property
+    def knob_socket_y(self) -> float:
+        """Bottom of the rewind knob's socket, where its shaft ends: twice as
+        far behind the outer face as the arrow is cut into it."""
+        return self.knob_y1 + 2 * self.p.mech.knob_mark_d
+
+    @property
+    def boss_r(self) -> float:
+        """Radius of the crank bearings' bosses, and of the knobs' necks."""
+        return self.p.mech.shaft_ream_d / 2 + self.p.mech.bearing_wall
 
     @property
     def boss_y1(self) -> float:
@@ -1071,6 +1115,53 @@ def without_voids(wp: cq.Workplane) -> cq.Workplane:
         return wp
     outer = max(shells, key=lambda sh: sh.BoundingBox().DiagonalLength)
     return cq.Workplane("XY").add(cq.Solid.makeSolid(outer))
+
+
+# Marks in a flat face, V-shaped with their walls as steep as printed cones
+# (``PRINT_CONE_K``), so the face prints on the bed without support. The cutters
+# stand in a frame of their own: the face is z = 0 seen from +z, the part below.
+
+
+def v_ring(r: float, depth: float, start: float = 0.0, sweep: float = 360.0) -> cq.Solid:
+    """V-cut ``depth`` deep along a circle of radius r about the origin:
+    ``sweep`` degrees anticlockwise from ``start`` (all round by default)."""
+    w = (depth + V_PROUD) / PRINT_CONE_K
+    section = cq.Wire.makePolygon(
+        [cq.Vector(r - w, 0, V_PROUD), cq.Vector(r + w, 0, V_PROUD), cq.Vector(r, 0, -depth)], close=True)
+    origin, z_axis = cq.Vector(0, 0, 0), cq.Vector(0, 0, 1)
+    return cq.Solid.revolve(section, [], sweep, origin, z_axis).rotate(origin, z_axis, start)
+
+
+def v_triangle(corners: list[tuple[float, float]]) -> cq.Solid:
+    """V-cut triangle with these corners in the face: a pyramid whose walls
+    meet below the centre of the inscribed circle."""
+    sides = [math.dist(corners[i - 2], corners[i - 1]) for i in range(3)]          # each opposite its corner
+    cx, cy = (sum(s * c[k] for s, c in zip(sides, corners, strict=True)) / sum(sides) for k in (0, 1))
+    depth = PRINT_CONE_K * 2 * Polygon(corners).area / sum(sides)                  # ... times that circle's radius
+    grow = 1 + V_PROUD / depth
+    rim = [cq.Vector(cx + grow * (x - cx), cy + grow * (y - cy), V_PROUD) for x, y in corners]
+    tip = cq.Vector(cx, cy, -depth)
+    faces = [rim, *([rim[i - 1], rim[i], tip] for i in range(3))]
+    return cq.Solid.makeSolid(cq.Shell.makeShell(
+        [cq.Face.makeFromWires(cq.Wire.makePolygon(f, close=True)) for f in faces]))
+
+
+def turn_arrow(r: float, depth: float, head: float, turn: int) -> list[cq.Solid]:
+    """V-cut arrow along a circle about the origin, for "turn it this way":
+    anticlockwise (``turn`` = +1) or clockwise (-1), the gap at the bottom.
+    ``depth`` is the line's; the head is ``head`` long and wide."""
+    def at(deg: float) -> tuple[float, float]:
+        """Point on the circle."""
+        return r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
+
+    # drawn anticlockwise: from the lower right over the top to the lower left
+    start, end = 90 - ARROW_SWEEP / 2, 90 + ARROW_SWEEP / 2
+    neck = end - math.degrees(2 * math.asin(head / (2 * r)))                       # the head's base, on the circle too
+    (bx, by), (tx, ty) = at(neck), at(end)
+    hx, hy = (tx - bx) / 2, (ty - by) / 2                                          # half the head, along its axis
+    line = v_ring(r, depth, start, neck - start + math.degrees(1.5 * depth / r))   # ... and on into the head
+    cut = [line, v_triangle([(bx - hy, by + hx), (bx + hy, by - hx), (tx, ty)])]
+    return cut if turn > 0 else [c.mirror("YZ") for c in cut]
 
 
 def cyl_y(r: float, y0: float, y1: float, x: float, z: float) -> cq.Workplane:
@@ -1391,35 +1482,74 @@ class Insert:
         hs = m.leader_slot_half_len
         core = core.cut(box(x0, x1, -hs, hs, tz - r - 1, top))
         hub = cyl_y(r / 2, y1, y_hub, tx, tz).union(cyl_y(m.shaft_d / 2, y_hub, y_hub + m.stub_len, tx, tz))
-        return core.union(hub).cut(self._d_bore(L.takeup_y0 - 1, L.takeup_y0 + m.socket_len, tx, tz, 0.05))
+        return core.union(hub).cut(self._d_socket(L.takeup_y0 - 1, L.takeup_y0 + m.socket_len, tx, tz, 0.05))
 
-    def _d_bore(self, y0: float, y1: float, x: float, z: float, play: float) -> cq.Workplane:
-        """A knob-shaft D-profile (``shaft_d`` with a 0.6 flat on its +Z
-        side) along Y from y0 to y1, grown by ``play``: the shafts' flats and
-        the bores they glue into."""
-        m = self.p.mech
-        rd = m.shaft_d / 2 + play
-        flat = z + m.shaft_d / 2 - 0.6 + play
-        return cyl_y(rd, y0, y1, x, z).cut(box(x - 4, x + 4, min(y0, y1) - 1, max(y0, y1) + 1, flat, z + 5))
+    def _d_flat(self, y0: float, y1: float, x: float, z: float, play: float = 0.0) -> cq.Workplane:
+        """What the D-flat takes off a knob's shaft at (x, z), from y0 to y1:
+        0.6 mm on its +Z side. ``play`` moves the flat out, for a socket."""
+        return box(x - 4, x + 4, y0, y1, z + self.p.mech.shaft_d / 2 - 0.6 + play, z + 5)
+
+    def _d_shaft(self, y_round: float, y_flat: float, y_end: float, x: float, z: float) -> cq.Workplane:
+        """A knob's shaft (``shaft_d``) along Y from y_round to y_end, with a
+        D-flat from y_flat on.
+
+        It is cut from one cylinder. A round and a D-shaped piece joined end
+        to end look the same, but OpenCASCADE then finds nothing in common
+        between two almost equal shafts, as when the drawings compare a part
+        with a nudged copy (``parameter_effect``)."""
+        past_end = y_end + math.copysign(1, y_end - y_flat)
+        return cyl_y(self.p.mech.shaft_d / 2, y_round, y_end, x, z).cut(self._d_flat(y_flat, past_end, x, z))
+
+    def _d_socket(self, y0: float, y1: float, x: float, z: float, play: float) -> cq.Workplane:
+        """The room for a knob shaft's D-flat end from y0 to y1, ``play``
+        wider all round: the sockets the shafts glue into."""
+        return cyl_y(self.p.mech.shaft_d / 2 + play, y0, y1, x, z).cut(
+            self._d_flat(min(y0, y1) - 1, max(y0, y1) + 1, x, z, play))
 
     def knob(self, which: str) -> cq.Workplane:
-        """Knurled knob on the -Y side, outside the door's end and beyond the
-        door's outside. 'advance' (-X end) has its shaft printed on: it runs
-        in the take-up housing's boss and glues into the spool's D-socket.
-        'rewind' (+X end) glues onto the D-flat of ``rewind_shaft``."""
+        """Knob on the -Y side: a fluted rim on a neck, with an arrow in its
+        outer face for the way it winds (``knob_head``).
+
+        'advance' (-X end) has its shaft printed on: it runs in the take-up
+        housing's boss and glues into the spool's D-socket. 'rewind' (+X end)
+        has a socket that glues onto the D-flat of ``rewind_shaft``."""
         L, m = self.L, self.p.mech
-        x, z = L.takeup_c if which == "advance" else L.cassette_c
-        y0, y1 = L.knob_y0, L.knob_y0 - m.knob_t
-        k = cyl_y(m.knob_r, y0, y1, x, z)
-        for i in range(16):
-            a = 2 * math.pi * i / 16
-            k = k.cut(cyl_y(0.7, y0 + 1, y1 - 1, x + m.knob_r * math.cos(a), z + m.knob_r * math.sin(a)))
-        if which == "rewind":
-            return k.cut(self._d_bore(y0 + 1, y1 + 0.4, x, z, 0.1))
-        tip = L.takeup_y0 + m.socket_len - 0.2
-        shaft = cyl_y(m.shaft_d / 2, y0, L.takeup_y0 - m.axial_gap, x, z).union(
-            self._d_bore(L.takeup_y0 - m.axial_gap - 0.01, tip, x, z, 0.0))
-        return k.union(shaft)
+        advance = which == "advance"
+        x, z = L.takeup_c if advance else L.cassette_c
+        seen_from_outside = cq.Plane(origin=(x, L.knob_y0, z), xDir=(1, 0, 0), normal=(0, -1, 0))
+        head = self.knob_head(ADVANCE_TURN if advance else -ADVANCE_TURN)
+        k = cq.Workplane("XY").add(head.val().moved(seen_from_outside.location))
+        if not advance:
+            return k.cut(self._d_socket(L.knob_y0 + 1, L.knob_socket_y, x, z, 0.1))
+        return k.union(self._d_shaft(L.knob_y0, L.takeup_y0 - m.axial_gap, L.takeup_y0 + m.socket_len - 0.2, x, z))
+
+    def knob_head(self, turn: int) -> cq.Workplane:
+        """What both knobs have in common, axis +Z: z = 0 is the inner face,
+        ``knob_t`` the outer one, seen from +z as from outside the back.
+
+        The neck is as wide as the boss it runs on, so only the rim reaches
+        over the door. The rim is chamfered at both edges and has round
+        flutes, which take four fifths of it. An arrow and, two thirds as
+        deep, a ring round it are cut in the face; ``turn`` is the arrow's
+        way, +1 for anticlockwise.
+
+        It prints outer face down with no support: the face's chamfer and
+        cuts are as steep as printed cones (``PRINT_CONE_K``), and past the
+        rim it only gets narrower."""
+        m = self.p.mech
+        r, t, neck, edge = m.knob_r, m.knob_t, m.knob_neck_t, m.knob_edge
+        half_section = [(0, 0), (self.L.boss_r, 0), (self.L.boss_r, neck), (r - edge / 2, neck), (r, neck + edge / 2),
+                        (r, t - PRINT_CONE_K * edge), (r - edge, t), (0, t)]
+        blank = cq.Workplane("XZ").polyline(half_section).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        half_w = 0.8 * math.pi * r / m.knob_flutes                    # half a flute's width at the rim
+        flute_r = (half_w ** 2 + m.knob_flute_d ** 2) / (2 * m.knob_flute_d)
+        flutes = (cq.Workplane("XY", origin=(0, 0, neck - 1))
+                  .polarArray(r - m.knob_flute_d + flute_r, 0, 360, m.knob_flutes).circle(flute_r).extrude(t))
+        face = r - edge
+        marks = [v_ring(KNOB_RING * face, m.knob_mark_d * 2 / 3),
+                 *turn_arrow(KNOB_ARROW * face, m.knob_mark_d, KNOB_HEAD * face, turn)]
+        marked = blank.cut(flutes).val().cut(*(c.translate(cq.Vector(0, 0, t)) for c in marks))
+        return cq.Workplane("XY").add(marked)
 
     def rewind_shaft(self) -> cq.Workplane:
         """Rewind shaft at the cassette's axis: two tines into the cassette
@@ -1440,9 +1570,7 @@ class Insert:
         r_c = r_t + m.collar_t / PRINT_CONE_K
         collar = cq.Workplane("XY").add(cq.Solid.makeCone(
             r_c, r_t, m.collar_t, cq.Vector(cx, y0 - m.collar_t, cz), cq.Vector(0, 1, 0)))
-        y_end = L.knob_y0 - m.knob_t + 0.4
-        shaft = cyl_y(m.shaft_d / 2, y0 - m.collar_t, L.knob_y0 + 0.5, cx, cz).union(
-            self._d_bore(L.knob_y0 + 0.5, y_end, cx, cz, 0.0))
+        shaft = self._d_shaft(y0 - m.collar_t, L.knob_y0 + 0.5, L.knob_socket_y, cx, cz)
         return tines.union(collar).union(shaft)
 
     def fork_test(self) -> cq.Workplane:
@@ -1778,7 +1906,7 @@ class Insert:
         h = self._xz_prism(xz, L.wall_out_neg, L.wall_out_pos)
         h = h.intersect(yz_prism(ring_points(L.end_room), 0, 90))
         # crank bearing boss on the -Y wall, with its web to the rear plane
-        r_b = m.shaft_ream_d / 2 + m.bearing_wall
+        r_b = L.boss_r
         boss = cyl_y(r_b, L.wall_out_neg + 0.1, L.boss_y1, sx, cz).union(
             box(sx - r_b * math.sqrt(0.5), sx + r_b * math.sqrt(0.5), L.boss_y1, L.wall_out_neg + 0.1, cz, L.rear_z))
         h = h.union(boss)
@@ -1985,6 +2113,17 @@ class Insert:
         s = self.p.shell
         x0 = s.original_overall_x / 2
         d = box(x0, x0 + 20, -45, 45, s.end_rest_z, s.dark_slide_top_z)
+        return d.union(d.mirror("YZ"))
+
+    def dummy_latches(self) -> cq.Workplane:
+        """Room for the two latches that hold the door shut, on the frame's
+        side opposite the hinge, and for the fingertips that push their pads
+        (``LATCH_FINGER``). The knobs stand right behind them. They stay on
+        the frame when the door opens, so they never swing past the knobs."""
+        s, side = self.p.shell, -self.p.shell.hinge_side
+        y_door, y_pad = abs(self.L.door_out_y), s.latch_out_y + LATCH_FINGER
+        d = box(s.latch_in_x, s.latch_out_x + LATCH_FINGER, side * y_door, side * y_pad,
+                0, s.latch_top_z + LATCH_FINGER)
         return d.union(d.mirror("YZ"))
 
     def dummy_shell(self) -> cq.Workplane:
@@ -2244,8 +2383,8 @@ class Insert:
 
     def dummies(self) -> dict[str, cq.Workplane]:
         """Obstacles that are not printed: cassette, full take-up roll, shell
-        and cover, the hinge's room, the dark slide's handle, and the volume
-        the sprocket teeth sweep."""
+        and cover, the hinge's room, the dark slide's handle, the latches,
+        and the volume the sprocket teeth sweep."""
         return {
             "DUMMY_tooth_sweep": self.dummy_tooth_sweep(),
             "DUMMY_cassette": self.dummy_cassette(),
@@ -2253,6 +2392,7 @@ class Insert:
             "DUMMY_shell_cover": self.dummy_shell(),
             "DUMMY_hinge_space": self.dummy_hinge_space(),
             "DUMMY_dark_slide": self.dummy_dark_slide(),
+            "DUMMY_latches": self.dummy_latches(),
         }
 
 
@@ -2359,11 +2499,25 @@ def _face_keys(shape: cq.Shape) -> list[tuple]:
     return sorted(_face_key(f) for f in shape.Faces())
 
 
-def _solid_regions(base: cq.Shape, other: cq.Shape) -> list[tuple[cq.Vector, tuple, float]]:
+def _middle(region: cq.Solid) -> cq.Vector:
+    """A point to show a region by: its centre or, if that is not in its
+    material (a ring), the middle of the material straight behind it (+Z)."""
+    c = region.Center()
+    if region.isInside(c):
+        return c
+    behind = cq.Edge.makeLine(c, cq.Vector(c.x, c.y, region.BoundingBox().zmax + 1.0))
+    return min((e.Center() for e in region.intersect(behind).Edges()), key=lambda q: q.z, default=c)
+
+
+def _solid_regions(base: cq.Shape, other: cq.Shape) -> list[tuple[cq.Vector, tuple, float]] | None:
     """Where two shapes differ, exactly: the solids of base - other and
-    other - base, as (centre, bounding box, volume)."""
-    return [(r.Center(), _bbox_tuple(r), r.Volume())
-            for r in base.cut(other).Solids() + other.cut(base).Solids() if r.Volume() > 1e-4]
+    other - base, as (``_middle``, bounding box, volume). None if that
+    leaves most of ``base``: a part and its nudged copy have most of
+    themselves in common, so OpenCASCADE has then failed to see it."""
+    gone, new = base.cut(other), other.cut(base)
+    if gone.Volume() > 0.5 * base.Volume():
+        return None
+    return [(_middle(r), _bbox_tuple(r), r.Volume()) for r in gone.Solids() + new.Solids() if r.Volume() > 1e-4]
 
 
 def _union_box(boxes: list[tuple[float, ...]]) -> tuple[float, ...] | None:
@@ -2425,10 +2579,10 @@ def parameter_effect(p: Params, name: str, build: Callable[[Insert], cq.Workplan
     ``base``, the part as built. If the result is ``base`` moved as a
     whole, the parameter only positions the part ("position"). Otherwise
     the regions that differ are where it acts: exact solid differences, or
-    for parts with lofted (B-spline) faces the changed faces, which is far
-    faster there. The largest region is kept, plus up to ``max_regions - 1``
-    more that are at least a quarter of its size and 10 mm away (e.g. both
-    knob bearings for the bore size).
+    the changed faces, where those fail and for parts with lofted (B-spline)
+    faces, which take solid differences far longer. The largest region is
+    kept, plus up to ``max_regions - 1`` more that are at least a quarter of
+    its size and 10 mm away (e.g. both knob bearings for the bore size).
     """
     group, fld = name.split(".")
     value = getattr(getattr(p, group), fld)
@@ -2445,7 +2599,9 @@ def parameter_effect(p: Params, name: str, build: Callable[[Insert], cq.Workplan
             continue
         if _face_keys(base.translate(other.Center() - base.Center())) == other_keys:
             return Effect("position")
-        regions = _solid_regions(base, other) if exact else _face_regions(base, other)
+        regions = _solid_regions(base, other) if exact else None
+        if regions is None:
+            regions = _face_regions(base, other)
         if regions:
             break
     else:
@@ -2487,6 +2643,8 @@ EXPECTED: dict[frozenset, float | None] = {frozenset(k): v for k, v in (
     (("knob_rewind", "rewind_shaft"), None),                # glued on the D-flat
     (("capstan_roller", "DUMMY_tooth_sweep"), None),        # the teeth themselves
     (("plate_carrier", "body"), None),                      # carrier tabs in their pockets
+    (("DUMMY_latches", "DUMMY_shell_cover"), None),         # both are the back's: its frame, drawn out to |y| = 45,
+    (("DUMMY_latches", "DUMMY_dark_slide"), None),          # ... and the slide's handle, at a finger's reach
 )}
 
 
@@ -3134,7 +3292,7 @@ def layout_report(p: Params, body: cq.Workplane) -> dict:
         "mouth_xz": [round(v, 2) for v in L.mouth],
         "film_turn_at_lip_deg": round(L.mouth_turn_deg, 1),
         "takeup_full_r": round(L.takeup_full_r, 2),
-        "knob_y_mm": [round(L.knob_y0, 2), round(L.knob_y0 - p.mech.knob_t, 2)],
+        "knob_y_mm": {"neck": round(L.knob_y0, 2), "rim": round(L.knob_rim_y, 2), "outer_face": round(L.knob_y1, 2)},
     }
 
 

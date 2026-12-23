@@ -40,7 +40,7 @@ from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
 import cadquery as cq
 
 from drawings import _discretise
-from saburo import PRINT_COPIES, Insert, Params, Rod
+from saburo import ADVANCE_TURN, PRINT_COPIES, Insert, Params, Rod
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "manual"
@@ -445,7 +445,8 @@ def finish_page(pdf, ins, parts, n):
     pg.text(x + 36, 143, "tape the gear slot", size=9)
     pg.text(x, 108, "×2", size=24, weight="bold")
     pg.text(x + 36, 112, "camera: multiple-exposure", size=9)
-    pg.text(x, 74, "↻  ✓", size=22, weight="bold", color=GREEN)
+    advance = "↺" if ADVANCE_TURN > 0 else "↻"        # as the arrow on the advance knob
+    pg.text(x, 74, f"{advance}  ✓", size=22, weight="bold", color=GREEN)
     pg.text(x + 36, 78, "one click = one frame", size=9)
     pg.text(W / 2, 20, "Insert on the rails, end walls in the end-plate slots. Load (previous page), put both caps on,",
             size=9, ha="center")
@@ -483,10 +484,12 @@ def main() -> None:
                      "until it stops.\nGlue it in the near arm. The wheel meshes with the sprocket gear.", glue=True),
         Step(4, REAR, [("takeup_spool", (0, 0, 34)), ("knob_advance", (0, -24, 0))],
              caption="Ream the -X boss with the 4.1 drill. Spool into its housing, then towards +Y onto its stub.\n"
-                     "Knob's shaft through the boss into the spool's socket: glue it there.", glue=True),
+                     "Knob's shaft through the boss into the spool's socket: glue it there, with "
+                     f"{ins.p.mech.axial_gap:g} mm (two sheets of paper) between knob and boss.", glue=True),
         Step(5, REAR, [("rewind_shaft", (0, 0, 30)), ("knob_rewind", (0, -22, 0))],
              caption="Ream the +X boss. Shaft into the cassette housing, flat end out through the boss.\n"
-                     "Glue the knob on the flat, outside. Pulled out, the knob frees the cassette.", glue=True),
+                     "Glue the knob on the flat, outside, as far as it goes. Pulled out, it frees the cassette.",
+             glue=True),
         Step(6, FRONT, [("pressure_plate", (0, 0, -30)), ("pano_rail", (0, 14, -36)), ("pano_rail_2", (0, -14, -36)),
                         ("bow_spring", (0, 0, -20)), ("bow_spring_2", (0, 0, -20)),
                         ("plate_carrier", (0, 0, -10)), ("plate_retainer", (0, 0, 6))],

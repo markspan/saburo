@@ -141,8 +141,8 @@ def test_rewind_pull_frees_the_tines():
 
 def test_spools_sit_outside_the_door():
     """Each crank's full bearing stands outside the slot, so its shaft and
-    knob clear the door's end; the knobs clear the door's outside; the
-    take-up's -Y hub stays outside the slot."""
+    its knob's neck clear the door's end; the take-up's -Y hub stays outside
+    the slot. (The knobs' rims: ``test_knobs.py``.)"""
     m = P.mech
     assert L.spool_x - (m.shaft_ream_d / 2 + m.bearing_wall) >= L.slot_x1 - 1e-9
     door_out = -_load_profile("cover_outer")[:, 1].min()
@@ -184,7 +184,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 143
+    assert len(docs) == len({d.name for d in docs}) == 152
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"

@@ -65,7 +65,9 @@ A review of the whole model found faults that its checks could not see. All
 are fixed, and each now has a check that fails on the old design.
 **Reprint the body, the pressure plate, both bow springs and both guide
 rails**; the caps, spools, rollers, gears and knobs of an earlier v2 print
-still fit.
+still fit. The knobs have since become bigger and got arrows (see "Knobs"
+below). The new rewind knob needs the new rewind shaft: an earlier one is 1 mm
+too short for it.
 
 | Found | Fixed by | Checked by |
 |---|---|---|
@@ -90,27 +92,27 @@ Forces are calculated for PETG (E 2100 N/mm²), not measured: read them as
 | Metering | The +X roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised ~1 mm so a tooth at the bottom of the turn clears rail B. The film comes down to it from the lip and wraps it 110 deg (1-2 teeth per row engaged) and drives it. (At the -X end, on the way to the take-up, the wrap could only be 80 to 100 deg, under the 90 deg tooth pitch at the start of a roll.) A 12:39 spur pair (m0.4) on the -Y side turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate is notched at the +X end in the perforation rows to clear the teeth. |
 | Advance | Knob straight on the take-up spool's axis, above the back's -Y side: its shaft runs in a reamed boss on the take-up housing's -Y wall and is glued into the spool. About 1.3 to 2 knob turns per frame. |
 | Rewind | Knob straight on the cassette's axis: its shaft runs in a reamed boss on the cassette housing's -Y wall, and two tines on its end engage the cassette spool's long end. Pull the knob out 3.5 mm and the tines leave the spool: the cassette lifts out. |
+| Knobs | Both Ø17 x 7 mm, on the back's -Y side, behind its two latches. The rim has 30 round flutes for grip; a ring and an arrow are cut into the outer face. Seen from outside, the advance knob's arrow points anticlockwise (winds the film on) and the rewind knob's clockwise (winds it back). A neck as wide as the bearing's boss holds the rim 1.8 mm off the door, clear of its leather; beyond the door's end a fingertip fits behind the rim, to pull the rewind knob out. The advance knob's rim stays 3.2 mm behind the push pad of the latch beside it, the rewind knob's 6.8 mm, so both latches can still be pressed; that limits `Mech.knob_r` to 9.2. |
 | Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap fills the opening above the spool: it rests on a 45 deg chamfered step halfway up (light has to turn twice to get past it), and its inner end reaches through the slot's plane under the door's end lip, so the closed door holds it down and it comes off only with the door open. Light can reach the film only through the cap's fit and the slot, as at the end plates. |
 | Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 3.0 mm behind rail A, the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the shell's end surfaces (M2, 2.0 mm in front of rail A) on a 1.5 mm seat along the wall and is 0.5 mm clear of them elsewhere; beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the thicker ends of the frame's long walls place it, 58.0 mm apart: a tab on each flange beside the end wall comes to 0.25 mm of the hinge-side one, the flange's edge to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot is the light trap and locates the insert along X. On the hinge side (+Y), along the door's whole length, nothing passes the inner edge of the original's hinge-side roller (checked against a no-go block). Kept open only between the original's legs (|x| < 24), the end plates came 0.31 mm from the door near the hinge, and the printed insert stopped the door there (2026-12-17); now the nearest point is over 7 mm away. The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
-Model checks (`python saburo.py`) include: the film touches only the
-sprocket, idler, pressure plate and take-up spool, empty to full, and stays
-0.2 mm off the rest (`film_report`); nothing rubs on a turning part
-(`turning_report`); the springs' forces and strains and the plate's flatness
-(`spring_report`); no part meets another, the
-shell, the door (its traced outside included), the hinge's room or the
-dark-slide handle; the whole door (traced outside, tunnel and end lips)
-swings open 45 deg about its hinge past every part, the rods, the cassette
-and a full take-up roll (`door_report`); the insert stands on the back's
-frame only by its end plates' seats, 110 mm² each on M2, the pressure plate
-a film's thickness off rails A and everything else at least 0.2 mm off the
-frame (`front_report`) and the frame's walls stop it across the film, with
-the door open and shut (`play_report`); the cassette drops in from above with the cap off
-and the rewind knob pulled out, and turns only 5.4 deg (advance) and 3.5
-deg (rewind) before it is stopped; the gears mesh; every part prints
-without support except where listed.
+Model checks (`python saburo.py`) include: the film touches only the sprocket,
+idler, pressure plate and take-up spool, empty to full, and stays 0.2 mm off
+the rest (`film_report`); nothing rubs on a turning part (`turning_report`);
+the springs' forces and strains and the plate's flatness (`spring_report`); no
+part meets another, the shell, the door (its traced outside included), the
+hinge's room, the dark-slide handle or the latches and the fingers on them; the
+whole door (traced outside, tunnel and end lips) swings open 45 deg about its
+hinge past every part, the rods, the cassette and a full take-up roll
+(`door_report`); the insert stands on the back's frame only by its end plates'
+seats, 94 mm² each on M2, the pressure plate a film's thickness off rails A and
+everything else at least 0.2 mm off the frame (`front_report`) and the frame's
+walls stop it across the film, with the door open and shut (`play_report`); the
+cassette drops in from above with the cap off and the rewind knob pulled out,
+and turns only 5.4 deg (advance) and 3.5 deg (rewind) before it is stopped; the
+gears mesh; every part prints without support except where listed.
 
 The door is hinged near its front edge, so as it opens its far wall swings
 in over the insert's top corners, up to 5 mm at the rear plane. The side
@@ -133,8 +135,10 @@ ways. `python saburo.py` checks the numbers (`checks` in `out/report.json`).
 
 `python -m pytest tests` runs the fast checks (gear kinematics, bearings,
 the springs against known solutions, the film past the flange,
-the spools and knobs clear of the door, the cassette through the door's end
-opening, the lip, plate rotation, rods, loading rule) in a couple of seconds.
+the spools and knobs clear of the door, the knobs clear of the latches and
+their arrows pointing the right way, the cassette through the door's end
+opening, the lip, plate rotation, rods, loading rule, the parameter sheets)
+in under half a minute.
 
 ## Files
 
@@ -158,8 +162,8 @@ opening, the lip, plate rotation, rods, loading rule) in a couple of seconds.
   `drawings/saburo_v2_drawings.pdf`: one A3 sheet per printed part (16) and
   one for the fork test, each with three hidden-line views, overall
   dimensions, a table of every bore and boss (Ø, axis, position from the part
-  datum), gear data, notes, the part's parameters and a title block, plus the
-  parameter sheet (18 sheets in all).
+  datum), gear data, notes, the part's parameters and a title block, plus two
+  parameter sheets (19 sheets in all).
 * `data/cover_outer.csv`, `data/cover_inner.csv`: the cover's end profile,
   digitised from the pencil tracing.
 * `data/frame_original.csv`: the original 220 insert's end frame outline, made
@@ -173,14 +177,14 @@ opening, the lip, plate rotation, rods, loading rule) in a couple of seconds.
   layers' X positions.
 * `measurements.md`: every measured value and how it was taken.
 * `out/saburo_assembly.step`: the assembly, with the steel rods, dummy
-  cassette, full take-up roll, shell/cover obstacle, the hinge's room and
-  the dark-slide handle's room.
+  cassette, full take-up roll, shell/cover obstacle, and the room for the
+  hinge, the dark-slide handle and the latches.
 * `saburo_body.step`: the body alone, for CAD.
 * `out/stl/*.stl`: printable parts, each already turned to its print pose and
   set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
   Includes the test pieces `fork_test.stl` and `fit_gauge.stl`. The STEP assembly keeps every part in place.
 * `out/saburo_plate.stl`: all parts in one file, laid out on one 220 x 220 mm
-  bed, packed as small as the packer finds (now 99 x 201 mm; parts may be
+  bed, packed as small as the packer finds (now 99 x 205 mm; parts may be
   turned 90 degrees on the bed), 6 mm apart for a brim and centred. The two
   bow springs lie just above the pressure plate, 3 mm apart. Load it as one
   object and slice. Most slicers can split it into
@@ -226,16 +230,16 @@ shape or position, by name (`group.field`, as in the code) and value. The
 list is exact: every part is built through a recorder that notes each
 parameter it reads.
 
-Green tags P1, P2, ... in the views mark where each listed parameter acts.
-They are found, not drawn by hand: `drawings.py` rebuilds the part with only
-that parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with
-the original. The tag sits on the region that changed (at most two places
-per parameter), in the view that shows it best; a moved face is shown
-edge-on, so the view says where along the part it is. A parameter that only
-moves the whole part is marked "pos" in the list. The last sheet, `parameters.pdf`, lists all 143
-parameters with value, unit, meaning (the comment beside each one in
-`saburo.py`) and the sheets they appear on; values read only by the
-checks, the dummies or the report say "not on a part".
+Green tags P1, P2, ... in the views mark where each listed parameter acts. They
+are found, not drawn by hand: `drawings.py` rebuilds the part with only that
+parameter nudged (0.1 mm, 1 degree, or a few teeth) and compares it with the
+original. The tag sits on the region that changed (at most two places per
+parameter), in the view that shows it best; a moved face is shown edge-on, so
+the view says where along the part it is. A parameter that only moves the whole
+part is marked "pos" in the list. The last sheets, `parameters.pdf`, list every
+parameter with value, unit, meaning (the comment beside each one in
+`saburo.py`) and the sheets it appears on; values read only by the checks, the
+dummies or the report say "not on a part".
 
 ## Hardware
 
@@ -246,6 +250,7 @@ checks, the dummies or the report say "not on a part".
 | Cyanoacrylate | | Advance knob's shaft in the take-up spool, rewind knob on its shaft's D-flat, capstan gear on its hub, retainer bar on the plate posts. Each rod at one end only: A in one bracket, B in the bracket without the hub, C in the yoke arm on the film side. Never where a part turns. |
 | Light-seal foam or felt, 1 mm | | Optional: a strip on each cap's chamfered step, if a test roll shows a leak there |
 | Black flock or matte paint | | Inside of the body around the gate |
+| White paint or wax crayon | | Optional: rub it into the knobs' arrows and wipe the face clean, so that they show up on the black |
 
 ## Printing
 
@@ -273,7 +278,7 @@ checks, the dummies or the report say "not on a part".
 | bow spring (2x) | a flat strip, flat on the bed, 5 layers of 0.1 mm: its thickness sets the force (with its cube) | none |
 | take-up spool | standing on its narrow -Y end; a 50 deg cone up to the core | none: a 1.2 mm bridge at the leader slot's end |
 | rewind shaft | standing on its tines (brim) | none: the collar is a 50 deg cone |
-| advance knob | outer face down, shaft up | none |
+| knobs | outer face down (the advance knob's shaft up) | none: the arrow, the ring and the face's edge slope at 50 deg |
 | others | as written | none |
 
 * The rollers, the take-up spool and the rewind shaft stand 19 to 48 mm
@@ -332,9 +337,12 @@ checks, the dummies or the report say "not on a part".
    down at the sprocket and stops within a few degrees each way.
 3. Which end has the dark-slide handle: the model keeps both housings above
    4.5 mm behind rail A past the back's ends, so either works.
-4. The knobs stand 0.3 mm clear of the door's traced outside, above the back's
-   -Y side (assumed to be the top, opposite the hinge). With a prism finder
-   on, check that nothing on the camera reaches back over them.
+4. The knobs stand on the back's -Y side (assumed to be the top, opposite the
+   hinge), their outer faces 43.8 mm from the middle of the film window: 2 mm
+   further out than the latches' push pads. With a prism finder on, check that
+   nothing on the camera reaches back over them. The latches themselves are
+   known from photos only (`Shell.latch_in_x` and the three after it): check
+   that both can be pressed with the insert in and the door closed.
 5. `Shell.hinge_free_half_x` (37.2): the hinge side is kept open along the
    door's whole length. At 24 (between the original's legs, from a photo)
    the printed insert stopped the door near the hinge.
@@ -346,7 +354,7 @@ checks, the dummies or the report say "not on a part".
    `Shell.hinge_side`; the pin in the end photo agrees). The body and caps
    clear the door with the hinge on either side, but the knobs stand over
    the door's end on -Y: with the hinge on -Y the door would meet them after
-   2 deg. Hinge axis assumed at |y| 37.5 from the cover centre, z 9.0
+   7 deg. Hinge axis assumed at |y| 37.5 from the cover centre, z 9.0
    (`Shell.hinge_y`, `Shell.hinge_z`).
 9. Door's end lip: modelled as the 0.7 mm wall from the traced opening out to
    the door's inside further along (the tunnel). The end plates' inner flange

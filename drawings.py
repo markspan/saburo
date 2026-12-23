@@ -24,7 +24,7 @@ Each sheet contains
   parameters that only move the whole part are marked "pos";
 * an isometric view (not to scale) and a title block.
 
-The last sheet lists every parameter: name, value, unit, meaning (the
+The last sheets list every parameter: name, value, unit, meaning (the
 comment beside it in saburo.py) and the sheets of the parts it shapes.
 
 Datum: the minimum corner of the part's bounding box. All table coordinates
@@ -65,7 +65,18 @@ from OCP.TopoDS import TopoDS
 
 import cadquery as cq
 
-from saburo import Effect, Insert, Layout, ParamDoc, Params, parameter_docs, parameter_effect, recorded
+from saburo import (
+    ADVANCE_TURN,
+    PRINT_CONE_K,
+    Effect,
+    Insert,
+    Layout,
+    ParamDoc,
+    Params,
+    parameter_docs,
+    parameter_effect,
+    recorded,
+)
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "drawings"
@@ -77,10 +88,12 @@ TITLE_H = 34.0                         # title block height, mm
 NOTE_CHARS = 80                        # note lines wrap at this width (fits the right-hand column)
 MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
 PARAM_ROW_H = 3.4                      # parameter list on a part sheet: row height, mm
-PARAM_SHEET_ROW_H = 4.4                # the parameter sheet: row height, mm (at most)
-PARAM_SHEET_ROW_MIN = 2.8              # ... and at least: its 2 mm text still reads as separate rows
-PARAM_SHEET_TOP = PAGE_H - MARGIN - 8  # the parameter sheet's heading, page y in mm
+PARAM_SHEET_ROW_H = 4.4                # the parameter sheets: row height, mm
+PARAM_SHEET_TOP = PAGE_H - MARGIN - 8  # ... their heading, page y in mm
+# ... rows per column: 8 mm stay free above the title block, 12 are for the column headers and the sheet index
+PARAM_SHEET_ROWS = int((PARAM_SHEET_TOP - (MARGIN + TITLE_H + 8) - 12) / PARAM_SHEET_ROW_H)
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
+TAG_CHAR_W, TAG_LINE_H = 1.05, 2.0     # a character's width and a line's height in tags and bore labels, mm
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
 TXT = 7.0                              # points (~2.5 mm)
@@ -146,6 +159,10 @@ def part_meta(p: Params) -> dict[str, Meta]:
     L = Layout(p)
     spur_cap = Gear("spur", m.roller_gear_teeth, m.roller_gear_m, 1.5, "detent wheel")
     spur_det = Gear("spur", L.detent_teeth, m.roller_gear_m, 1.5, "capstan gear")
+    turns = {1: "anticlockwise", -1: "clockwise"}       # seen from outside (-Y)
+    knob_cuts = (f"Outer face: arrow {m.knob_mark_d:g} deep, ring two thirds of that, V-grooves with their walls "
+                 f"{math.degrees(math.atan(PRINT_CONE_K)):.0f} degrees off the face. Rim: {m.knob_flutes} flutes, "
+                 f"{m.knob_flute_d:g} deep.")
     return {
         "body": Meta("Body (end plates, spool housings, side walls, brackets)", notes=[
             "Print rear down (flat rear plane on the bed). Supports only under the detent yoke arms, "
@@ -213,13 +230,20 @@ def part_meta(p: Params) -> dict[str, Meta]:
                                     "knob's shaft glues into the D-socket at the other end."]),
         "knob_advance": Meta("Advance knob with shaft", notes=[
             "Print outer face down, shaft up.",
-            "Push the shaft through the take-up housing's boss into the spool's D-socket and glue it there."]),
+            ("Push the shaft through the take-up housing's boss into the spool's D-socket and glue it there, with "
+             f"{m.axial_gap:g} (two sheets of paper) between neck and boss."),
+            f"Arrow: winds the film on, {turns[ADVANCE_TURN]} seen from outside.",
+            knob_cuts]),
         "rewind_shaft": Meta("Rewind shaft with tines", material="PETG or resin",
                              notes=["Print standing on the tines (brim). Check the tines with fork_test first.",
                                     "Goes in from inside the cassette housing, D-flat out through the boss.",
                                     (f"Pull the knob out {L.crank_pull:g} mm to load or unload the cassette; the "
                                      "collar stops it on the wall.")]),
-        "knob_rewind": Meta("Rewind knob", notes=["Glue onto the rewind shaft's D-flat, outside the boss."]),
+        "knob_rewind": Meta("Rewind knob", notes=[
+            "Print outer face down.",
+            "Glue onto the rewind shaft's D-flat, outside the boss, until the shaft meets the socket's bottom.",
+            f"Arrow: winds the film back into the cassette, {turns[-ADVANCE_TURN]} seen from outside.",
+            knob_cuts]),
         "cap_cassette": Meta("Cassette housing cap", notes=[
             "Print rear face down (as the STL).",
             ("Rests on the chamfered step in the housing's opening: the light trap. Its inner tongue goes "
@@ -498,9 +522,10 @@ class Sheet:
             self.line([(x, y), (x + sum(col_w), y)], lw=LW_THIN)
         return y
 
-    def save(self, pdf: PdfPages, path: Path):
-        """Write the sheet as its own PDF and append it to the combined set."""
-        self.fig.savefig(path)
+    def save(self, pdf: PdfPages, own: Path | PdfPages):
+        """Append the sheet to the combined set and write it to its part's
+        own PDF too: a new file, or one more page of an open one."""
+        self.fig.savefig(own, format="pdf")
         pdf.savefig(self.fig)
         plt.close(self.fig)
 
@@ -538,17 +563,17 @@ def sheet_ranges(numbers: list[int]) -> str:
     return ", ".join(out)
 
 
-def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], param_sheet: int,
+def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], param_sheets: str,
                     tags: dict[str, str]) -> float:
     """List the part's parameters (tag, name and value) in two columns
     under ``y_top`` in the right-hand column, as far down as the sheet
-    allows; anything that does not fit is left to the parameter sheet.
+    allows; anything that does not fit is left to the ``param_sheets``.
     ``tags`` maps a parameter to its view tag ("P3") or "pos". Returns the
     y below the list."""
     sh.text(x, y_top, "Parameters (saburo.py)", weight="bold")
     y_top -= 3.4
     sh.text(x, y_top, f"P1, P2...: where it acts, tagged in the views  ·  pos: only positions the part  ·  "
-            f"mm unless marked  ·  all on sheet {param_sheet}", size=TXT - 2.4, color="0.35")
+            f"mm unless marked  ·  all on sheets {param_sheets}", size=TXT - 2.4, color="0.35")
     room = int((y_top - 2.0 - (MARGIN + 2.0)) / PARAM_ROW_H)            # rows that fit
     shown = params if len(params) <= 2 * room else params[:2 * room - 1]
     per_col = max(1, math.ceil((len(shown) + (len(shown) < len(params))) / 2))
@@ -565,7 +590,7 @@ def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], p
         i = len(shown)
         col, row = divmod(i, per_col)
         sh.text(x + col * col_w + 0.6, y_top - 2.0 - (row + 1) * PARAM_ROW_H + 0.9,
-                f"... {len(params) - len(shown)} more on sheet {param_sheet}", size=TXT - 1.8, color="0.35")
+                f"... {len(params) - len(shown)} more on sheets {param_sheets}", size=TXT - 1.8, color="0.35")
     return y_top - 2.0 - per_col * PARAM_ROW_H
 
 
@@ -635,12 +660,13 @@ def free_spot(ax: float, ay: float, w: float, h: float, taken: list[tuple], cell
 
 
 def draw_tags(sh: Sheet, effects: dict[str, Effect], tags: dict[str, str], views: list[tuple],
-              part_areas: list[float]) -> None:
+              part_areas: list[float], labels: list[tuple]) -> None:
     """Green tag per parameter region: a dot where it acts, a leader and the
     tag, placed in the view that shows the region best (``views``: per VIEWS
     entry, its page mapping and cell box; ``part_areas``: the part's
-    projected area per view)."""
-    taken: list[tuple] = []
+    projected area per view) and clear of the other tags and of ``labels``,
+    page boxes (x0, y0, x1, y1) that are written on already."""
+    taken = list(labels)
     for name, tag in tags.items():
         if tag == "pos":
             continue
@@ -652,7 +678,7 @@ def draw_tags(sh: Sheet, effects: dict[str, Effect], tags: dict[str, str], views
             if any(v == i and math.dist((ax, ay), (sx, sy)) < 4 for v, sx, sy in spots):
                 continue                 # mirror pair seen end-on: one label is enough
             spots.append((i, ax, ay))
-            w, h = 1.05 * len(tag) + 1.0, 2.6
+            w, h = TAG_CHAR_W * len(tag) + 1.0, 2.6
             box = free_spot(ax, ay, w, h, taken, cell)
             taken.append(box)
             bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
@@ -670,7 +696,7 @@ def placer(cx: float, cy: float, mx: float, my: float, scale: float):
 
 
 def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: int,
-              pdf: PdfPages, params: list[ParamDoc], param_sheet: int, effects: dict[str, Effect]) -> None:
+              pdf: PdfPages, params: list[ParamDoc], param_sheets: str, effects: dict[str, Effect]) -> None:
     """Draw one part's sheet and save it (own PDF plus combined set).
 
     Sheet layout: the drawing area (left) is split 2 x 2. Three orthographic
@@ -678,8 +704,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     the datum (red circle) and the tags of the bores and bosses seen end-on;
     the isometric fills the fourth cell, scaled to fit. The right-hand column
     holds the part table, gear data, the bore/boss table, the notes and the
-    part's parameters (``params``, the full list being on sheet
-    ``param_sheet``), tagged in the views where ``effects`` says they act;
+    part's parameters (``params``, the full list being on sheets
+    ``param_sheets``), tagged in the views where ``effects`` says they act;
     the title block runs along the bottom of the drawing area.
     """
     shape = wp.val()
@@ -705,6 +731,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     cells = [(0, 1), (0, 0), (1, 1)]     # (col, row) for the three views; iso in (1, 0)
     x_area0, y_area0 = MARGIN + 2, MARGIN + TITLE_H + 2
     view_maps = []                       # per view: page mapping and cell box, for the tags
+    labels: list[tuple] = []             # page boxes of the bores' and bosses' labels: the tags keep clear
     for (vname, vdir, xdir, vis, hid, ext), (col, row) in zip(projs, cells, strict=True):
         P = placer(x_area0 + (col + 0.5) * area_w / 2 + 8, y_area0 + (row + 0.5) * area_h / 2 + 4,
                    (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2, s)
@@ -747,6 +774,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
             sh.ax.text(u + 0.8, v + 0.8, "\n".join(lines), fontsize=TXT - 2, ha="left", va="bottom",
                        color="tab:blue", family=["DejaVu Sans"], linespacing=1.1,
                        bbox={"boxstyle": "square,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.8}, zorder=4)
+            labels.append((u + 0.8, v + 0.8, u + 0.8 + TAG_CHAR_W * max(map(len, lines)),
+                           v + 0.8 + TAG_LINE_H * len(lines)))
         # datum marker
         dux, duy = P(to_view(datum, vdir, xdir))
         sh.ax.plot([dux], [duy], marker="o", ms=2.5, mfc="white", mec="tab:red", mew=0.6)
@@ -805,9 +834,9 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
             tags[d.name] = f"P{n}"
         elif kind == "position":
             tags[d.name] = "pos"
-    draw_tags(sh, effects, tags, view_maps, [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs])
+    draw_tags(sh, effects, tags, view_maps, [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs], labels)
     if params:
-        draw_param_list(sh, tx, y - 6, params, param_sheet, tags)
+        draw_param_list(sh, tx, y - 6, params, param_sheets, tags)
 
     draw_title_block(sh, tx - 2, meta.title, f"{name}.stl  ·  saburo.py  ·  Saburō v2 (三郎)",
                      f"{num}:{den}  (on A3)", sheet_no, n_sheets)
@@ -820,72 +849,74 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.save(pdf, OUT / f"{name}.pdf")
 
 
-def parameter_rows(docs: list[ParamDoc]) -> tuple[list[tuple[str, ParamDoc | None]], int, float]:
-    """Layout of the parameter sheet: its rows (section title and None, or
-    "" and a parameter), the rows per column and the row height in mm. Rows
-    shrink as the list grows; raises ValueError once they would get smaller
-    than PARAM_SHEET_ROW_MIN."""
-    rows: list[tuple[str, ParamDoc | None]] = []        # section headers interleaved
+ParamRow = tuple[str, ParamDoc | None]      # one row of a parameter sheet: a section's title, or a parameter
+
+
+def parameter_sheets(docs: list[ParamDoc]) -> list[list[list[ParamRow]]]:
+    """What goes on the parameter sheets: per sheet its columns (two at
+    most), per column its rows. The list runs on over as many sheets as it
+    needs; a column never ends with the title of the next section."""
+    columns: list[list[ParamRow]] = [[]]
     section = None
     for d in docs:
+        rows: list[ParamRow] = [("", d)]
         if d.section != section:
             section = d.section
-            rows.append((section, None))
-        rows.append(("", d))
-    per_col = math.ceil(len(rows) / 2)
-    if rows[per_col - 1][1] is None:                    # never end a column on a section header
-        per_col += 1
-    # 8 mm above the title block, 12 for the column headers and the sheet index
-    room = PARAM_SHEET_TOP - (MARGIN + TITLE_H + 8) - 12
-    row_h = min(PARAM_SHEET_ROW_H, room / per_col)
-    if row_h < PARAM_SHEET_ROW_MIN:
-        raise ValueError(f"{len(docs)} parameters do not fit on one parameter sheet: rows of {row_h:.2f} mm, "
-                         f"at least {PARAM_SHEET_ROW_MIN} needed; split it over two sheets")
-    return rows, per_col, row_h
+            rows.insert(0, (section, None))
+        if len(columns[-1]) + len(rows) > PARAM_SHEET_ROWS:
+            columns.append([])
+        columns[-1] += rows
+    return [columns[i:i + 2] for i in range(0, len(columns), 2)]
 
 
 def draw_parameters(docs: list[ParamDoc], sheets_using: dict[str, list[int]], names: list[str],
-                    sheet_no: int, n_sheets: int, pdf: PdfPages) -> None:
-    """The parameter sheet: every parameter in saburo.py, grouped as in the
-    source, with value, unit, meaning and the sheets of the parts it shapes
-    or places (``names`` gives the sheet order, for the index). Two columns,
-    filled top to bottom."""
-    sh = Sheet()
-    sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
-    top = PARAM_SHEET_TOP
-    sh.text(MARGIN + 3, top + 2, "Parameters (saburo.py)", size=TXT + 3, weight="bold")
-    sh.text(PAGE_W - MARGIN - 3, top + 2, "Change a value in saburo.py and rebuild: every sheet, STL and check "
-            "follows. Sheets: the parts it shapes or places.", size=TXT - 1, ha="right", color="0.3")
+                    n_sheets: int, pdf: PdfPages) -> None:
+    """The parameter sheets, after the part sheets (``names``, in sheet
+    order): every parameter in saburo.py, grouped as in the source, with
+    value, unit, meaning and the sheets of the parts it shapes or places."""
+    sheets = parameter_sheets(docs)
+    index = "   ".join(f"{i} {n}" for i, n in enumerate(names, 1))
+    index += f"   {sheet_ranges([len(names) + i for i in range(1, len(sheets) + 1)])} parameters"
+    with PdfPages(OUT / "parameters.pdf") as own:
+        for i, columns in enumerate(sheets, 1):
+            title = f"Parameters, {i} of {len(sheets)}"
+            sh = Sheet()
+            sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
+            sh.text(MARGIN + 3, PARAM_SHEET_TOP + 2, f"{title} (saburo.py)", size=TXT + 3, weight="bold")
+            sh.text(PAGE_W - MARGIN - 3, PARAM_SHEET_TOP + 2, "Change a value in saburo.py and rebuild: every sheet, "
+                    "STL and check follows. Sheets: the parts it shapes or places.", size=TXT - 1, ha="right",
+                    color="0.3")
+            for x, rows in zip((MARGIN + 3, PAGE_W / 2 + 2), columns, strict=False):        # the last may have one
+                draw_parameter_column(sh, x, rows, sheets_using)
+            y = PARAM_SHEET_TOP - 8 - PARAM_SHEET_ROWS * PARAM_SHEET_ROW_H - 5
+            sh.text(MARGIN + 3, y, f"Sheet index:   {index}", size=TXT - 1.5)
+            sh.text(MARGIN + 3, y - 4, "\"not on a part\": read only by the dummies, the checks or the report. "
+                    "python saburo.py fails if a parameter is read by nothing.", size=TXT - 1.8, color="0.3")
+            draw_title_block(sh, PAGE_W - MARGIN, title, "saburo.py: Shell, Film, Mech  ·  Saburō v2 (三郎)",
+                             "none", len(names) + i, n_sheets)
+            sh.save(pdf, own)
+
+
+def draw_parameter_column(sh: Sheet, x: float, rows: list[ParamRow], sheets_using: dict[str, list[int]]) -> None:
+    """One column of a parameter sheet from page x on: its header, then a
+    line for each section title and parameter."""
     widths = (36, 14, 13, 99, 32)                       # name, value, unit, meaning, sheets
-    col_x = (MARGIN + 3, PAGE_W / 2 + 2)
-    rows, per_col, row_h = parameter_rows(docs)
-    for i, (title, d) in enumerate(rows):
-        col, row = divmod(i, per_col)
-        x, y = col_x[col], top - 8 - row * row_h
-        if row == 0:                                    # column header
-            for label, w0 in zip(("Name", "Value", "Unit", "Meaning", "Sheets"),
-                                 (0, *itertools.accumulate(widths[:-1])), strict=True):
-                sh.text(x + w0 + 0.8, y + row_h + 0.6, label, size=TXT - 1, weight="bold")
+    offsets = (0, *itertools.accumulate(widths[:-1]))
+    y = PARAM_SHEET_TOP - 8
+    for label, dx in zip(("Name", "Value", "Unit", "Meaning", "Sheets"), offsets, strict=True):
+        sh.text(x + dx + 0.8, y + PARAM_SHEET_ROW_H + 0.6, label, size=TXT - 1, weight="bold")
+    for title, d in rows:
         if d is None:
             sh.text(x + 0.8, y + 1.0, title, size=TXT - 0.5, weight="bold")
         else:
             used = sheets_using[d.name]
             cells = (d.name.split(".", 1)[1], f"{d.value:g}", d.unit, d.meaning,
                      sheet_ranges(used) if used else "not on a part")
-            colours = ("k", "k", "k", "k", "k" if used else "0.35")
-            cx = x
-            for text, w, colour in zip(cells, widths, colours, strict=True):
-                sh.text(cx + 0.8, y + 1.0, text, size=TXT - 1.3, color=colour)
-                cx += w
+            for text, dx in zip(cells[:-1], offsets[:-1], strict=True):
+                sh.text(x + dx + 0.8, y + 1.0, text, size=TXT - 1.3)
+            sh.text(x + offsets[-1] + 0.8, y + 1.0, cells[-1], size=TXT - 1.3, color="k" if used else "0.35")
         sh.line([(x, y), (x + sum(widths), y)], lw=LW_THIN * 0.6, color="0.65")
-    y = top - 8 - per_col * row_h - 5
-    index = "   ".join(f"{i} {n}" for i, n in enumerate(names, 1)) + f"   {sheet_no} parameters"
-    sh.text(MARGIN + 3, y, f"Sheet index:   {index}", size=TXT - 1.5)
-    sh.text(MARGIN + 3, y - 4, "\"not on a part\": read only by the dummies, the checks or the report. "
-            "python saburo.py fails if a parameter is read by nothing.", size=TXT - 1.8, color="0.3")
-    draw_title_block(sh, PAGE_W - MARGIN, "Parameters", "saburo.py: Shell, Film, Mech  ·  Saburō v2 (三郎)",
-                     "none", sheet_no, n_sheets)
-    sh.save(pdf, OUT / "parameters.pdf")
+        y -= PARAM_SHEET_ROW_H
 
 
 def part_builder(name: str) -> Callable[[Insert], cq.Workplane]:
@@ -911,7 +942,7 @@ def analyse(job: tuple[str, str]) -> tuple[str, str, Effect]:
 
 def main() -> None:
     """Draw every printed part (fork test at its own origin) and the
-    parameter sheet, into drawings/<part>.pdf, drawings/parameters.pdf and
+    parameter sheets, into drawings/<part>.pdf, drawings/parameters.pdf and
     the combined drawings/saburo_v2_drawings.pdf. Which parameters a part
     reads comes from building it through ``recorded``; where each acts
     comes from ``parameter_effect``, one job per part parameter, in
@@ -919,7 +950,6 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     p = Params()
     meta, docs = part_meta(p), parameter_docs(p)
-    parameter_rows(docs)                                # fail now, not after minutes of analysis
     names = list(Insert(p).part_builders())
     parts, used = {}, {}
     for name in names:
@@ -934,15 +964,16 @@ def main() -> None:
             effects[name][param] = effect
             if k % 25 == 0 or k == len(jobs):
                 print(f"  analysed {k}/{len(jobs)} part parameters ({time.time() - start:.0f} s)", flush=True)
-    n_sheets = len(names) + 1                           # the parameter sheet comes last
+    n_sheets = len(names) + len(parameter_sheets(docs))         # the parameter sheets come last
+    param_sheets = sheet_ranges(list(range(len(names) + 1, n_sheets + 1)))
     sheets_using = {d.name: [i for i, n in enumerate(names, 1) if d.name in used[n]] for d in docs}
     with PdfPages(OUT / "saburo_v2_drawings.pdf") as pdf:
         for i, name in enumerate(names, 1):
             draw_part(name, parts[name], meta[name], i, n_sheets, pdf,
-                      [d for d in docs if d.name in used[name]], n_sheets, effects[name])
+                      [d for d in docs if d.name in used[name]], param_sheets, effects[name])
             print(f"  {i:2d}/{n_sheets} {name}")
-        draw_parameters(docs, sheets_using, names, n_sheets, n_sheets, pdf)
-        print(f"  {n_sheets:2d}/{n_sheets} parameters")
+        draw_parameters(docs, sheets_using, names, n_sheets, pdf)
+        print(f"  {param_sheets}/{n_sheets} parameters")
     print(f"wrote {OUT}")
 
 

@@ -42,7 +42,11 @@
       "hinge_z": 9.0,
       "hinge_side": 1,
       "original_overall_x": 91.4,
-      "dark_slide_top_z": 4.5
+      "dark_slide_top_z": 4.5,
+      "latch_in_x": 19.5,
+      "latch_out_x": 44.2,
+      "latch_out_y": 41.6,
+      "latch_top_z": 7.5
     },
     "film": {
       "width": 35.0,
@@ -107,10 +111,15 @@
       "socket_len": 8.0,
       "tine_len": 2.5,
       "collar_t": 1.0,
-      "knob_r": 6.5,
-      "knob_t": 5.0,
       "capstan_hub_r": 1.5,
       "hub_land": 1.2,
+      "knob_r": 8.5,
+      "knob_t": 7.0,
+      "knob_neck_t": 1.5,
+      "knob_edge": 0.8,
+      "knob_flutes": 30,
+      "knob_flute_d": 0.45,
+      "knob_mark_d": 0.7,
       "wall": 1.6,
       "end_plate_out": 6.0,
       "end_gap": 75.0,
@@ -670,7 +679,8 @@
       "unit": "",
       "meaning": "ASSUMED: hinge on +Y (outline bump; the pin in Mark's end photo, 2026-12-03)",
       "used_by": [
-        "checks"
+        "checks",
+        "dummies"
       ]
     },
     {
@@ -696,6 +706,42 @@
         "body",
         "cap_cassette",
         "cap_takeup",
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.latch_in_x",
+      "value": 19.5,
+      "unit": "mm",
+      "meaning": "the frame's two latches, opposite the hinge: from this |x| (photos, +-1)",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.latch_out_x",
+      "value": 44.2,
+      "unit": "mm",
+      "meaning": "... to this |x|, their push pads' outer ends (photos: 40.0 and 44.2)",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.latch_out_y",
+      "value": 41.6,
+      "unit": "mm",
+      "meaning": "... the pads stand out to this |y| (photos, +-0.3)",
+      "used_by": [
+        "dummies"
+      ]
+    },
+    {
+      "name": "shell.latch_top_z",
+      "value": 7.5,
+      "unit": "mm",
+      "meaning": "... and reach this far to the rear (photos, +-0.3)",
+      "used_by": [
         "dummies"
       ]
     },
@@ -1449,29 +1495,6 @@
       ]
     },
     {
-      "name": "mech.knob_r",
-      "value": 6.5,
-      "unit": "mm",
-      "meaning": "knob radius",
-      "used_by": [
-        "checks",
-        "knob_advance",
-        "knob_rewind"
-      ]
-    },
-    {
-      "name": "mech.knob_t",
-      "value": 5.0,
-      "unit": "mm",
-      "meaning": "knob thickness",
-      "used_by": [
-        "knob_advance",
-        "knob_rewind",
-        "report",
-        "rewind_shaft"
-      ]
-    },
-    {
       "name": "mech.capstan_hub_r",
       "value": 1.5,
       "unit": "mm",
@@ -1495,6 +1518,81 @@
         "cap_cassette",
         "checks",
         "fit_gauge"
+      ]
+    },
+    {
+      "name": "mech.knob_r",
+      "value": 8.5,
+      "unit": "mm",
+      "meaning": "knob radius (6.5 was small to grip; 9.2 at most, for fingers on the latches)",
+      "used_by": [
+        "checks",
+        "knob_advance",
+        "knob_rewind"
+      ]
+    },
+    {
+      "name": "mech.knob_t",
+      "value": 7.0,
+      "unit": "mm",
+      "meaning": "knob thickness, its neck included",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind",
+        "report",
+        "rewind_shaft"
+      ]
+    },
+    {
+      "name": "mech.knob_neck_t",
+      "value": 1.5,
+      "unit": "mm",
+      "meaning": "neck on the boss: the rim clears the door's leather, fingertips fit behind it",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind",
+        "report"
+      ]
+    },
+    {
+      "name": "mech.knob_edge",
+      "value": 0.8,
+      "unit": "mm",
+      "meaning": "chamfer round the outer face, this far in: deeper than the flutes",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind"
+      ]
+    },
+    {
+      "name": "mech.knob_flutes",
+      "value": 30,
+      "unit": "",
+      "meaning": "flutes across the rim, for grip",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind"
+      ]
+    },
+    {
+      "name": "mech.knob_flute_d",
+      "value": 0.45,
+      "unit": "mm",
+      "meaning": "flute depth",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind"
+      ]
+    },
+    {
+      "name": "mech.knob_mark_d",
+      "value": 0.7,
+      "unit": "mm",
+      "meaning": "arrow cut in the outer face: a V-groove this deep, 1.2 wide",
+      "used_by": [
+        "knob_advance",
+        "knob_rewind",
+        "rewind_shaft"
       ]
     },
     {
@@ -2002,10 +2100,11 @@
     ],
     "film_turn_at_lip_deg": 17.9,
     "takeup_full_r": 11.41,
-    "knob_y_mm": [
-      -36.82,
-      -41.82
-    ]
+    "knob_y_mm": {
+      "neck": -36.82,
+      "rim": -38.32,
+      "outer_face": -43.82
+    }
   },
   "rods": [
     {
@@ -2057,6 +2156,18 @@
         "a": "rewind_shaft",
         "b": "DUMMY_cassette",
         "volume_mm3": 22.813,
+        "expected": true
+      },
+      {
+        "a": "DUMMY_shell_cover",
+        "b": "DUMMY_latches",
+        "volume_mm3": 403.332,
+        "expected": true
+      },
+      {
+        "a": "DUMMY_dark_slide",
+        "b": "DUMMY_latches",
+        "volume_mm3": 68.22,
         "expected": true
       }
     ],
@@ -2136,7 +2247,7 @@
         "min_N": 1.2,
         "strain_pct": 1.42,
         "max_pct": 1.5,
-        "film_drag_at_knob_N": 3.4,
+        "film_drag_at_knob_N": 2.6,
         "max_at_knob_N": 5.0
       },
       {
@@ -2194,10 +2305,10 @@
       "hinge": "+Y",
       "first_contact_deg": {},
       "if_hinge_on_-Y": {
-        "knob_advance (tunnel)": 2.25,
-        "knob_advance (end lip)": 2.25,
-        "knob_rewind (tunnel)": 2.25,
-        "knob_rewind (end lip)": 2.25
+        "knob_advance (tunnel)": 8.0,
+        "knob_advance (end lip)": 7.75,
+        "knob_rewind (tunnel)": 7.25,
+        "knob_rewind (end lip)": 7.25
       }
     },
     "front": {
@@ -2220,9 +2331,9 @@
         "idler_roller": 0.23,
         "detent_wheel": 3.75,
         "takeup_spool": 3.67,
-        "knob_advance": 3.143,
+        "knob_advance": 4.421,
         "rewind_shaft": 7.527,
-        "knob_rewind": 4.732,
+        "knob_rewind": 4.99,
         "cap_cassette": 10.22,
         "cap_takeup": 6.466,
         "pano_rail_2": 0.3,
@@ -2493,22 +2604,22 @@
       "knob_advance": {
         "up": "+Y",
         "overhang_mm2": 0,
-        "bed_mm2": 120.7,
-        "height_mm": 22.2,
+        "bed_mm2": 130.7,
+        "height_mm": 24.2,
         "ok": true
       },
       "rewind_shaft": {
         "up": "-Y",
         "overhang_mm2": 6,
         "bed_mm2": 9.7,
-        "height_mm": 19.2,
+        "height_mm": 20.2,
         "ok": true
       },
       "knob_rewind": {
         "up": "+Y",
         "overhang_mm2": 0,
-        "bed_mm2": 120.7,
-        "height_mm": 5.0,
+        "bed_mm2": 130.7,
+        "height_mm": 7.0,
         "ok": true
       },
       "cap_cassette": {
@@ -2541,7 +2652,7 @@
       "file": "saburo_plate.stl",
       "footprint_mm": [
         98.8,
-        201.0
+        205.4
       ],
       "parts": 19
     },

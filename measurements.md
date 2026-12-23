@@ -145,6 +145,18 @@ Frame, thicker wall ends (photos and video of the empty back, 2026-12-23)
   their tops are at z = 13.6, the floor between them, outside the film
   rollers, at z = -0.1 (+-0.2). Corner radius at their feet about 2.
 
+Latches (photos and video of the back, 2026-12-23)
+* Two latches hold the door shut, on the frame's long side opposite the hinge
+  (-Y), where the knobs are. They stay on the frame when the door opens. The
+  door's own two hooks, on its free edge, point forward, not outwards. So
+  nothing outside the door's traced outline swings past the knobs.
+* Worked out from three photos together, like the wall ends above: the -X
+  latch runs from x = -19.5 to -40.0, the +X one from 22.3 to 44.2 (+-1).
+  Both stand out to y = -40, and at their outer ends a push pad stands out
+  further, to y = -41.6 (+-0.3). They reach from z = 0.5 to 7.5 (+-0.4).
+* `Shell.latch_in_x` to `Shell.latch_top_z` cover both. How the pads move when
+  pressed is not known.
+
 Derived, with rail A top at z = 0 and z growing towards the rear
 * The original insert stands on its lowest end-block steps at z = -2.0; its
   flat front edge is at -2.0 + 4.9 = 2.9; its back at 2.9 + 37.0 = 39.9.

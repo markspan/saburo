@@ -45,7 +45,7 @@ DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
 COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "bow_spring": "#d35400", "bow_spring_2": "#d35400",
            "plate_carrier": "#888888", "cap_cassette": "#7f8c8d", "cap_takeup": "#7f8c8d",
            "DUMMY_cassette": "#3a7bd5", "DUMMY_takeup_full": "#9fc5ff", "DUMMY_shell_cover": "#c0392b",
-           "DUMMY_hinge_space": "#f1c40f", "DUMMY_dark_slide": "#16a085"}
+           "DUMMY_hinge_space": "#f1c40f", "DUMMY_dark_slide": "#16a085", "DUMMY_latches": "#8e44ad"}
 X_LIM = (-60, 60)                               # the spools stand out past the back's ends
 TESSELLATION = (0.05, 0.3)                      # linear (mm) and angular (rad) tolerance
 PLATE_CUT_X = 40.0                              # through the +X outer plate, past the door's end
@@ -70,7 +70,8 @@ def render_iso(meshes: dict[str, trimesh.Trimesh], path: Path) -> None:
         base = np.array(matplotlib.colors.to_rgb(COLOURS.get(name, DEFAULT_COLOUR)))
         shade = 0.45 + 0.55 * np.clip(m.face_normals @ light, 0, 1)      # Lambert, with ambient
         rgb = np.clip(base[None, :] * shade[:, None], 0, 1)
-        alpha = {"body": 0.3, "DUMMY_hinge_space": 0.15, "cap_cassette": 0.25, "cap_takeup": 0.25}.get(name, 1.0)
+        alpha = {"body": 0.3, "DUMMY_hinge_space": 0.15, "DUMMY_latches": 0.3, "cap_cassette": 0.25,
+                 "cap_takeup": 0.25}.get(name, 1.0)
         ax.add_collection3d(Poly3DCollection(m.triangles, facecolors=np.c_[rgb, np.full(len(rgb), alpha)],
                                              linewidths=0))
     ax.set_xlim(*X_LIM)
@@ -82,7 +83,7 @@ def render_iso(meshes: dict[str, trimesh.Trimesh], path: Path) -> None:
     ax.set_ylabel("Y")
     ax.set_zlabel("Z rear")
     ax.set_title("Saburo v2, rear 3/4 view (body and caps translucent, blue = dummy cassette,\n"
-                 "yellow = room for the hinge)")
+                 "yellow = room for the hinge, purple = room for the back's latches)")
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
