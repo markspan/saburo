@@ -93,6 +93,25 @@ Film back frame (shell), empty, from the rear; depths below the top of rail A
 * M3, the strips between the C bars and the side walls: 0.8 deep (both), 8.3
   wide on the door-hinge side (top in the photo), 6.5 on the other side.
 
+Frame, inside, empty back with the door open (caliper and photos, 2026-12-23)
+* A, the original end block's stepped front edge: 64.2 long; B, from its end to
+  the block's edge on the hinge side: 4.5; C, the same on the other side: 4.0.
+  Together 72.7; the block measured 72.8 before.
+* D, between the frame's two long walls, beside an end wall: 62.3, "but walls
+  are not exactly parallel" (Mark). The original's rollers, 60.3 outside to
+  outside (R3), fit in it.
+* E, from the window's edge to the hinge-side long wall: 8.0 (M3 gave 8.3).
+* F, that wall's height above the strip beside the window: 20.0. The wall
+  opposite was not measured.
+* Along the window on the side away from the hinge the shell has a thin film
+  roller, nearly full length (Mark). G, from its end to the end wall: 10.0.
+  So the 6.5 wide strip of M3 is the flat part up to this roller, not the
+  distance to the frame's wall: that is 62.3 - 42.0 - 8.0 = 12.3 (derived).
+* Photo of the original seated: its flat front edge meets the frame's outer
+  edge in a straight seam; only the step (A) goes down inside.
+* Order of assembly (Mark): the insert goes into the open frame first, then
+  the hinged part, the door, closes over it.
+
 Derived, with rail A top at z = 0 and z growing towards the rear
 * The original insert stands on its lowest end-block steps at z = -2.0; its
   flat front edge is at -2.0 + 4.9 = 2.9; its back at 2.9 + 37.0 = 39.9.

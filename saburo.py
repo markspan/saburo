@@ -152,9 +152,14 @@ class Shell:
     end_rest_z: float = -2.0            # M2: surfaces the end blocks stand on, outside the end walls
     end_wall_t: float = 0.7             # G5: end wall of the interior (frame wall + door lip), from wall_x out
     end_wall_top_z: float = 3.0         # G4: top of the frame's end wall (the door lip carries on above it)
+    end_step_h: float = 4.9             # F1: the original's front step stands this far out of its flat front edge
+    end_step_in: float = 4.5            # B: ... and starts this far in from its end block's edges (C, -Y: 4.0)
     strip_z: float = -0.8               # M3: strips between the C bars and the frame's long walls
-    strip_w_hinge: float = 8.3          # M3: strip width, hinge side (+Y)
-    strip_w_other: float = 6.5          # M3: strip width, other side
+    strip_w_hinge: float = 8.0          # E: window edge to the frame's hinge-side long wall (+Y)
+    strip_w_other: float = 6.5          # M3: flat strip on the other side, up to the shell's film roller
+    film_roller_gap: float = 10.0       # G: that roller's ends to the end walls
+    frame_in_w: float = 62.3            # D: between the frame's long walls, beside the end walls (not quite parallel)
+    frame_wall_h: float = 20.0          # F: the hinge-side long wall's height above its strip
     roller_inner_y: float = 22.15       # R1-R3: original hinge-side roller's inner edge, from the cover centre
     hinge_free_half_x: float = 37.2     # hinge side kept open along the door's whole length, |x| < this
                                         # (24, between the original's legs, left 0.31 and the door hit, 2026-12-17)
@@ -251,7 +256,8 @@ class Mech:
     end_gap: float = 75.0              # between the outer plates' inner faces (Mark's end blocks, 2026-12-02)
     slot_w: float = 1.0                # end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)
     flange_t: float = 1.0              # inner flange, inside the end wall (Mark's; the original's is 1.5)
-    door_gap: float = 0.25             # door (and frame) to the core and flange of the end plates
+    door_gap: float = 0.25             # door (and frame) to the end plates' core, flange and hinge-side stops
+    stop_gap: float = 0.8              # the -Y stops to the frame's wall: loose, the walls are not quite parallel
     end_relief: float = 0.5            # end plate front stands this far off M2, except its seat
     end_seat_w: float = 1.5            # seat: the strip of the end plate front beside the end wall, on M2
     wall_z0: float = 9.2               # side walls and brackets start here, above the door rim (7.85)
@@ -326,6 +332,7 @@ def end_block_outline(layer: str) -> Polygon:
 GEAR_FACE = 1.5     # mm: face width of the capstan gear and the detent wheel's gear
 BRACKET_IN = 2.6    # mm: the roller brackets reach this far inwards of their roller's axis
 CIRCLE_SEGS = 32    # sides per quarter circle of the spools' rooms: within 0.004 mm of round; more only slows every cut
+STOP_Z = (1.5, 3.5)  # mm: the frame stops' tips, clear of the strips and well under the door's rim (7.85)
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
 SWING_MAX_DEG = 45.0  # door swing checked from closed to this; past it the door is clear
 # Printing the body: rear plane (Layout.rear_z) on the bed, i.e. +Z down.
@@ -891,10 +898,48 @@ class Layout:
 
     @property
     def frame_y(self) -> tuple[float, float]:
-        """(lo, hi): the frame's long walls, inside, from the C bars plus the
-        M3 strips (the hinge side, +Y, has the wider strip)."""
+        """(lo, hi): the frame's long walls, inside. The hinge side (+Y) is
+        measured from the window's edge, the other side across from it."""
+        s = self.p.shell
+        hi = s.aperture_half_y + s.strip_w_hinge
+        return (hi - s.frame_in_w, hi)
+
+    @property
+    def strip_y(self) -> tuple[float, float]:
+        """(lo, hi): the free width beside the window: up to the shell's
+        film roller on -Y, up to the frame's long wall on +Y."""
         s = self.p.shell
         return (-(s.aperture_half_y + s.strip_w_other), s.aperture_half_y + s.strip_w_hinge)
+
+    @property
+    def frame_wall_top_z(self) -> tuple[float, float]:
+        """(-Y, +Y): tops of the frame's long walls. Only the hinge side's
+        (+Y) was measured; the other one is taken up to the door's rim, where
+        the door's own section begins."""
+        s = self.p.shell
+        return (s.cover_rim_z, s.strip_z + s.frame_wall_h)
+
+    @property
+    def end_recess_y(self) -> tuple[float, float]:
+        """(lo, hi): where the frame's ends are known to be open down to M2:
+        the original's front step goes in there. Its place across the film is
+        only known to about 1.5 mm, so on the hinge side the recess is taken
+        no wider than the frame's long wall."""
+        s = self.p.shell
+        lo, _, hi, _ = end_block_outline("plate").bounds
+        return (lo + s.end_step_in, min(hi - s.end_step_in, self.frame_y[1]))
+
+    @property
+    def end_room(self) -> Polygon:
+        """(y, z) outline that everything outside the end walls keeps to on
+        its film side, like the original's end blocks: the recess in the
+        middle (``end_recess_y``, ``door_gap`` clear), and beside it
+        ``end_relief`` above the original's flat front edge, up to which the
+        frame may be solid."""
+        s, m = self.p.shell, self.p.mech
+        y0, y1 = self.end_recess_y
+        return rect(y0 + m.door_gap, -60, y1 - m.door_gap, 90).union(
+            rect(-90, s.end_rest_z + s.end_step_h + m.end_relief, 90, 90))
 
     @property
     def hinge_line_y(self) -> float:
@@ -1255,8 +1300,8 @@ class Insert:
             bar = bar.union(box(-3, 3, min(y, y - sgn * 2.0), max(y, y - sgn * 2.0), z0, m.wall_z0 + 3.0))
         for y in (-m.post_y, m.post_y):
             bar = bar.cut(cyl_z(m.post_r + m.bore_clear, z0 - 1, z1 + 1, 0, y))
-        # below the door's rim the bar ends inside the frame's long walls
-        lo, hi = self.L.frame_y
+        # below the door's rim the bar ends inside the strips beside the window
+        lo, hi = self.L.strip_y
         rim = self.p.shell.cover_rim_z
         # (and clear of their tops: the bows lift the carrier to its pockets' tops)
         rim = rim + m.clearance
@@ -1387,8 +1432,10 @@ class Insert:
         SolidCraft over the original (``data/end_block_*.csv``,
         ``tools/import_endblock.py``), each kept where it has to be:
 
-        * plate: Mark's outline as drawn, front edge at M2 (the seat;
-          ``end_plate`` cuts the relief).
+        * plate: Mark's outline, front edge at M2 (the seat; ``end_plate``
+          cuts the relief), its front corners cut back like the original's:
+          only the step between them goes down into the frame's end
+          (``Layout.end_room``).
         * core: Mark's core, inside the end opening: what the swinging door's
           lip and sheet never reach (``swing_clear_inside``) and, below the
           door's rim, the frame between its long walls above its end wall.
@@ -1404,7 +1451,7 @@ class Insert:
         openings through all three.
         """
         L, s, m = self.L, self.p.shell, self.p.mech
-        lo, hi = L.frame_y
+        lo, hi = L.strip_y
         g = m.door_gap
         drawn = {k: end_block_outline(k) for k in ("plate", "core", "flange")}
         opening = Polygon(self.swing_clear_inside(g)).union(
@@ -1431,9 +1478,39 @@ class Insert:
             z_keep = max(L.roller_c[1] + m.roller_r + self.p.film.thickness + m.clearance, L.film_past_flange_z)
         flange = flange.difference(rect(-L.bracket_y0, -10, L.bracket_y0, z_keep))
         flange = max(getattr(flange, "geoms", [flange]), key=lambda q: q.area)
+        plate = drawn["plate"].intersection(L.end_room)
         cut = rect(-60, L.rear_z, 60, 80)
         return {k: _areas(v.difference(cut)) for k, v in
-                {"core": core, "flange": flange, "plate": drawn["plate"]}.items()}
+                {"core": core, "flange": flange, "plate": plate}.items()}
+
+    def frame_stop_sections(self) -> dict[int, Polygon]:
+        """(y, z) outlines of the tabs that hold the insert across the film,
+        by side (+1: hinge). They stand out of the inner flange towards the
+        frame's long walls, right beside the end walls: past the ends of the
+        shell's film roller and under the door's rim, so the insert stays put
+        in the open frame and the door still closes over it.
+
+        The hinge-side tab sets the position (``door_gap`` to the wall that
+        was measured from the window); the other one only keeps the insert
+        from sliding off (``stop_gap``). Towards the rear they slope at 45
+        degrees, to print without supports."""
+        L, m = self.L, self.p.mech
+        (lo, hi), z0, z1 = L.frame_y, *STOP_Z
+        flange = {+1: L.hinge_line_y, -1: L.strip_y[0] + m.door_gap}     # the flange's edge down there
+        tips = {+1: hi - m.door_gap, -1: lo + m.stop_gap}
+        out = {}
+        for side, tip in tips.items():
+            root = flange[side] - side * 1.2                             # overlap into the flange
+            out[side] = Polygon([(root, z0), (tip, z0), (tip, z1), (root, z1 + abs(tip - root))])
+        return out
+
+    def frame_stops(self) -> cq.Workplane:
+        """The four tabs of ``frame_stop_sections``, ``wall`` thick, against
+        the slot's inner side at both ends."""
+        L, m = self.L, self.p.mech
+        tabs = [yz_prism(ring_points(q), sg * (L.slot_x0 - m.wall), sg * L.slot_x0)
+                for q in self.frame_stop_sections().values() for sg in (-1, 1)]
+        return functools.reduce(lambda a, b: a.union(b), tabs)
 
     def end_plate(self, side: int) -> cq.Workplane:
         """End plate, laid out like the original 220 insert's end blocks, in
@@ -1609,8 +1686,10 @@ class Insert:
         """The spool housing outside the end plate's slot (before its room
         and opening are cut): a cradle round the room with a V bottom, walls
         at -Y and +Y, and on the -Y wall the boss that carries the crank
-        shaft, with a web to the rear plane so it prints rear-down. Past the
-        back's ends it stays above the dark-slide handle."""
+        shaft, with a web to the rear plane so it prints rear-down. Its
+        lowest corners keep out of the frame's ends like the end plates'
+        (``Layout.end_room``), and past the back's ends it stays above the
+        dark-slide handle."""
         L, s, m = self.L, self.p.shell, self.p.mech
         cx, cz = L.cassette_c if side > 0 else L.takeup_c
         sx = abs(cx)
@@ -1622,6 +1701,7 @@ class Insert:
         xz = unary_union([circ, v, top]).intersection(rect(L.slot_x1, -60, 90, L.rear_z))
         xz = xz.difference(rect(s.original_overall_x / 2, -60, 90, s.dark_slide_top_z + m.clearance))
         h = self._xz_prism(xz, L.wall_out_neg, L.wall_out_pos)
+        h = h.intersect(yz_prism(ring_points(L.end_room), 0, 90))
         # crank bearing boss on the -Y wall, with its web to the rear plane
         r_b = m.shaft_ream_d / 2 + m.bearing_wall
         boss = cyl_y(r_b, L.wall_out_neg + 0.1, L.boss_y1, sx, cz).union(
@@ -1676,7 +1756,8 @@ class Insert:
         carrier pockets, detent yoke and pawl, and the cassette's rewind stop.
         On the hinge side (+Y), along the door's whole length, the wall stands
         inside the hinge line and nothing reaches past it
-        (``Layout.hinge_line_y``). Inside the door everything is trimmed to
+        (``Layout.hinge_line_y``) but the two stops low down against the
+        frame's wall (``frame_stops``). Inside the door everything is trimmed to
         where the swinging door never passes (``swing_clear_behind``).
         Each housing's room and drop-in opening (with the cap's step) are
         cut through all of it, and the cassette lip's way in."""
@@ -1725,7 +1806,7 @@ class Insert:
         b = b.union(self.lip_stop())
         # hinge side: nothing past the hinge line along the door
         hx = s.hinge_free_half_x
-        b = b.cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60))
+        b = b.cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60)).union(self.frame_stops())
         # inside the door keep only what the swinging door never meets
         keep = yz_prism(list(Polygon(self.swing_clear_behind(m.door_gap)).exterior.coords)[:-1],
                         -x_face - 1, x_face + 1)
@@ -1846,8 +1927,11 @@ class Insert:
 
     def dummy_frame(self) -> cq.Workplane:
         """The back's frame without the door: the film side the insert stands
-        on. Rails A and B, the frame's end walls, M2 outside them, the M3
-        strips beside the window and the frame's long walls."""
+        on. Rails A and B, the frame's end walls, M2 outside them (and, beside
+        the recess the original's front step goes into, solid up to the
+        original's flat front edge), the M3 strips beside the window, the
+        film roller on the -Y one (ASSUMED: its top no higher than rail A,
+        and filling the room out to the wall) and the frame's long walls."""
         L, s = self.L, self.p.shell
         lo, hi = L.frame_y
         z_base = s.end_rest_z - 3.0
@@ -1860,19 +1944,32 @@ class Insert:
                             -s.rail_half_len, s.rail_half_len, -1.0, s.outer_rail_step))
             r = r.union(box(sg * s.wall_x, sg * x_wall, -45, 45, z_base, s.end_wall_top_z))       # end wall
             r = r.union(box(sg * x_wall, sg * (L.end_outer_x + 3), -45, 45, z_base, s.end_rest_z))  # M2
+            for y0, y1 in ((-45, L.end_recess_y[0]), (L.end_recess_y[1], 45)):                     # beside the recess
+                r = r.union(box(sg * x_wall, sg * s.original_overall_x / 2, y0, y1,
+                                z_base, s.end_rest_z + s.end_step_h))
         for y0, y1 in ((lo, -s.aperture_half_y), (s.aperture_half_y, hi)):                         # M3 strips
             r = r.union(box(-s.wall_x, s.wall_x, y0, y1, z_base, s.strip_z))
-        for y0, y1 in ((lo - 2.0, lo), (hi, hi + 2.0)):                                            # long walls
-            r = r.union(box(-x_wall, x_wall, y0, y1, z_base, s.cover_rim_z))
+        x_roller = s.wall_x - s.film_roller_gap
+        r = r.union(box(-x_roller, x_roller, lo, L.strip_y[0], z_base, 0.0))                       # film roller
+        for y0, y1, z1 in zip((lo - 2.0, hi), (lo, hi + 2.0), L.frame_wall_top_z, strict=True):    # long walls
+            r = r.union(box(-x_wall, x_wall, y0, y1, z_base, z1))
         return r
 
     def dummy_hinge_space(self) -> cq.Workplane:
         """The room the door's hinge needs along its length (+Y,
         past ``Layout.hinge_line_y``), inside the back. Anything there stops
-        the door from closing, as the v1 print's side wall did."""
-        s, L = self.p.shell, self.L
+        the door from closing, as the v1 print's side wall did.
+
+        Not part of it: the two corners beside the end walls, inside the
+        frame's long wall and below its top. The door is hinged outside that
+        wall, and the frame stops stand there (``frame_stops``)."""
+        s, L, m = self.p.shell, self.L, self.p.mech
         hx = s.hinge_free_half_x
-        return box(-hx, hx, L.hinge_line_y, 45, s.end_rest_z, s.cover_floor_z + 3).cut(self.dummy_shell())
+        room = box(-hx, hx, L.hinge_line_y, 45, s.end_rest_z, s.cover_floor_z + 3).cut(self.dummy_shell())
+        for sg in (-1, 1):
+            room = room.cut(box(sg * (L.slot_x0 - m.wall - m.clearance), sg * hx, 0, L.frame_y[1], -10,
+                                L.frame_wall_top_z[1]))
+        return room
 
     def _door_trace(self, offset: float) -> Polygon:
         """The traced inside of the door's open end grown by ``offset``,
@@ -2814,6 +2911,59 @@ def front_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
             "body_off_seats_mm": round(off_seats, 3), "too_close": others, "gaps_mm": gaps}
 
 
+PLAY_MAX = {"open": 1.2, "shut": 0.6}   # mm: total sideways play in the frame, door open and shut
+
+
+def _slide_room(part: Polygon, obstacle: Polygon, sign: int, step: float = 0.1) -> float:
+    """How far ``part`` can move along y (``sign``) before it meets
+    ``obstacle``, both (y, z) silhouettes, compared line by line every
+    ``step`` of z; inf if nothing is in the way."""
+    room = math.inf
+    for z in np.arange(max(part.bounds[1], obstacle.bounds[1]) + step / 2,
+                       min(part.bounds[3], obstacle.bounds[3]), step):
+        line = LineString([(-60, z), (60, z)])
+        ends = [[q.bounds for q in getattr(cut, "geoms", [cut]) if not q.is_empty]
+                for cut in (part.intersection(line), obstacle.intersection(line))]
+        for (p0, _, p1, _), (q0, _, q1, _) in itertools.product(*ends):
+            gap = q0 - p1 if sign > 0 else p0 - q1
+            if gap > -0.01:                              # an obstacle on this side of the part
+                room = min(room, gap)
+    return room
+
+
+def play_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
+    """What holds the insert across the film (y): how far it can slide
+    towards the hinge and away from it, in the open frame and with the door
+    shut over it, against ``PLAY_MAX``.
+
+    The insert goes into the open frame first and the door closes over it, so
+    the frame alone has to place it. Parts and back are compared in slices
+    along X (both ends together), each as its silhouette, out to the end
+    plates' slots: past those the frame's edges are not known well enough to
+    count as stops (``Layout.end_recess_y``)."""
+    L, s, m = ins.L, ins.p.shell, ins.p.mech
+    x = (0.0, 30.0, L.slot_x0 - m.wall + 0.01, L.end_inner_x, L.slot_x0, L.slot_x1)
+    slices = [[(a + 0.02, b - 0.02), (-b + 0.02, -a - 0.02)] for a, b in itertools.pairwise(x)]
+    whole = {k: v for k, v in parts.items() if k == "body" or k.startswith(("knob", "cap_"))}
+    shapes = [[(name, g) for name, wp in whole.items() if (g := silhouette(wp, "X", zones)) is not None]
+              for zones in slices]
+    hinge = s.hinge_side
+    out: dict = {}
+    for door, back in (("open", ins.dummy_frame()), ("shut", ins.dummy_shell())):
+        room = {1: (math.inf, ""), -1: (math.inf, "")}
+        for zones, inside in zip(slices, shapes, strict=True):
+            obstacle = silhouette(back, "X", zones)
+            if obstacle is None:
+                continue
+            for (name, part), sign in itertools.product(inside, room):
+                room[sign] = min(room[sign], (_slide_room(part, obstacle, sign), name))
+        out[door] = {"ok": bool(room[1][0] + room[-1][0] <= PLAY_MAX[door]), "limit_mm": PLAY_MAX[door]}
+        for way, sign in (("towards_hinge", hinge), ("away_from_hinge", -hinge)):
+            gap, name = room[sign]                       # None: nothing in the way
+            out[door][way] = {"mm": round(float(gap), 2), "part": name} if gap < math.inf else None
+    return {"ok": all(r["ok"] for r in out.values()), **out}
+
+
 def cassette_report(ins: Insert, body: cq.Workplane, cap: cq.Workplane, shaft: cq.Workplane) -> dict:
     """The cassette drops in from above with the cap off and the rewind knob
     pulled out, and in place its shell turns only a few degrees each way
@@ -2934,6 +3084,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
         "door": run("checks", lambda ins: door_report(ins, {
             **checked, **rods, **{k: v for k, v in dummies.items() if k in ("DUMMY_cassette", "DUMMY_takeup_full")}})),
         "front": run("checks", lambda ins: front_report(ins, {**checked, **rods})),
+        "play": run("checks", lambda ins: play_report(ins, checked)),
         "print": print_report(parts["body"]),
         "print_poses": {name: on_bed_report(wp, PRINT_POSE[name]) for name, wp in parts.items()},
         "print_plate": {"bed_mm": list(PRINT_BED), "file": "saburo_plate.stl", **plate_info},
@@ -2966,6 +3117,7 @@ def failures(report: dict) -> list[str]:
     bad += [] if c["cassette"]["ok"] else ["cassette"]
     bad += [] if c["door"]["ok"] else ["door swing"]
     bad += [] if c["front"]["ok"] else ["fit on the frame"]
+    bad += [] if c["play"]["ok"] else ["sideways play in the frame"]
     bad += [] if c["print"]["ok"] else ["body overhang"]
     bad += [f"{name} has no flat face on the bed" for name, r in c["print_poses"].items() if not r["ok"]]
     bad += [f"{name} is {n} separate pieces" for name, n in c["pieces"].items() if n != 1]
@@ -2997,6 +3149,8 @@ def main() -> int:
     fr = c["front"]
     print(f"On the frame: seats on M2 {fr['seat_on_M2_mm2']} mm2, body elsewhere {fr['body_off_seats_mm']} off, "
           f"pressure plate {fr['gaps_mm']['pressure_plate']} off rails A, too close: {fr['too_close'] or 'none'}")
+    for door in ("open", "shut"):
+        print(f"Sideways play, door {door}: {c['play'][door]}")
     print("\nPrint poses (STLs are written so, on the bed):")
     for name, r in c["print_poses"].items():
         print(f"  {'ok ' if r['ok'] else '!! '}{name:<16} up {r['up']}  bed {r['bed_mm2']:7.1f} mm2  "

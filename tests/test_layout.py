@@ -21,6 +21,7 @@ from saburo import (
     mesh_report,
     parameter_docs,
     parameter_effect,
+    play_report,
     profile_polygon,
     recorded,
     spring_report,
@@ -153,7 +154,7 @@ def test_cassette_passes_the_door_end_opening():
     face), its section lies in what the swinging door leaves free."""
     ins = Insert(P)
     s, f, m = P.shell, P.film, P.mech
-    lo, hi = L.frame_y
+    lo, hi = L.strip_y
     free = Polygon(ins.swing_clear_inside(m.door_gap)).union(
         rect(lo + m.door_gap, s.end_wall_top_z + m.door_gap, hi - m.door_gap, s.cover_rim_z + 1.0))
     cx, cz = L.cassette_c
@@ -182,7 +183,7 @@ def test_every_rod_has_a_length_and_one_glue_spot():
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 130
+    assert len(docs) == len({d.name for d in docs}) == 136
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"
@@ -258,6 +259,58 @@ def test_end_plate_reaches_the_shell():
         assert sec["flange"].bounds[3] == pytest.approx(L.rear_z)
         assert sec["flange"].bounds[1] >= P.shell.strip_z
         assert sec["core"].bounds[1] >= P.shell.end_wall_top_z
+
+
+def test_frame_matches_the_caliper():
+    """The back's frame as measured on 2026-12-23: 62.3 between the long
+    walls, the hinge-side one 8.0 from the window's edge and 20 high, and the
+    original's stepped front edge (64.2 of 72.7) inside its end block."""
+    s = P.shell
+    lo, hi = L.frame_y
+    assert hi - lo == pytest.approx(62.3) and hi - s.aperture_half_y == pytest.approx(8.0)
+    assert L.frame_wall_top_z[1] - s.strip_z == pytest.approx(20.0)
+    assert hi - lo > 60.3                       # the original's rollers, outside to outside (R3), fit in
+    y0, y1 = L.end_recess_y
+    assert y1 - y0 <= 64.2
+
+
+def test_end_plates_go_into_the_frame_like_the_original():
+    """Beside the step nothing of an end plate comes lower than the
+    original's flat front edge: the frame may be solid up to there."""
+    s, (y0, y1) = P.shell, L.end_recess_y
+    beside = unary_union([rect(-60, -10, y0, s.end_rest_z + s.end_step_h),
+                          rect(y1, -10, 60, s.end_rest_z + s.end_step_h)])
+    for side in (-1, 1):
+        assert Insert(P).end_plate_sections(side)["plate"].distance(beside) >= 0.2
+
+
+def test_frame_stops_stand_in_the_free_corners():
+    """The stops fit between the ends of the shell's film roller and the end
+    walls, clear of rail B, and their tips pass under the door's rim."""
+    s, m = P.shell, P.mech
+    x0 = L.slot_x0 - m.wall
+    assert x0 > s.wall_x - s.film_roller_gap and x0 > s.outer_rail_x + s.outer_rail_w / 2
+    lo, hi = L.frame_y
+    stops = Insert(P).frame_stop_sections()
+    assert stops[+1].bounds[2] == pytest.approx(hi - m.door_gap)
+    assert stops[-1].bounds[0] == pytest.approx(lo + m.stop_gap)
+    rim = rect(-60, s.cover_rim_z, s.cover_centre_y - s.cover_half_w_rim, 90)      # the door on -Y, shut
+    assert stops[-1].distance(rim) >= m.door_gap
+
+
+def test_play_check_needs_the_stops():
+    """With the stops the frame alone places the insert before the door
+    closes; the same body without them slides, and the check says so. (Until
+    2026-12-23 nothing stopped it towards the hinge.)"""
+    from saburo import box
+    ins, s = Insert(P), P.shell
+    hx = s.hinge_free_half_x
+    ends = ins.end_plate(-1).union(ins.end_plate(+1)).cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60))
+    held = play_report(ins, {"body": ends.union(ins.frame_stops())})
+    assert held["open"]["ok"]
+    assert held["open"]["towards_hinge"]["mm"] == pytest.approx(P.mech.door_gap, abs=0.02)
+    loose = play_report(ins, {"body": ends})
+    assert not loose["open"]["ok"] and not loose["shut"]["ok"]
 
 
 def test_hinge_side_wall_stays_inside_the_hinge_line():

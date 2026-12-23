@@ -78,7 +78,7 @@ NOTE_CHARS = 80                        # note lines wrap at this width (fits the
 MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
 PARAM_ROW_H = 3.4                      # parameter list on a part sheet: row height, mm
 PARAM_SHEET_ROW_H = 4.4                # the parameter sheet: row height, mm (at most)
-PARAM_SHEET_ROW_MIN = 3.0              # ... and at least: its 2 mm text still reads as separate rows
+PARAM_SHEET_ROW_MIN = 2.8              # ... and at least: its 2 mm text still reads as separate rows
 PARAM_SHEET_TOP = PAGE_H - MARGIN - 8  # the parameter sheet's heading, page y in mm
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
@@ -156,6 +156,8 @@ def part_meta(p: Params) -> dict[str, Meta]:
             f"The pawl beam ({m.pawl_t:g} x {m.pawl_w:g}) must spring freely: clean the support off it.",
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
             "on the shell. Hinge side open along the door. Check on the real back first.",
+            "Four small tabs beside the end walls place the insert across the film in the open back: "
+            "file a tab's tip if the insert does not drop in, never the seats.",
             "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
             "Roller and wheel axles: Ø2 steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
@@ -776,7 +778,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         for c in cyls[:MAX_CYL_ROWS]:
             k = c.axis.index(1)
             rel = [c.centre[i] - datum[i] for i in range(3)]
-            rel_s = ", ".join("—" if i == k else f"{rel[i]:.2f}" for i in range(3))
+            rel_s = ", ".join("-" if i == k else f"{rel[i]:.2f}" for i in range(3))
             n = f" ×{c.count}" if c.count > 1 else ""
             crow.append((c.tag, f"{c.diameter:.2f}{n}", "XYZ"[k], c.kind, f"({rel_s})", f"{c.span[1] - c.span[0]:.2f}"))
         y = sh.table(tx, y, "Cylindrical features (bores and bosses)", crow,
@@ -784,7 +786,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
         if len(cyls) > MAX_CYL_ROWS:
             sh.text(tx, y - 3, f"... {len(cyls) - MAX_CYL_ROWS} more, see the STEP file", size=TXT - 1.5)
             y -= 6
-        sh.text(tx, y - 3, "Centre: (X, Y, Z) of the axis from the datum; — = along the axis.", size=TXT - 1.8)
+        sh.text(tx, y - 3, "Centre: (X, Y, Z) of the axis from the datum; - = along the axis.", size=TXT - 1.8)
         y -= 9
     if meta.notes:
         sh.text(tx, y - 2, "Notes", weight="bold")
