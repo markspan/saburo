@@ -112,8 +112,10 @@ Frame, inside, empty back with the door open (caliper and photos, 2026-12-23)
   the photo, scaled by the window, 2.6 (hinge side) and 2.9.
 * Derived: long walls at y = -30.4 and 31.9, their middle 0.75 from the
   window's towards the hinge (the shell's is at 1.0, J1/J2). The photo puts
-  them at -30.3 and 32.2 (+-0.7). To be confirmed with the caliper, from the
-  side of each film roller that faces the window: 9.4 away from the hinge, 10.9 on the hinge side.
+  them at -30.3 and 32.2 (+-0.7). From the side of each film roller that
+  faces the window that makes 9.4 away from the hinge and 10.9 on the hinge
+  side. Mark's caliper gave about 11 for both, but they are hard to reach (and
+  42 + 2 x 11 is more than D). The fit gauge is to settle it.
 * F, that wall's height above the strip beside the window: 20.0. The wall
   opposite was not measured.
 * G, 10.0: asked for as the gap from a roller's end to the end wall, but the

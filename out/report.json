@@ -208,6 +208,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "idler_roller",
         "report",
         "rods"
@@ -237,6 +238,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "idler_roller",
         "report",
         "rods"
@@ -253,6 +255,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -278,6 +281,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -292,6 +296,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -306,6 +311,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -320,6 +326,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -334,6 +341,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -365,7 +373,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -388,7 +397,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -401,7 +411,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -414,7 +425,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -427,7 +439,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -441,6 +454,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -455,6 +469,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -468,7 +483,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -502,6 +518,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -523,6 +540,7 @@
       "used_by": [
         "body",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -534,6 +552,7 @@
       "used_by": [
         "body",
         "dummies",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -547,7 +566,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -559,7 +579,8 @@
         "body",
         "cap_cassette",
         "cap_takeup",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -571,7 +592,8 @@
         "body",
         "cap_cassette",
         "cap_takeup",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -635,6 +657,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "idler_roller",
         "pano_rail",
         "pressure_plate",
@@ -669,6 +692,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "report",
         "rods"
       ]
@@ -722,6 +746,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "idler_roller",
         "knob_advance",
         "rewind_shaft",
@@ -858,6 +883,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "report",
         "rods"
       ]
@@ -876,6 +902,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "report",
         "rods"
       ]
@@ -914,6 +941,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "report",
         "rods"
       ]
@@ -929,6 +957,7 @@
         "capstan_gear",
         "checks",
         "detent_wheel",
+        "fit_gauge",
         "report",
         "rods"
       ]
@@ -944,6 +973,7 @@
         "capstan_gear",
         "checks",
         "detent_wheel",
+        "fit_gauge",
         "rods"
       ]
     },
@@ -1383,7 +1413,8 @@
         "cap_cassette",
         "capstan_gear",
         "capstan_roller",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -1394,7 +1425,8 @@
       "used_by": [
         "body",
         "cap_cassette",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -1408,6 +1440,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "plate_carrier",
         "plate_retainer",
         "pressure_plate"
@@ -1423,7 +1456,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -1437,6 +1471,7 @@
         "cap_takeup",
         "checks",
         "dummies",
+        "fit_gauge",
         "knob_advance",
         "knob_rewind",
         "report",
@@ -1454,7 +1489,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -1466,7 +1502,8 @@
         "body",
         "cap_cassette",
         "cap_takeup",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -1478,7 +1515,8 @@
         "body",
         "cap_cassette",
         "cap_takeup",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -1489,7 +1527,9 @@
       "used_by": [
         "body",
         "cap_cassette",
-        "cap_takeup"
+        "cap_takeup",
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -1500,7 +1540,8 @@
       "used_by": [
         "body",
         "cap_cassette",
-        "cap_takeup"
+        "cap_takeup",
+        "fit_gauge"
       ]
     },
     {
@@ -1512,7 +1553,8 @@
         "body",
         "cap_cassette",
         "cap_takeup",
-        "checks"
+        "checks",
+        "fit_gauge"
       ]
     },
     {
@@ -1524,6 +1566,7 @@
         "body",
         "cap_cassette",
         "cap_takeup",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -1577,6 +1620,7 @@
         "cap_takeup",
         "capstan_roller",
         "detent_wheel",
+        "fit_gauge",
         "idler_roller",
         "rods"
       ]
@@ -1609,6 +1653,7 @@
         "checks",
         "detent_wheel",
         "dummies",
+        "fit_gauge",
         "idler_roller",
         "knob_advance",
         "knob_rewind",
@@ -1632,6 +1677,7 @@
         "capstan_roller",
         "checks",
         "detent_wheel",
+        "fit_gauge",
         "idler_roller",
         "plate_carrier"
       ]
@@ -1644,7 +1690,8 @@
       "used_by": [
         "body",
         "cap_cassette",
-        "cap_takeup"
+        "cap_takeup",
+        "fit_gauge"
       ]
     },
     {
@@ -2143,6 +2190,16 @@
           "part": "body"
         }
       }
+    },
+    "fit_gauge": {
+      "ok": true,
+      "into_frame_mm3": 0.0,
+      "seated": true,
+      "volume_cm3": 5.3,
+      "towards_hinge_mm": 0.25,
+      "away_from_hinge_mm": 0.8,
+      "bed_mm2": 472.4,
+      "overhang_mm2": 0
     },
     "print": {
       "ok": true,

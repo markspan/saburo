@@ -335,6 +335,10 @@ GEAR_FACE = 1.5     # mm: face width of the capstan gear and the detent wheel's 
 BRACKET_IN = 2.6    # mm: the roller brackets reach this far inwards of their roller's axis
 CIRCLE_SEGS = 32    # sides per quarter circle of the spools' rooms: within 0.004 mm of round; more only slows every cut
 STOP_TIP_H = 1.5    # mm: height (Z) of the frame stops' tips
+GAUGE_TOP_Z = 12.0  # mm: the fit gauge is the end plate up to here
+GAUGE_PLATE_T = 2.5   # mm: ... with this much of its outer plate
+GAUGE_COMB_X = (20.0, 23.0, 25.5)   # mm: the gauge's comb: teeth from, bar from, bar to
+GAUGE_TEETH = 5     # teeth at each end of the comb, 1 mm wide, 1 mm apart
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
 SWING_MAX_DEG = 45.0  # door swing checked from closed to this; past it the door is clear
 # Printing the body: rear plane (Layout.rear_z) on the bed, i.e. +Z down.
@@ -1425,6 +1429,32 @@ class Insert:
         tines = (cq.Workplane("XY").circle(f.spindle_bore_r - 0.25).extrude(self.p.mech.tine_len)
                  .cut(box(-0.7, 0.7, -5, 5, -1, 5)).translate((0, 0, 2)))
         return disc.union(tines)
+
+    def fit_gauge(self) -> cq.Workplane:
+        """Small print to try in the open back before the body: the body's
+        +X end up to ``GAUGE_TOP_Z``, with its seat, slot, flange and frame
+        stops, so it goes in only if the body does.
+
+        A comb reaches over the film window: the outer faces of its last
+        teeth are level with the window sides of the shell's two film rollers
+        when the frame's walls are where the model has them. Seen from the
+        lens side against the light, the gap or overlap there is the error,
+        and the teeth are the scale. The hole marks the hinge side."""
+        L, s = self.L, self.p.shell
+        z0, z1 = 0.6, GAUGE_TOP_Z                         # over rails and rollers, like the roller brackets
+        x_tooth, x_bar, x_bar1 = GAUGE_COMB_X
+        hx = s.hinge_free_half_x
+        g = self.end_plate(+1).cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60)).union(self.frame_stops())
+        g = g.intersect(box(L.end_inner_x - 1.0, L.slot_x1 + GAUGE_PLATE_T, -60, 60, -10, z1))
+        g = g.union(box(x_bar, x_bar1, -L.bracket_y1, L.bracket_y1, z0, z1))
+        for sg in (-1, 1):
+            g = g.union(box(x_bar1 - 0.1, L.slot_x0, *sorted((sg * L.bracket_y0, sg * L.bracket_y1)), z0, z1))
+            for i in range(GAUGE_TEETH):
+                y = s.aperture_half_y - 2 * i
+                g = g.union(box(x_tooth, x_bar + 0.1, *sorted((sg * y, sg * (y - 1))), z0, z1))
+        y_hole = (L.end_recess_y[1] + end_block_outline("plate").bounds[2]) / 2
+        hole = cq.Workplane("YZ").center(y_hole, z1 - 4.0).circle(1.6).extrude(60)
+        return without_voids(g.cut(hole))
 
     # ---- body -------------------------------------------------------------------
     def _wall_inner_y(self, side: int, z: float, x: float) -> float:
@@ -2940,6 +2970,25 @@ def front_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
             "body_off_seats_mm": round(off_seats, 3), "too_close": others, "gaps_mm": gaps}
 
 
+def gauge_report(ins: Insert, gauge: cq.Workplane) -> dict:
+    """The fit gauge must be one piece that stands on the bed, go into the
+    open back as modelled, stand there on its seat, and be held across the
+    film by its stops just as the body is."""
+    s, m = ins.p.shell, ins.p.mech
+    frame = ins.dummy_frame()
+    into = overlap(gauge.val(), frame.val())
+    zones = [(ins.L.slot_x0 - m.wall + 0.02, ins.L.end_inner_x - 0.02)]        # where only the stops are
+    part, back = silhouette(gauge, "X", zones), silhouette(frame, "X", zones)
+    room = [_slide_room(part, back, sign) for sign in (s.hinge_side, -s.hinge_side)]
+    bed = on_bed_report(gauge, PRINT_POSE["body"])
+    seated = abs(gauge.val().BoundingBox().zmin - s.end_rest_z) < 1e-6
+    ok = (into < 1e-3 and seated and bed["ok"] and len(gauge.val().Solids()) == 1
+          and math.isclose(room[0], m.door_gap, abs_tol=0.02) and math.isclose(room[1], m.stop_gap, abs_tol=0.02))
+    return {"ok": ok, "into_frame_mm3": round(into, 3), "seated": seated, "volume_cm3": round(gauge.val().Volume() / 1000, 1),
+            "towards_hinge_mm": round(float(room[0]), 2), "away_from_hinge_mm": round(float(room[1]), 2),
+            "bed_mm2": bed["bed_mm2"], "overhang_mm2": bed["overhang_mm2"]}
+
+
 PLAY_MAX = {"open": 1.2, "shut": 0.6}   # mm: total sideways play in the frame, door open and shut
 
 
@@ -3086,6 +3135,9 @@ def export_all(out: Path, p: Params = V1) -> dict:
     for name, wp in parts.items():   # each in its print pose, on the bed: ready to slice
         cq.exporters.export(on_bed(wp, PRINT_POSE[name]), str(out / "stl" / f"{name}.stl"),
                             tolerance=0.01, angularTolerance=0.1)
+    gauge = run("fit_gauge", lambda ins: ins.fit_gauge())    # a test piece on its own: not on the plate
+    cq.exporters.export(on_bed(gauge, PRINT_POSE["body"]), str(out / "stl" / "fit_gauge.stl"),
+                        tolerance=0.01, angularTolerance=0.1)
     plate, plate_info = print_plate(parts)   # and all of them (copies too) on one bed, in one file
     cq.exporters.export(plate, str(out / "saburo_plate.stl"), tolerance=0.01, angularTolerance=0.1)
     cq.exporters.export(parts["body"], str(out.resolve().parent / "saburo_body.step"))
@@ -3114,6 +3166,7 @@ def export_all(out: Path, p: Params = V1) -> dict:
             **checked, **rods, **{k: v for k, v in dummies.items() if k in ("DUMMY_cassette", "DUMMY_takeup_full")}})),
         "front": run("checks", lambda ins: front_report(ins, {**checked, **rods})),
         "play": run("checks", lambda ins: play_report(ins, checked)),
+        "fit_gauge": run("checks", lambda ins: gauge_report(ins, gauge)),
         "print": print_report(parts["body"]),
         "print_poses": {name: on_bed_report(wp, PRINT_POSE[name]) for name, wp in parts.items()},
         "print_plate": {"bed_mm": list(PRINT_BED), "file": "saburo_plate.stl", **plate_info},
@@ -3147,6 +3200,7 @@ def failures(report: dict) -> list[str]:
     bad += [] if c["door"]["ok"] else ["door swing"]
     bad += [] if c["front"]["ok"] else ["fit on the frame"]
     bad += [] if c["play"]["ok"] else ["sideways play in the frame"]
+    bad += [] if c["fit_gauge"]["ok"] else ["fit gauge"]
     bad += [] if c["print"]["ok"] else ["body overhang"]
     bad += [f"{name} has no flat face on the bed" for name, r in c["print_poses"].items() if not r["ok"]]
     bad += [f"{name} is {n} separate pieces" for name, n in c["pieces"].items() if n != 1]
@@ -3180,6 +3234,7 @@ def main() -> int:
           f"pressure plate {fr['gaps_mm']['pressure_plate']} off rails A, too close: {fr['too_close'] or 'none'}")
     for door in ("open", "shut"):
         print(f"Sideways play, door {door}: {c['play'][door]}")
+    print(f"Fit gauge: {c['fit_gauge']}")
     print("\nPrint poses (STLs are written so, on the bed):")
     for name, r in c["print_poses"].items():
         print(f"  {'ok ' if r['ok'] else '!! '}{name:<16} up {r['up']}  bed {r['bed_mm2']:7.1f} mm2  "

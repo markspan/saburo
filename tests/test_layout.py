@@ -18,6 +18,7 @@ from saburo import (
     Params,
     _areas,
     _load_profile,
+    gauge_report,
     mesh_report,
     parameter_docs,
     parameter_effect,
@@ -305,6 +306,15 @@ def test_flange_and_stops_clear_the_rounded_corners():
     assert stops[-1].bounds[0] == pytest.approx(lo + m.stop_gap)
     rim = rect(-60, s.cover_rim_z, s.cover_centre_y - s.cover_half_w_rim, 90)      # the door on -Y, shut
     assert stops[-1].distance(rim) >= m.door_gap
+
+
+def test_fit_gauge_goes_in_only_where_the_body_does():
+    """The gauge passes in the back as modelled, and its check fails when the
+    frame's walls stand elsewhere than its stops were made for."""
+    gauge = Insert(P).fit_gauge()
+    assert gauge_report(Insert(P), gauge)["ok"]
+    narrow = dataclasses.replace(P, shell=dataclasses.replace(P.shell, frame_in_w=61.0))
+    assert not gauge_report(Insert(narrow), gauge)["ok"]
 
 
 def test_play_check_needs_the_stops():

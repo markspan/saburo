@@ -16,8 +16,8 @@ first v2 print the door's hinge lip hit the end plates' hinge-side corners
 and the door would not close (2026-12-17). The model now keeps the hinge
 side clear along the door's whole length, and small stops place the insert
 in the open back (see "Location in the back"). Neither that nor the design
-review below has been printed yet. **Before printing the body, check where
-the frame's long walls are** (item 11 of "Still to check").
+review below has been printed yet. **Print the fit gauge and try it in the back
+before printing the body** (see "Fit gauge").
 
 **Status: v2, fitted to measured geometry. v2 puts the cassette and the
 take-up outside the door, through its open ends, each turned by a knob on
@@ -38,6 +38,23 @@ What the new readings changed (`measurements.md`, "Frame, inside"):
 
 **Only the body has to be reprinted for this**, and the design review below
 asks for that anyway.
+
+### Fit gauge
+
+`out/stl/fit_gauge.stl` is a slice of the body's +X end (5 cm³, no supports,
+printed as it lies in the file) with the same seat, slot, flange and tabs. It
+is not on the print plate. Try it in the empty back, door open:
+
+1. Turn the back so that you look into it from the rear with the hinge on
+   the right. The gauge goes in at the end nearest to you, the small hole
+   towards the hinge, the frame's end wall in the slot.
+2. It should drop in and stand flat by itself. If it does not, note which of
+   the two tabs touches.
+3. Push it towards the hinge, open the dark slide and look through the
+   window from the lens side against the light. The last tooth at each end of
+   the comb should be level with the side of the film roller beside it. Teeth
+   and gaps are 1 mm wide: they are the scale for how far it is off.
+4. Close the door over it.
 
 ## Design review, 2026-12-23
 
@@ -157,7 +174,7 @@ opening, the lip, plate rotation, rods, loading rule) in a couple of seconds.
 * `saburo_body.step`: the body alone, for CAD.
 * `out/stl/*.stl`: printable parts, each already turned to its print pose and
   set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
-  Includes `fork_test.stl`. The STEP assembly keeps every part in place.
+  Includes the test pieces `fork_test.stl` and `fit_gauge.stl`. The STEP assembly keeps every part in place.
 * `out/saburo_plate.stl`: all parts in one file, laid out on one 220 x 220 mm
   bed, packed as small as the packer finds (now 99 x 201 mm; parts may be
   turned 90 degrees on the bed), 6 mm apart for a brim and centred. The two
@@ -339,9 +356,9 @@ checks, the dummies or the report say "not on a part".
     surfaces, adjust these two.
 11. The stops across the film (`Insert.frame_stops`): the frame's long
     walls are not quite parallel, and where they are from the window was
-    worked out, not measured (`Layout.frame_y`). Check with a caliper, from
-    the side of the film roller that faces the window: 9.4 mm to the wall
-    away from the hinge, 10.9 mm to the one on the hinge side. If the insert
+    worked out, not measured (`Layout.frame_y`): from the side of the film
+    roller that faces the window, 9.4 mm to the wall away from the hinge and
+    10.9 mm to the one on the hinge side. The fit gauge checks it. If the insert
     does not drop into the open back, file the tabs' tips, first the two on
     the hinge side. The height of the wall away from the hinge was not
     measured: the tabs there need it to stand at least 7.5 mm above the
