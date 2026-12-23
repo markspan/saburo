@@ -357,9 +357,9 @@ GAUGE_COMB_X = (20.0, 23.0, 25.5)   # mm: the gauge's comb: teeth from, bar from
 GAUGE_TEETH = 5     # teeth at each end of the comb, 1 mm wide, 1 mm apart
 PROFILE_TOL = 0.1   # mm: max deviation when simplifying the traced profiles
 ADVANCE_TURN = 1    # +1: advancing turns both spools anticlockwise seen from outside (-Y); rewinding, the other way
-KNOB_RING = 0.88    # a knob's face, in shares of its radius: the ring's radius
-KNOB_ARROW = 0.53   # ... the arrow's radius
-KNOB_HEAD = 0.44    # ... and its head's length and width
+KNOB_LAND = 0.85    # mm: a knob's face outside its ring. It prints first, on its own: two lines of a 0.4 mm nozzle
+KNOB_ARROW = 0.6    # the arrow's radius, in shares of the ring's
+KNOB_HEAD = 0.5     # ... and its head's length and width
 ARROW_SWEEP = 250.0   # degrees: how far round the arrow runs
 V_PROUD = 0.05      # mm: V-cutters stand this far out of the face they cut: none of their edges lies in it
 LATCH_FINGER = 2.5  # mm: room left round the latches' push pads for a fingertip
@@ -1545,9 +1545,9 @@ class Insert:
         flute_r = (half_w ** 2 + m.knob_flute_d ** 2) / (2 * m.knob_flute_d)
         flutes = (cq.Workplane("XY", origin=(0, 0, neck - 1))
                   .polarArray(r - m.knob_flute_d + flute_r, 0, 360, m.knob_flutes).circle(flute_r).extrude(t))
-        face = r - edge
-        marks = [v_ring(KNOB_RING * face, m.knob_mark_d * 2 / 3),
-                 *turn_arrow(KNOB_ARROW * face, m.knob_mark_d, KNOB_HEAD * face, turn)]
+        ring_d = m.knob_mark_d * 2 / 3
+        ring_r = r - edge - KNOB_LAND - ring_d / PRINT_CONE_K
+        marks = [v_ring(ring_r, ring_d), *turn_arrow(KNOB_ARROW * ring_r, m.knob_mark_d, KNOB_HEAD * ring_r, turn)]
         marked = blank.cut(flutes).val().cut(*(c.translate(cq.Vector(0, 0, t)) for c in marks))
         return cq.Workplane("XY").add(marked)
 

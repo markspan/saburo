@@ -98,6 +98,14 @@ def test_knobs_print_face_down_without_support(which):
     assert P.mech.knob_edge > P.mech.knob_flute_d
 
 
+def test_the_edge_of_the_face_prints_as_two_lines():
+    """Face down on the bed, the strip outside the ring stands on its own for
+    the first layers: narrower than two lines (0.42 mm each) it may let go."""
+    face = KNOBS["rewind"].faces("<Y").edges("%CIRCLE").vals()
+    inner, outer = sorted({round(e.radius(), 3) for e in face})[-2:]
+    assert outer == pytest.approx(P.mech.knob_r - P.mech.knob_edge) and outer - inner >= 2 * 0.42
+
+
 def test_v_triangle_is_a_pyramid():
     """The cut's volume above and below the face, against a 3-4-5 triangle's
     (inscribed circle radius 1, area 6)."""

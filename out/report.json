@@ -2604,7 +2604,7 @@
       "knob_advance": {
         "up": "+Y",
         "overhang_mm2": 0,
-        "bed_mm2": 130.7,
+        "bed_mm2": 133.6,
         "height_mm": 24.2,
         "ok": true
       },
@@ -2618,7 +2618,7 @@
       "knob_rewind": {
         "up": "+Y",
         "overhang_mm2": 0,
-        "bed_mm2": 130.7,
+        "bed_mm2": 133.6,
         "height_mm": 7.0,
         "ok": true
       },
