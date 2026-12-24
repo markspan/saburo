@@ -729,13 +729,15 @@ class Layout:
         return self.lip_point(c.r - self.p.film.lip_film_in, c.lip_end, turn_deg)
 
     # film path ------------------------------------------------------------------
-    def film_path(self, n_arc: int = 24, roll_r: float | None = None,
-                  mouth: tuple[float, float] | None = None) -> tuple[list[tuple[float, float]], float]:
+    def film_path(self, n_arc: int = 24, roll_r: float | None = None, mouth: tuple[float, float] | None = None,
+                  sprocket_r: float | None = None) -> tuple[list[tuple[float, float]], float]:
         """Film centreline in the XZ plane, cassette mouth -> sprocket -> gate
         -> idler -> take-up, as (x, z) points; plus the sprocket wrap angle
         in degrees. ``roll_r`` is the radius of the film already on the
         take-up: the empty core by default, up to ``takeup_full_r``. ``mouth``
         is where the film leaves the cassette, the largest one's by default.
+        ``sprocket_r`` is the radius it lies on at the sprocket: its hub by
+        default, ``sprocket_tip_r`` for a film held off the teeth.
 
         Built from belt tangents (``belt_path``): each pulley is (centre,
         radius, s) with s = +1 for anticlockwise travel round it and -1 for
@@ -747,7 +749,7 @@ class Layout:
         a_edge = self.p.shell.inner_rail_x + self.p.shell.inner_rail_w / 2
         pulleys = [
             (mouth or self.mouth(), 0.0, 1),
-            (self.capstan_c, self.sprocket_rhub + t2, -1),
+            (self.capstan_c, (self.sprocket_rhub if sprocket_r is None else sprocket_r) + t2, -1),
             ((a_edge, t2), 0.0, 1),
             ((-a_edge, t2), 0.0, 1),
             (self.roller_c, m.roller_r + t2, -1),
@@ -2749,6 +2751,7 @@ class Effect:
 
     kind: str          # "regions": acts at ``regions``; "position": only moves the part; "none"
     regions: tuple = ()  # ((centre x, y, z), (xmin, ymin, zmin, xmax, ymax, zmax)), largest first
+    size: float = 0.0    # mm3 of the part that come or go with one small step of the parameter
 
 
 def _face_key(face: cq.Face) -> tuple:
@@ -2905,7 +2908,7 @@ def parameter_effect(p: Params, name: str, build: Callable[[Insert], cq.Workplan
             break
         if all((r[0] - k[0]).Length >= 10 for k in kept):
             kept.append(r)
-    return Effect("regions", tuple((c.toTuple(), box) for c, box, _ in kept))
+    return Effect("regions", tuple((c.toTuple(), box) for c, box, _ in kept), sum(size for *_, size in regions))
 
 
 def _bbox_tuple(shape: cq.Shape) -> tuple[float, ...]:

@@ -18,12 +18,12 @@ Each sheet contains
   view that looks along its axis, with a table of diameter, axis and centre
   position relative to the part datum;
 * gear data for gear-carrying parts;
-* the parameters of saburo.py that shape the part, by name and value, each
-  tagged P1, P2, ... in the view that shows best where it acts. Both are
-  found, not written down: every parameter that the part reads while it is
-  built is nudged in turn, and the part rebuilt and compared with the
-  original (``parameter_effect``). Those that only place the part are left
-  to the last sheets;
+* the ``TAGS_MAX`` parameters of saburo.py that change the part most, by
+  name and value, each tagged P1, P2, ... in the view that shows best where
+  it acts. Both are found, not written down: every parameter that the part
+  reads while it is built is nudged in turn, and the part rebuilt and
+  compared with the original (``parameter_effect``). All the others are on
+  the last sheets;
 * an isometric view (not to scale) and a title block.
 
 After the parts comes a sheet with what is cut to length: the steel rods
@@ -105,6 +105,8 @@ PARAM_SHEET_TOP = PAGE_H - MARGIN - 8  # ... their heading, page y in mm
 PARAM_SHEET_ROWS = int((PARAM_SHEET_TOP - (MARGIN + TITLE_H + 8) - 12) / PARAM_SHEET_ROW_H)
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 TAG_CHAR_W, TAG_LINE_H = 1.05, 2.0     # a character's width and a line's height in tags and bore labels, mm
+TITLE_CHAR_W = 1.7                     # a character's width in the title of a view, mm
+TAGS_MAX = 12                          # parameters on a part's sheet: those that change the part most
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
 FACET_DEG = 15.0                       # flat faces that meet at less than this are facets of a round one: no line
@@ -621,36 +623,25 @@ def sheet_ranges(numbers: list[int]) -> str:
     return ", ".join(out)
 
 
-def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], param_sheets: str,
-                    tags: dict[str, str]) -> None:
-    """List the parameters that shape the part, those with a tag in the views
-    (``tags``: "P3" by name), with their values in two columns under
-    ``y_top`` in the right-hand column, as far down as the sheet allows.
-    What does not fit is left to the ``param_sheets``, and so are those that
-    only place the part."""
-    params = [d for d in params if d.name in tags]
-    if not params:
-        return
-    sh.text(x, y_top, "Parameters that shape it (saburo.py)", weight="bold")
+def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], n_all: int,
+                    param_sheets: str) -> None:
+    """List ``params``, those that change the part most, as P1, P2, ... with
+    their values, in two columns under ``y_top`` in the right-hand column.
+    All ``n_all`` that the part reads are on the sheets ``param_sheets``."""
+    sh.text(x, y_top, "What shapes it most (parameters in saburo.py)", weight="bold")
     y_top -= 3.4
-    sh.text(x, y_top, f"P1, P2...: where it acts, tagged in the views  ·  mm unless marked  ·  "
-            f"every parameter: sheets {param_sheets}", size=TXT - 2.4, color="0.35")
-    room = int((y_top - 2.0 - (MARGIN + 2.0)) / PARAM_ROW_H)            # rows that fit
-    shown = params if len(params) <= 2 * room else params[:2 * room - 1]
-    per_col = max(1, math.ceil((len(shown) + (len(shown) < len(params))) / 2))
-    col_w = TABLE_W / 2
-    for i, d in enumerate(shown):
+    sh.text(x, y_top, f"Tagged where they act; P1 changes the part most  ·  mm unless marked  ·  "
+            f"all {n_all}: sheets {param_sheets}", size=TXT - 2.4, color="0.35")
+    per_col, col_w = math.ceil(len(params) / 2), TABLE_W / 2
+    if y_top - 2.0 - per_col * PARAM_ROW_H < MARGIN:
+        raise ValueError("the right-hand column is too full for the list of parameters")
+    for i, d in enumerate(params):
         col, row = divmod(i, per_col)
         xx, yy = x + col * col_w, y_top - 2.0 - (row + 1) * PARAM_ROW_H
-        sh.text(xx + 0.6, yy + 0.9, tags[d.name], size=TXT - 1.8, weight="bold", color=TAG_COLOUR)
+        sh.text(xx + 0.6, yy + 0.9, f"P{i + 1}", size=TXT - 1.8, weight="bold", color=TAG_COLOUR)
         sh.text(xx + 6.6, yy + 0.9, d.name, size=TXT - 1.8)
         sh.text(xx + col_w - 2.5, yy + 0.9, value_text(d), size=TXT - 1.8, ha="right")
         sh.line([(xx, yy), (xx + col_w - 1.5, yy)], lw=LW_THIN * 0.6, color="0.65")
-    if len(shown) < len(params):
-        i = len(shown)
-        col, row = divmod(i, per_col)
-        sh.text(x + col * col_w + 0.6, y_top - 2.0 - (row + 1) * PARAM_ROW_H + 0.9,
-                f"... {len(params) - len(shown)} more on sheets {param_sheets}", size=TXT - 1.8, color="0.35")
 
 
 def draw_title_block(sh: Sheet, x1: float, title: str, file_label: str, scale_label: str,
@@ -718,17 +709,17 @@ def free_spot(ax: float, ay: float, w: float, h: float, taken: list[tuple], cell
     return (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
 
 
-def draw_tags(sh: Sheet, effects: dict[str, Effect], tags: dict[str, str], views: list[tuple],
-              part_areas: list[float], labels: list[tuple]) -> None:
-    """Green tag per parameter: a dot where it acts most (its first region), a
-    leader and the tag, placed in the view that shows the region best
-    (``views``: per VIEWS entry, its page mapping and cell box;
-    ``part_areas``: the part's projected area per view) and clear of the
-    other tags and of ``labels``, page boxes (x0, y0, x1, y1) that are
-    written on already."""
+def draw_tags(sh: Sheet, effects: list[Effect], views: list[tuple], part_areas: list[float],
+              labels: list[tuple]) -> None:
+    """Green tags P1, P2, ..., one for each of ``effects``: a dot where the
+    parameter acts most (its first region), a leader and the tag, placed in
+    the view that shows the region best (``views``: per VIEWS entry, its page
+    mapping and cell box; ``part_areas``: the part's projected area per
+    view) and clear of the other tags and of ``labels``, page boxes (x0, y0,
+    x1, y1) that are written on already."""
     taken = list(labels)
-    for name, tag in tags.items():
-        centre, bbox = effects[name].regions[0]
+    for n, effect in enumerate(effects, 1):
+        tag, (centre, bbox) = f"P{n}", effect.regions[0]
         i = best_view(bbox, part_areas)
         P, cell = views[i]
         ax, ay = P(to_view(centre, VIEWS[i].eye, VIEWS[i].right))
@@ -757,10 +748,11 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     the tags of the bores and bosses seen end-on, and the measurements along
     the axes each view is there for (``SheetView.measured``);
     the isometric fills the fourth cell, scaled to fit. The right-hand column
-    holds the part table, gear data, the bore/boss table, the notes and the
-    part's parameters (``params``, the full list being on sheets
-    ``param_sheets``), tagged in the views where ``effects`` says they act;
-    the title block runs along the bottom of the drawing area.
+    holds the part table, gear data, the bore/boss table, the notes and those
+    of the part's parameters (``params``) that change it most, tagged in the
+    views where ``effects`` says they act (all of them are on the sheets
+    ``param_sheets``); the title block runs along the bottom of the drawing
+    area.
     """
     shape = wp.val()
     bb = shape.BoundingBox()
@@ -811,6 +803,8 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
             sh.ordinates_v([P((0, v))[1] for v in vs], [abs(v - dv) for v in vs], x1 + 0.8, x1 + ORD_ROW)
             x_end += ORD_TEXT
         sh.text((x0 + x1) / 2, y_top + 1.5, view.name, ha="center", weight="bold")
+        half = TITLE_CHAR_W * len(view.name) / 2
+        labels.append(((x0 + x1) / 2 - half, y_top + 1.0, (x0 + x1) / 2 + half, y_top + 5.0))
         # tag the cylindrical features seen end-on in this view (their sizes are
         # in the table); concentric ones share one cross. A tag goes to the
         # left of its cross if it would reach the ordinates' on the right
@@ -884,10 +878,11 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
                 y -= 4.4 if k == 0 else 3.6
                 sh.text(tx + 1, y, ("• " if k == 0 else "   ") + line, size=TXT - 1.3)
 
-    shaping = [d.name for d in params if effects[d.name].kind == "regions"]
-    tags = {name: f"P{n}" for n, name in enumerate(shaping, 1)}
-    draw_tags(sh, effects, tags, view_maps, [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs], labels)
-    draw_param_list(sh, tx, y - 6, params, param_sheets, tags)
+    most = sorted((d for d in params if effects[d.name].kind == "regions"), key=lambda d: -effects[d.name].size)
+    most = most[:TAGS_MAX]
+    draw_tags(sh, [effects[d.name] for d in most], view_maps,
+              [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs], labels)
+    draw_param_list(sh, tx, y - 6, most, len(params), param_sheets)
 
     draw_title_block(sh, tx - 2, meta.title, f"{name}.stl  ·  saburo.py  ·  Saburō v2 (三郎)",
                      f"{num}:{den}  (on A3)", sheet_no, n_sheets)

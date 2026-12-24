@@ -37,7 +37,7 @@ from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
 
 import cadquery as cq
 
-from assembly import NUMBERS, REAR_UP, Step, Vec, blocked_ways, part_of, plus, rod_of, solids, steps
+from assembly import NUMBERS, REAR_UP, Assembly, Step, middle, part_of, plus, rod_of
 from drawings import project
 from pictures import View
 from saburo import ADVANCE_TURN, PRINT_COPIES, Insert, Params, Rod
@@ -66,9 +66,10 @@ class Page:
         self.ax.set_aspect("equal")
         self.ax.axis("off")
 
-    def text(self, x, y, s, size=9, ha="left", va="baseline", weight="normal", color="k", z=7):
-        """Text at (x, y) page mm; ``size`` in points; ``z`` stacks it above drawings."""
-        self.ax.text(x, y, s, fontsize=size, ha=ha, va=va, weight=weight, color=color, family=FONT, zorder=z)
+    def text(self, x, y, s, size=9, ha="left", va="baseline", weight="normal", color="k", z=7, **more):
+        """Text at (x, y) page mm; ``size`` in points; ``z`` stacks it above
+        drawings; ``more`` goes to matplotlib."""
+        self.ax.text(x, y, s, fontsize=size, ha=ha, va=va, weight=weight, color=color, family=FONT, zorder=z, **more)
 
     def step_no(self, n, x=14, y=H - 26):
         """Big step number, top left."""
@@ -107,8 +108,9 @@ class Scene:
 
     def draw(self, page: Page, box, arrows=(), badges=()):
         """Draw all groups fitted into ``box`` (x0, y0, x1, y1 page mm),
-        plus motion ``arrows`` ((from, to) model points) and ``badges``
-        ((model point, label)). Returns the scale used (page mm per mm)."""
+        plus motion ``arrows`` (lines of model points, the head at the last)
+        and ``badges`` ((model point, label)). Returns the scale used (page
+        mm per mm)."""
         x0, y0, x1, y1 = box
         pts = [q for lines, *_ in self.groups for pl in lines for q in pl]
         pts += [self.view.to2d(p) for a in arrows for p in a] + [self.view.to2d(p) for p, _ in badges]
@@ -125,18 +127,15 @@ class Scene:
             for pl in lines:
                 xy = [P(q) for q in pl]
                 page.ax.plot(*zip(*xy, strict=True), color=color, lw=lw, solid_capstyle="round")
-        for a, b in arrows:
-            page.arrow(P(self.view.to2d(a)), P(self.view.to2d(b)))
+        for line in arrows:
+            *bends, back, tip = [P(self.view.to2d(p)) for p in line]
+            page.ax.plot(*zip(*bends, back, strict=True), color=BLACK, lw=0.8, ls=(0, (3, 2)), zorder=6)
+            page.arrow(back, tip)
         for p, n in badges:                      # badge just beside the part, with a leader
             u, v = P(self.view.to2d(p))
             page.ax.plot([u, u + 6], [v, v + 6], color="k", lw=0.4, zorder=4)
             page.badge(u + 6, v + 6, n)
         return s
-
-
-def centre(wp: cq.Workplane) -> Vec:
-    """Bounding-box centre of a part (anchor for its arrow and badge)."""
-    return wp.val().BoundingBox().center.toTuple()
 
 
 # --------------------------------------------------------------------------- #
@@ -216,42 +215,27 @@ def parts_page(pdf, ins, parts, rodlist):
     pg.save(pdf)
 
 
-def step_page(pdf, parts: dict[str, cq.Workplane], rods: dict[str, Rod], done: list[str], step: Step, n: int):
-    """Step ``n``: what is there already (``done``) in grey, what is new in
-    black where it comes from, with arrows along its way, a box listing what
-    the step needs, and the caption. ``parts``: ``assembly.solids``."""
+def step_page(pdf, assembly: Assembly, rods: dict[str, Rod], there: list[str], step: Step, n: int):
+    """Step ``n``: what is ``there`` already in grey, what is new in black
+    where it comes from, with arrows along its way, a box listing what the
+    step needs, and the caption."""
     pg = Page()
     pg.step_no(n)
     sc = Scene(step.view)
-    sc.add([parts[name] for name in done], color=GREY, lw=0.3)
-    held = step.exploded(parts)
-    sc.add(held.values(), color=BLACK, lw=0.55)
-    arrows, badges = [], []
-    for move, legs in step.ways():
-        for a, b in legs:                               # an arrow over most of each leg
-            end, back = plus(centre(parts[move.names[0]]), b), plus(a, b, -1)
-            arrows.append((plus(end, back, 0.78), plus(end, back, 0.12)))
+    sc.add([assembly.parts[name] for name in there], color=GREY, lw=0.3)
+    sc.add(assembly.exploded(step).values(), color=BLACK, lw=0.55)
+    badges = []
     for name in step.new:
-        at, rod = centre(held[name]), rod_of(name)
+        at, rod = plus(middle(assembly.skins[name]), step.start(name)), rod_of(name)
         badges.append((plus(at, (0, rods[rod].length / 2, 0)) if rod else at, rod or NUMBERS[part_of(name)]))
-    sc.draw(pg, (40, 18, 230, H - 14), arrows=arrows, badges=badges)
-    # what the step needs: each part once, with how many (copies count with their part)
-    counts: dict[str, int] = {}
-    for name in step.new:
-        if not rod_of(name):
-            counts[part_of(name)] = counts.get(part_of(name), 0) + 1
-    needed = [rods[rod_of(name)] for name in step.new if rod_of(name)]
-    rows = len(counts) + len(needed)
-    bx, by = 238, H - 16
+    sc.draw(pg, (40, 18, 230, H - 14), arrows=assembly.arrows(step, there), badges=badges)
+    bx, by, rows = 238, H - 16, len(step.needs)
     pg.ax.add_patch(Rectangle((bx, by - 10 - 9 * rows), 48, 12 + 9 * rows, fc="white", ec="k", lw=0.6))
     yy = by - 8
-    for name, count in counts.items():
-        pg.badge(bx + 7, yy + 1.5, NUMBERS[name])
-        pg.text(bx + 14, yy, f"{count}×", size=9, weight="bold")
-        yy -= 9
-    for rod in needed:
-        pg.badge(bx + 7, yy + 1.5, rod.key)
-        pg.text(bx + 14, yy, f"1×  Ø{rod.d:g} × {rod.length:g}", size=8, weight="bold")
+    for name, count in step.needs.items():
+        rod = rods.get(rod_of(name))
+        pg.badge(bx + 7, yy + 1.5, rod.key if rod else NUMBERS[name])
+        pg.text(bx + 14, yy, f"{count}×" + (f"  Ø{rod.d:g} × {rod.length:g}" if rod else ""), size=9, weight="bold")
         yy -= 9
     if step.glue or step.first:
         draw_glue(pg, bx + 3, yy - 12, 1.2)
@@ -369,7 +353,7 @@ def finish_page(pdf, ins, parts, n):
     sc = Scene(REAR_UP)
     sc.add([cq.Workplane("XY").box(91, 76, 2).translate((0, 1, -1.5))], color=GREY, lw=0.5)
     sc.add([w.translate((0, 0, 30)) for w in parts.values()], color=BLACK, lw=0.35)
-    sc.draw(pg, (20, 40, 150, 175), arrows=[((0, 0, 50), (0, 0, 12))])
+    sc.draw(pg, (20, 40, 150, 175), arrows=[[(0, 0, 50), (0, 0, 12)]])
     pg.text(85, 32, "shell (E220)", size=8, ha="center", color="0.35")
     # right: three pictograms
     x = 175
@@ -393,21 +377,19 @@ def main() -> None:
     """Build the manual, if every part gets in the way its arrow shows."""
     OUT.mkdir(exist_ok=True)
     ins = Insert(Params())
-    parts, rods = solids(ins), {r.key: r for r in ins.rods()}
-    printed = {name: part for name, part in parts.items() if not rod_of(name)}
-    if blocked := blocked_ways(ins, parts):
+    assembly, rods = Assembly(ins), {r.key: r for r in ins.rods()}
+    printed = {name: part for name, part in assembly.parts.items() if not rod_of(name)}
+    if blocked := assembly.blocked_ways():
         raise SystemExit(f"parts that do not get in as shown (mm2 in the way): {blocked}")
-    done, order = ["body"], steps(ins)
     with PdfPages(OUT / "saburo_assembly_manual.pdf") as pdf:
         cover_page(pdf, ins, printed)
         parts_page(pdf, ins, ins.printed_parts(), rods.values())        # as printed: the springs flat
-        for n, step in enumerate(order, 1):
-            step_page(pdf, parts, rods, done, step, n)
-            done += step.new
+        for n, step, there in assembly.numbered():
+            step_page(pdf, assembly, rods, there, step, n)
             print(f"  step {n}")
-        felt_page(pdf, ins, parts, len(order) + 1)
-        film_page(pdf, ins, len(order) + 2)
-        finish_page(pdf, ins, printed, len(order) + 3)
+        felt_page(pdf, ins, assembly.parts, n + 1)
+        film_page(pdf, ins, n + 2)
+        finish_page(pdf, ins, printed, n + 3)
     print(f"wrote {OUT / 'saburo_assembly_manual.pdf'}")
     for r in rods.values():
         print(f"  rod {r.key}: Ø{r.d:g} x {r.length:g} mm  ({r.use})")

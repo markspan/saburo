@@ -47,8 +47,8 @@ OUTLINE_W, CREASE_W = 0.20, 0.11    # mm on the page: lines round a piece, and a
 BAND_W = 0.8                        # mm on the page: the band round new pieces
 LINE_COLOUR, BAND_COLOUR = "#15181c", "#ffb800"
 LAMP = (-0.44, 0.72, 0.54)          # towards the lamp: to the right, up and towards the eye, as seen
-SHADE = 0.34                        # brightness of a face that gets no light at all, so that no pocket is black
-LAMP_SHARE, SKY_SHARE = 0.46, 0.27  # ... and what lamp and sky add to one that gets all of theirs
+SHADE = 0.42                        # brightness of a face that gets no light at all, so that no pocket is black
+LAMP_SHARE, SKY_SHARE = 0.40, 0.27  # ... and what lamp and sky add to one that gets all of theirs
 SKY_POINTS = 72                     # the sky's light comes from this many directions all round
 SKY_REACH = 22.0                    # mm: what stands further off hides none of it
 GLOSS, SHARPNESS = 0.55, 24.0       # the lamp's reflection in metal: how strong, how narrow
@@ -164,11 +164,10 @@ class Shot:
         the pieces and the points ``also`` (where arrows go); or with just
         the points ``focus``, so that the pieces may run out of the
         picture. At most ``largest`` times life size."""
-        pieces, focus = tuple(pieces), tuple(focus)
-        shown = [np.array([p], float) for p in (focus or tuple(also))]
-        if not focus:
-            shown += [piece.mesh.triangles.reshape(-1, 3) for piece in pieces]
-        seen = np.concatenate(shown) @ np.array([view.x, view.y]).T
+        pieces, focus = tuple(pieces), np.asarray(list(focus), float).reshape(-1, 3)
+        shown = focus if len(focus) else np.concatenate(
+            [np.asarray(list(also), float).reshape(-1, 3), *(piece.mesh.triangles.reshape(-1, 3) for piece in pieces)])
+        seen = shown @ np.array([view.x, view.y]).T
         low, high = seen.min(axis=0), seen.max(axis=0)
         room = np.array([box[2] - box[0], box[3] - box[1]]) - 2 * margin
         scale = float(min((room / np.maximum(high - low, 1e-6)).min(), largest))
@@ -179,6 +178,15 @@ class Shot:
         u, v = self.view.to2d(point)
         x0, y0, x1, y1 = self.box
         return (x0 + x1) / 2 + (u - self.centre[0]) * self.scale, (y0 + y1) / 2 + (v - self.centre[1]) * self.scale
+
+    def window(self, close: Shot) -> Box:
+        """The part of this picture that ``close``, taken from the same side,
+        shows: a box on this one's page."""
+        half = [(close.box[k + 2] - close.box[k]) / 2 / close.scale for k in (0, 1)]
+        middle = [(self.box[k] + self.box[k + 2]) / 2 + (close.centre[k] - self.centre[k]) * self.scale
+                  for k in (0, 1)]
+        return (middle[0] - half[0] * self.scale, middle[1] - half[1] * self.scale,
+                middle[0] + half[0] * self.scale, middle[1] + half[1] * self.scale)
 
 
 def sky_directions(n: int) -> np.ndarray:
@@ -307,7 +315,7 @@ def take(shot: Shot, dpi: float = 220.0) -> np.ndarray:
     stage = Stage(shot)
     fine = dpi / 25.4 * FINE                                    # points per mm on the page
     rows, columns = (round((shot.box[k + 2] - shot.box[k]) * dpi / 25.4) for k in (1, 0))
-    pad = math.ceil((BAND_W + OUTLINE_W) * fine) + 2
+    pad = FINE * math.ceil(((BAND_W + OUTLINE_W) * fine + 2) / FINE)        # whole pixels, so that lines and band run on
     line, band = rgb(LINE_COLOUR), rgb(BAND_COLOUR)
     out = np.empty((rows, columns, 3), np.uint8)
     for r, c in _tiles(rows, columns):
