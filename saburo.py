@@ -1780,10 +1780,13 @@ class Insert:
         clear = Polygon(self.swing_clear_behind(self.p.mech.door_gap))
         return clear.intersection(LineString([(-60, z), (60, z)])).bounds[0]
 
-    def side_wall_band(self, z0: float, z1: float, n: int = 60) -> Polygon:
+    def side_wall_band(self, z0: float, z1: float) -> Polygon:
         """(y, z) section of the -Y side wall from z0 to z1: ``wall`` thick
-        inside ``side_wall_outer``."""
-        outer = [(self.side_wall_outer(z), z) for z in np.linspace(z0, z1, n)]
+        inside ``side_wall_outer``, with that outline's own corners, so that
+        the end plates' flanges, which end on it too, lie flush with the wall."""
+        corners = [z for y, z in self.swing_clear_behind(self.p.mech.door_gap)
+                   if z0 < z < z1 and abs(y - self.side_wall_outer(z)) < 1e-6]
+        outer = [(self.side_wall_outer(z), z) for z in (z0, *sorted(corners), z1)]
         return Polygon(outer + [(y + self.p.mech.wall, z) for y, z in reversed(outer)])
 
     def end_plate_sections(self, side: int) -> dict[str, Polygon]:
@@ -3595,6 +3598,8 @@ LIGHT_ISO = 400            # film speed the light check is for
 LIGHT_MIN_S = 600.0        # s: for at least this long in open shade, nothing of a leak shows on the film
 LIGHT_FINISHES = {"dull": light.DULL, "shiny": light.SHINY}   # what the walls of a black print can be like
 LIGHT_RAYS = 200_000       # rays through each mouth, for each finish
+LIGHT_RAYS_BARE = 800_000  # ... and without the felt: most of that light comes straight through a few slits, which
+                           # fewer rays hit too seldom to be sure of the time
 LIGHT_CELL = 9.0           # mm: size of the film's cells, which count the light: four across it. The few rays that
                            # glossy walls let through land anywhere, so smaller cells only make their count unsure
 LIGHT_LAP = 0.02           # mm: mouths run this far into the parts beside them: no light slips past their edges
@@ -3721,7 +3726,7 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane], felt: dict[str, cq
     once with shiny ones; None is longer than the trace can tell. The camera
     or the dark slide closes the front. The cassette in it is the smallest:
     beside that one the most light gets past. ``without_felt_s`` is what is
-    left of the time if the felt is forgotten.
+    left of the time, with dull walls, if the felt is forgotten.
 
     ``strays`` counts light that got out of the box, from the film, other
     than through a mouth: a way in that ``light_mouths`` does not know."""
@@ -3748,8 +3753,7 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane], felt: dict[str, cq
     dark = all(r["seconds"] is None or r["seconds"] >= LIGHT_MIN_S for r in shown.values())
     return {"ok": dark and not len(strays), "iso": LIGHT_ISO, "limit_s": LIGHT_MIN_S, "strays": len(strays),
             "stray_mm": strays[:5].round(1).tolist(), **shown,
-            "without_felt_s": {look: told(bare.fog(finish, LIGHT_RAYS // 2).seconds(LIGHT_ISO))
-                               for look, finish in LIGHT_FINISHES.items()}}
+            "without_felt_s": told(bare.fog(light.DULL, LIGHT_RAYS_BARE).seconds(LIGHT_ISO))}
 
 
 def layout_report(p: Params, body: cq.Workplane) -> dict:
@@ -3932,8 +3936,8 @@ def main() -> int:
     print(f"Light, ISO {lit['iso']} film in open shade shows it after (None: longer than can be told; "
           f"limit {lit['limit_s']:g} s):")
     for look in LIGHT_FINISHES:
-        print(f"  {look:<5} walls {lit[look]['seconds']} s ({lit['without_felt_s'][look]} s without the felt); "
-              f"by opening: {lit[look]['by_opening_s']}")
+        print(f"  {look:<5} walls {lit[look]['seconds']} s; by opening: {lit[look]['by_opening_s']}")
+    print(f"  without the felt, dull walls: {lit['without_felt_s']} s")
     print(f"  light that got out another way: {lit['strays']} rays {lit['stray_mm'] or ''}")
     fr = c["front"]
     print(f"On the frame: seats on M2 {fr['seat_on_M2_mm2']} mm2, body elsewhere {fr['body_off_seats_mm']} off, "

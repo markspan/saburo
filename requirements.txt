@@ -1,12 +1,14 @@
 # Saburo: Python dependencies. Python 3.11 or newer (CadQuery's minimum).
 # Install: python -m pip install -r requirements.txt
-# Tested with Python 3.13, CadQuery 2.8.0, numpy 2.5.3, matplotlib 3.11.2,
-# trimesh 5.2.2, pytest 9.1.1.
+# Tested with Python 3.13, CadQuery 2.8.0, numpy 2.5.5, matplotlib 3.11.2,
+# shapely 2.2.0, embreex 4.4.0.post1, trimesh 5.2.6, pytest 9.2.0.
 cadquery>=2.4      # model, STL/STEP export; brings OCCT (OCP), used by the drawings too
 numpy>=1.24
 matplotlib>=3.7    # drawings, manual, preview renders
-scipy>=1.10        # mechanics.py: the bow springs' equilibrium; trimesh too
-shapely>=2         # 2D outlines in the model; trimesh too
+pillow>=9.1        # the colour manual's pictures, packed small
+scipy>=1.10        # mechanics.py: the bow springs' equilibrium; the pictures' outlines; trimesh too
+shapely>=2.1       # 2D outlines in the model; trimesh too
+embreex>=4.4       # ray tracing: light.py, the colour pictures, the ways in assembly.py
 trimesh>=4         # preview renders: tessellated sections ...
 networkx>=3        # ... which trimesh needs these two for
 rtree>=1

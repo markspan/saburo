@@ -37,7 +37,7 @@ import cadquery as cq
 
 from light import triangle_normals
 from pictures import View
-from saburo import Insert, triangles
+from saburo import GEAR_FACE, Insert, triangles
 
 Vec = tuple[float, float, float]
 
@@ -52,10 +52,11 @@ NUMBERS = {name: n for n, name in enumerate((
     "bow_spring", "plate_carrier", "plate_retainer", "takeup_spool", "knob_advance", "knob_rewind", "rewind_fork",
     "cap_cassette", "cap_takeup"), 1)}
 
-PROBES = 40.0           # rays per mm2 of a moving part's front (``in_the_way``)
+PROBES = 100.0          # rays per mm2 of a moving part's front (``in_the_way``)
 GRAZE = 0.05            # ... faces that lean less than this towards the way only slide along
 SHORT = 0.1             # mm: the check stops this far before the end of a leg, where parts may come to touch
-TOUCH = 0.05            # mm2: less than this in the way is a corner that brushes past
+TOUCH = 0.2             # mm2: less than this in the way is a corner that brushes past (as the sprocket's does, by
+                        # 0.04); a wrong way shows 2 or more
 BESIDE = 1.0            # mm: an arrow ends where its part comes this close beside something (``run_in``)
 OFF = 1.5               # mm: how far an arrow stays off its part, and off where it ends
 SKIN_TOL = 0.02         # mm: how closely the triangles follow the parts
@@ -147,6 +148,11 @@ class Step:
         """The step once what it needs beforehand has been put together."""
         return replace(self, first=())
 
+    @property
+    def unit(self) -> Step:
+        """What is put together beforehand, all of it as one step on the table."""
+        return Step(tuple(move for step in self.first for move in step.moves), "", self.first[0].lens_up)
+
     def start(self, name: str) -> Vec:
         """Where a part comes from in the step's exploded picture: as far off
         as the unit it belongs to, and from there the way it goes into that."""
@@ -192,7 +198,8 @@ def steps(ins: Insert) -> list[Step]:
         Step((Move(("capstan_gear",), ((0, -28, 0),)),),
              "Gear on the end of the sprocket's hub, its teeth between those of the wheel. Glue it on the hub;\n"
              "keep the glue off the rod and the bracket. Turn the sprocket: the wheel clicks once a turn.",
-             lens_up=True, glue={"capstan_roller": ((kx, L.gear_side * L.gear_y0, kz),)}),
+             lens_up=True, glue={"capstan_roller": ((kx, L.gear_side * (L.gear_y0 + GEAR_FACE / 2),
+                                                     kz - m.capstan_hub_r),)}),
         Step((Move(("pressure_plate", "pano_rail", "pano_rail_2", "bow_spring", "bow_spring_2", "plate_carrier",
                     "plate_retainer"), ((0, 0, -34),)),),
              "Glue a guide rail on each long edge of the plate, its hook on the plate's back. Bend each spring strip "

@@ -315,7 +315,7 @@ def take(shot: Shot, dpi: float = 220.0) -> np.ndarray:
     stage = Stage(shot)
     fine = dpi / 25.4 * FINE                                    # points per mm on the page
     rows, columns = (round((shot.box[k + 2] - shot.box[k]) * dpi / 25.4) for k in (1, 0))
-    pad = FINE * math.ceil(((BAND_W + OUTLINE_W) * fine + 2) / FINE)        # whole pixels, so that lines and band run on
+    pad = FINE * math.ceil(((BAND_W + OUTLINE_W) * fine + 2) / FINE)        # whole pixels: lines and band run on
     line, band = rgb(LINE_COLOUR), rgb(BAND_COLOUR)
     out = np.empty((rows, columns, 3), np.uint8)
     for r, c in _tiles(rows, columns):

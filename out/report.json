@@ -2916,10 +2916,7 @@
           "knob's shaft, take-up": 8500000000.0
         }
       },
-      "without_felt_s": {
-        "dull": 20.0,
-        "shiny": 1.7
-      }
+      "without_felt_s": 0.4
     },
     "front": {
       "ok": true,

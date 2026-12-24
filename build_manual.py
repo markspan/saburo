@@ -20,9 +20,9 @@ labels over them right away. When all pages are planned, ``main`` has the
 pictures taken on all processor cores, and ``Leaf.finish`` puts each one
 under its page's drawing.
 
-Usage: ``python build_manual.py`` (about a minute and a half on four cores),
-or ``python build_manual.py 60`` for a quick draft with pictures of 60 dots
-per inch, to see how the pages are laid out.
+Usage: ``python build_manual.py`` (about five minutes on four cores), or
+``python build_manual.py 60`` for a quick draft with pictures of 60 dots per
+inch, to see how the pages are laid out.
 """
 from __future__ import annotations
 
@@ -49,8 +49,8 @@ import cadquery as cq
 
 from assembly import NUMBERS, OFF, REAR_UP, Assembly, Step, Vec, part_of, plus, rod_of
 from assembly_manual import OUT, H, Page, W
-from pictures import Box, Mesh, Piece, Shot, View, take
-from saburo import ADVANCE_TURN, PRINT_COPIES, Felt, Insert, Params, Rod, box, triangles
+from pictures import Box, Mesh, Piece, Shot, View, rgb, take
+from saburo import ADVANCE_TURN, PRINT_COPIES, Felt, Insert, Params, Rod, belt_path, box, triangles
 
 # --------------------------------------------------------------------------- #
 # Colours
@@ -70,7 +70,7 @@ CASSETTE, CASSETTE_ENDS, FILM = "#f3efe2", "#3a3d42", "#9a5b33"
 BACK, DOOR = "#5a6067", "#454a50"               # the camera's film back
 COVER, PAGE, PANEL, PANEL_EDGE = "#1f7fc9", "#d9e6ef", "#ffffff", "#7f9bad"
 TABLE, TABLE_EDGE = "#fdf1bd", "#c9a227"        # the box of what is put together beforehand
-INK, FAINT, ARROW, TURN, GLUE = "#15181c", "#51606b", "#e2001a", "#1b5fa8", "#0f8fd3"
+INK, FAINT, ARROW, TURN, GLUE, CLICK = "#15181c", "#51606b", "#e2001a", "#1b5fa8", "#0f8fd3", "#ffd800"
 
 # --------------------------------------------------------------------------- #
 # Page helpers
@@ -82,8 +82,6 @@ ROUND = 2.5                 # mm: radius of a box's corners
 ICON = (26.0, 21.0)         # mm: room for the picture of a part in a box
 ICON_LARGEST = 1.5          # ... and small parts are shown at most this many times life size
 DPI = 220.0                 # of the pictures
-
-
 HALO = [withStroke(linewidth=4, foreground="white")]        # round text that stands in a picture
 
 
@@ -121,14 +119,7 @@ class Leaf(Page):
 
     def arrow(self, line: Sequence[tuple[float, float]], width: float = 2.6, colour: str = ARROW) -> None:
         """A fat arrow along the points of ``line``, with a white edge."""
-        path = LineString(line)
-        neck = max(path.length - 2.0 * width, 0.0)
-        root, tip = np.array(path.interpolate(neck).coords[0]), np.array(line[-1])
-        way = (tip - root) / max(math.dist(tip, root), 1e-9)
-        side = 1.25 * width * np.array([-way[1], way[0]])
-        shape = Polygon([root + side, tip, root - side])
-        if neck > 0:
-            shape = shape.union(substring(path, 0, neck).buffer(width / 2, cap_style="flat", join_style="mitre"))
+        shape = arrow_shape(line, width)
         self.area(shape.buffer(0.7, join_style="mitre", mitre_limit=2.0), "white", z=6.0)
         self.area(shape, colour, z=6.1)
 
@@ -152,13 +143,23 @@ class Leaf(Page):
             return affinity.translate(affinity.rotate(shape, lean_deg, origin=(0, 0)), x, y)
 
         nozzle = Polygon([(0.9, 0.25), (4.4, 1.0), (4.4, -1.0), (0.9, -0.25)])
-        cap, body, band = rectangle(4.4, -1.5, 5.6, 1.5), rectangle(5.6, -2.5, 13.4, 2.5), rectangle(7.4, -2.5, 11.8, 2.5)
-        body = body.buffer(-0.8).buffer(0.8)
+        cap, band = rectangle(4.4, -1.5, 5.6, 1.5), rectangle(7.4, -2.5, 11.8, 2.5)
+        body = rectangle(5.6, -2.5, 13.4, 2.5).buffer(-0.8).buffer(0.8)
         self.area(turned(unary_union([nozzle, cap, body])).buffer(0.8), "white", z=6.4)
         for shape, colour in ((body, "#eef4f8"), (band, GLUE), (cap, "#0a5c8a"), (nozzle, "#0a5c8a")):
             self.area(turned(shape), colour, INK, 0.5, z=6.5)
         self.area(Point(x, y).buffer(1.6), "white", z=6.55)
         self.area(Point(x, y).buffer(1.1), GLUE, z=6.6)
+
+    def click(self, x: float, y: float, words: str = "click") -> None:
+        """A yellow star with what is to be heard there."""
+        turn = np.linspace(0, 2 * math.pi, 29)[:-1]
+        reach = np.where(np.arange(28) % 2, 0.74, 1.0)
+        wide = 4.2 + 1.25 * len(words)
+        star = Polygon(np.stack([x + wide * reach * np.cos(turn), y + 7.6 * reach * np.sin(turn)], axis=1))
+        self.area(star.buffer(0.7, join_style="mitre", mitre_limit=2.0), "white", z=6.8)
+        self.area(star, CLICK, INK, 0.8, z=6.9)
+        self.text(x, y, words, size=13, weight="bold", ha="center", va="center_baseline", z=7.5)
 
     def frame(self, at: Box, colour: str = INK, lw: float = 1.2) -> None:
         """A line round a box."""
@@ -206,15 +207,40 @@ class Leaf(Page):
         self.save(pdf)
 
 
+def luminance(colour: str) -> float:
+    """How bright a colour looks, 0 to 1 (WCAG's relative luminance)."""
+    red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb(colour).tolist())
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(a: str, b: str) -> float:
+    """The contrast of two colours, 1 to 21 (WCAG): small text needs 4.5."""
+    low, high = sorted((luminance(a), luminance(b)))
+    return (high + 0.05) / (low + 0.05)
+
+
 def ink_on(colour: str) -> str:
     """Black or white, whichever reads best on ``colour``."""
-    red, green, blue = (int(colour[k:k + 2], 16) / 255 for k in (1, 3, 5))
-    return INK if 0.30 * red + 0.59 * green + 0.11 * blue > 0.55 else "#ffffff"
+    return max((INK, "#ffffff"), key=lambda ink: contrast(ink, colour))
+
+
+def arrow_shape(line: Sequence[tuple[float, float]], width: float) -> Polygon:
+    """A fat arrow along the points of ``line``, its tip on the last one."""
+    path = LineString(line)
+    neck = max(path.length - 2.0 * width, 0.0)
+    root, tip = np.array(path.interpolate(neck).coords[0]), np.array(line[-1])
+    way = (tip - root) / max(math.dist(tip, root), 1e-9)
+    side = 1.25 * width * np.array([-way[1], way[0]])
+    head = Polygon([root + side, tip, root - side])
+    if not neck:
+        return head
+    return head.union(substring(path, 0, neck).buffer(width / 2, cap_style="flat", join_style="mitre"))
 
 
 def outline(shape: Polygon) -> Outline:
     """The outline of an area and of the holes in it, for matplotlib."""
-    return Outline.make_compound_path(*(Outline(np.asarray(ring.coords)) for ring in (shape.exterior, *shape.interiors)))
+    rings = (shape.exterior, *shape.interiors)
+    return Outline.make_compound_path(*(Outline(np.asarray(ring.coords)) for ring in rings))
 
 
 def rounded(at: Box) -> Polygon:
@@ -274,24 +300,26 @@ def drill(d: float, x: float, z: float, tip: float, towards: int) -> cq.Workplan
     return blank.cut(flutes).rotate((0, 0, 0), (1, 0, 0), 90 * towards).translate((x, tip, z))
 
 
-def film_mesh(ins: Insert, path: Sequence[tuple[float, float]]) -> Mesh:
-    """Film along a line of (x, z) points, with its two rows of
-    perforations."""
+def film_mesh(ins: Insert, line: Sequence[tuple[float, float]], hole_at: float, y0: float) -> Mesh:
+    """Film along a line of (x, z) points, with its two rows of perforations:
+    one of them ``hole_at`` mm along the line. Only what lies above
+    ``y0``."""
     f, hole = ins.p.film, 2.0                               # mm: a perforation's size the way the film runs (KS)
-    points = np.array(path)
+    points, first = np.array(line), hole_at - hole / 2
     run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))])
-    pitches = np.arange(0.0, run[-1], f.perf_pitch)
-    cuts = np.concatenate([pitches + share for share in (*np.linspace(0, hole, 3), *np.linspace(hole, f.perf_pitch, 4))])
-    cuts = np.unique(np.round(np.append(cuts[cuts < run[-1]], run[-1]), 6))
-    line = np.stack([np.interp(cuts, run, points[:, k]) for k in (0, 1)], axis=1)
+    pitches = np.arange(first % f.perf_pitch - f.perf_pitch, run[-1], f.perf_pitch)
+    steps = (*np.linspace(0, hole, 3), *np.linspace(hole, f.perf_pitch, 4)[1:-1])
+    cuts = np.concatenate([[0.0, run[-1]], *(pitches + step for step in steps)])
+    cuts = np.unique(np.round(cuts[(cuts >= 0) & (cuts <= run[-1])], 6))
+    where = np.stack([np.interp(cuts, run, points[:, k]) for k in (0, 1)], axis=1)
     rows = [side * (f.perf_row_y + k * f.perf_h / 2) for side, k in ((-1, 1), (-1, -1), (1, -1), (1, 1))]
-    across = [-f.width / 2, *rows, f.width / 2]
+    across = np.maximum([-f.width / 2, *rows, f.width / 2], y0)
     out = []
-    for (a, b), (p, q) in zip(itertools.pairwise(cuts), itertools.pairwise(line), strict=True):
-        in_hole = (a + b) / 2 % f.perf_pitch < hole
-        for k, (y0, y1) in enumerate(itertools.pairwise(across)):
-            if not (in_hole and k in (1, 3)):
-                c = [(p[0], y0, p[1]), (q[0], y0, q[1]), (q[0], y1, q[1]), (p[0], y1, p[1])]
+    for (a, b), (p, q) in zip(itertools.pairwise(cuts), itertools.pairwise(where), strict=True):
+        in_hole = ((a + b) / 2 - first) % f.perf_pitch < hole
+        for k, (y1, y2) in enumerate(itertools.pairwise(across)):
+            if y2 > y1 and not (in_hole and k in (1, 3)):
+                c = [(p[0], y1, p[1]), (q[0], y1, q[1]), (q[0], y2, q[1]), (p[0], y2, p[1])]
                 out += [(c[0], c[1], c[2]), (c[0], c[2], c[3])]
     return Mesh.of(np.array(out))
 
@@ -339,20 +367,38 @@ class Kit:
         parts = ((whole.intersect(shell), CASSETTE), (whole.cut(shell), CASSETTE_ENDS))
         return [Piece(mesh(part.intersect(keep) if keep else part).moved(by), colour, new) for part, colour in parts]
 
-    def film(self, length: float = math.inf, turns: float = 0.0, off_teeth: bool = False) -> list[tuple[float, float]]:
-        """The film's line from the cassette's mouth on, as (x, z) points: the
-        first ``length`` mm of it, or all of it and ``turns`` more round the
-        take-up. ``off_teeth``: outside the sprocket's teeth, not on them."""
+    def film_line(self, turns: float = 0.0, off_teeth: bool = False) -> list[tuple[float, float]]:
+        """The film's line from the cassette's mouth to the take-up, as (x, z)
+        points, and ``turns`` more round that. ``off_teeth``: held outside the
+        sprocket's teeth."""
         L = self.ins.L
-        path = L.film_path(sprocket_r=L.sprocket_tip_r if off_teeth else None)[0]
-        (tx, tz), (x, z) = L.takeup_c, path[-1]
+        line = L.film_path(sprocket_r=L.sprocket_tip_r if off_teeth else None)[0]
+        (tx, tz), (x, z) = L.takeup_c, line[-1]
         start, r = math.atan2(z - tz, x - tx), math.hypot(x - tx, z - tz)
         for turn in np.linspace(0, turns, round(48 * turns) + 1)[1:].tolist():
-            a = start + ADVANCE_TURN * 2 * math.pi * turn
-            out = r + turn * self.ins.p.film.thickness
-            path.append((tx + out * math.cos(a), tz + out * math.sin(a)))
-        line = LineString(path)
-        return list(line.coords) if length > line.length else list(substring(line, 0, length).coords)
+            a, out = start + ADVANCE_TURN * 2 * math.pi * turn, r + turn * self.ins.p.film.thickness
+            line.append((tx + out * math.cos(a), tz + out * math.sin(a)))
+        return line
+
+    def tongue_line(self) -> list[tuple[float, float]]:
+        """The same, off the teeth, with the film's end in the take-up's
+        slot."""
+        L, m, t2 = self.ins.L, self.ins.p.mech, self.ins.p.film.thickness / 2
+        (tx, tz), (rx, _), r = L.takeup_c, L.roller_c, m.roller_r + t2
+        gate = [(x, z) for x, z in self.film_line(off_teeth=True) if x > rx + r]
+        slot, deep = tx + m.leader_slot_offset, math.sqrt(m.takeup_core_r ** 2 - m.leader_slot_offset ** 2)
+        ends = [((slot, tz + share * deep), 0.0, 1) for share in (-1.0, 0.6)]
+        return gate[:-1] + belt_path([(gate[-1], 0.0, 1), (L.roller_c, r, -1), *ends], 24, 1)[0]
+
+    def film(self, line: Sequence[tuple[float, float]], length: float = math.inf, by: Vec = (0.0, 0.0, 0.0),
+             new: bool = False, y0: float = -90.0) -> Piece:
+        """The first ``length`` mm of film along ``line``, above ``y0``. Where
+        it wraps the sprocket, a perforation lies over the lowest tooth on
+        the cassette's side."""
+        (kx, kz), r, path = self.ins.L.capstan_c, self.ins.L.sprocket_rp, LineString(line)
+        hole_at = path.project(Point(kx + r * math.sqrt(0.5), kz - r * math.sqrt(0.5)))
+        part = line if length > path.length else substring(path, 0, length).coords
+        return Piece(film_mesh(self.ins, part, hole_at, y0).moved(by), FILM, new)
 
     def back(self, open_deg: float) -> list[Piece]:
         """The camera's film back without its own insert, the door ``open_deg``
@@ -375,8 +421,7 @@ def cover_page(kit: Kit) -> Leaf:
     """The insert as it will be, and what it takes."""
     leaf = Leaf(COVER)
     beside = (-38.0, -74.0, -14.0)
-    leaf.picture([*kit.put(kit.without()), *kit.cassette(by=beside),
-                  Piece(film_mesh(kit.ins, kit.film(length=30.0)).moved(beside), FILM)],
+    leaf.picture([*kit.put(kit.without()), *kit.cassette(by=beside), kit.film(kit.film_line(), 30.0, beside)],
                  View((0.5, -0.8, 0.85)), (72, 6, W - 6, H - 22))
     leaf.text(16, H - 36, "SABURŌ", size=56, weight="bold", color="white")
     leaf.text(16, H - 58, "三郎", size=36, weight="bold", color="white")
@@ -408,11 +453,11 @@ def print_page(kit: Kit) -> Leaf:
     x, y = boxes[len(NUMBERS)][0] + 2, boxes[len(NUMBERS)][3] - 5
     for k, line in enumerate((
             "All of it in matt black: here the colours\nonly tell the parts apart.",
-            "In out/stl, one file each, or all together\nin out/saburo_plate.stl. How to print\nthem is in "
-            "README.md.",
+            "In out/stl, one file each, or all together\nin out/saburo_plate.stl. README.md says\nhow. "
+            "First of all fit_gauge.stl: try it in\nthe camera's back.",
             "The words to every step are in the other\nmanual, under the same number:\n"
             "saburo_assembly_manual.pdf.")):
-        leaf.text(x, y - (0, 13, 30)[k], line, size=8.5, va="top")
+        leaf.text(x, y - (0, 12, 31)[k], line, size=8.5, va="top")
     return leaf
 
 
@@ -443,7 +488,8 @@ def cut_page(kit: Kit) -> Leaf:
         leaf.text(at[2] + 2, (at[1] + at[3]) / 2, f"Ø{d:g}", size=13, weight="bold", va="center")
     leaf.bottle(EDGE + 96, 24, 70)
     leaf.text(EDGE + 108, 34, "thin superglue", size=10)
-    leaf.text(EDGE + 150, 45, "fine saw, file, sharp knife, ruler", size=10)
+    leaf.text(EDGE + 150, 52, "fine saw, file, sharp knife, ruler,\nmatt black paint, small brush", size=10, va="top",
+              linespacing=1.6)
     x, y = EDGE + 150, 24
     leaf.ax.plot([x, x + 100], [y, y], color=INK, lw=1.4)
     for k in range(11):
@@ -614,7 +660,7 @@ def close_up(kit: Kit, step: Step) -> np.ndarray:
 def turn_over(leaf: Leaf, x: float, y: float, r: float = 7.0) -> None:
     """The sign that the insert is turned over: two arrows chasing each other
     round (x, y)."""
-    leaf.panel((x - 1.7 * r, y - 1.7 * r, x + 1.7 * r, y + 1.7 * r))
+    leaf.area(rounded((x - 1.7 * r, y - 1.7 * r, x + 1.7 * r, y + 1.7 * r)), PANEL, PANEL_EDGE, 1.1, z=5)
     for start in (15, 195):
         turn = np.radians(np.linspace(start, start + 135, 30))
         leaf.arrow(list(zip(x + r * np.cos(turn), y + r * np.sin(turn), strict=True)), width=2.4, colour=TURN)
@@ -760,96 +806,130 @@ def felt_page(kit: Kit, n: int) -> Leaf:
     seen, lens = View((0.62, -0.5, 0.8)), View((0.62, 0.5, -0.8), up=(0, 0, -1))
     around = corners(x - 12, x + 20, -36, 38, 4, top)
     shown(0, [*kit.put(end), strip(sides, inward)], seen, around, [(x, y, 20.0) for y in side_y], inward)
-    shown(1, [*kit.put(end), strip(sides), strip(front, (0.0, 0.0, -14.0))], lens, corners(x - 12, x + 20, -36, 38, -10, 10),
-          [(x, y_mid, hole[1])], (0.0, 0.0, -14.0))
+    shown(1, [*kit.put(end), strip(sides), strip(front, (0.0, 0.0, -14.0))], lens,
+          corners(x - 12, x + 20, -36, 38, -10, 10), [(x, y_mid, hole[1])], (0.0, 0.0, -14.0))
     closed = [*kit.put([*end, "cap_takeup"]), strip(sides), strip(front)]
     shown(2, [*closed, strip(rear, up)], seen, corners(x - 12, x + 20, -36, 38, 16, top + 12), [(x, y_mid, top)], up)
     shot = shown(3, [*closed, strip(rear)], seen, corners(x - 8, x + 8, cap.ymin - 8, cap.ymin + 16, top - 8, top + 4))
     knife(leaf, *shot.on_page((x, cap.ymin - 1, top)))
-    leaf.text(*np.add(shot.on_page((x, cap.ymin - 1, top)), (-17, 2)), "1 mm", size=10, weight="bold", path_effects=HALO)
+    leaf.text(*np.add(shot.on_page((x, cap.ymin - 1, top)), (-17, 2)), "1 mm", size=10, weight="bold",
+              path_effects=HALO)
     for k in range(4):                                          # at both ends of the insert
         leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, "2x", size=16, weight="bold", ha="right", path_effects=HALO)
     outside = View((-0.75, -0.6, 0.45))
     round_cap = ins.felt()["felt_cap_takeup"]
     shown(4, [*kit.put(["cap_takeup"]), strip(round_cap, (-9.0, 0.0, 0.0))], outside, (),
           [(cap.xmin, y_mid, round_cap.val().BoundingBox().center.z)], (-9.0, 0.0, 0.0), margin=4.0)
-    shot = shown(5, [Piece(piece.mesh, INK) for piece in kit.put(["cap_cassette"])], outside, (), margin=9.0)
-    edge = kit.assembly.parts["cap_cassette"].val().BoundingBox()
-    brush(leaf, *shot.on_page((edge.xmin, edge.ymin + 4, top - 2)))
+    lid = kit.assembly.parts["cap_cassette"]
+    edge = lid.val().BoundingBox()
+    rim = box(L.slot_x1, 90, -90, 90, ins.cap_step_z(1) + m.cap_step, edge.zmax - 0.05)
+    shot = shown(5, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
+                 View((0.75, -0.6, 0.45)), (), margin=8.0)
+    brush(leaf, *shot.on_page((edge.xmax, edge.ymin + 14, edge.zmax - 1)))
+    leaf.text(boxes[5][0] + 5, boxes[5][1] + 4.5, "edges matt black, on both caps", size=9, weight="bold")
     return leaf
 
 
-def film_page(kit: Kit, n: int) -> Leaf:
-    """Loading a film."""
-    leaf = Leaf()
-    step_number(leaf, n)
+def round_axis(leaf: Leaf, shot: Shot, centre: Vec, r: float, start: float, sweep: float, words: str = "") -> None:
+    """An arrow round an axis along Y (``ring``), and in its middle how far."""
+    leaf.arrow([shot.on_page(point) for point in ring(centre, r, start, sweep)], width=2.0, colour=TURN)
+    if words:
+        leaf.text(*shot.on_page(centre), words, size=14, weight="bold", ha="center", va="center_baseline", color=TURN,
+                  path_effects=HALO)
+
+
+def film_pages(kit: Kit, n: int) -> list[Leaf]:
+    """Loading a film: first the cassette, and the film to the take-up; then
+    the film on the sprocket, set so that the least of it is lost
+    (``Layout.loading``)."""
+    leaves = [Leaf(), Leaf()]
     ins, L, m = kit.ins, kit.ins.L, kit.ins.p.mech
-    (cx, cz), (kx, kz), (tx, tz), pull = L.cassette_c, L.capstan_c, L.takeup_c, (0.0, -L.crank_pull, 0.0)
-    boxes = grid((40, 112, W - EDGE, H - 8), 3, 1) + [(40.0, 12.0, 155.0, 109.0)] + grid((158, 12, W - EDGE, 109), 3, 1)
+    (cx, cz), (tx, tz), pull = L.cassette_c, L.takeup_c, (0.0, -L.crank_pull, 0.0)
     knob, face = ["knob_rewind", "rod_E", "rewind_fork"], L.knob_y0 - m.knob_t - m.knob_neck_t
     rest = kit.without("cap_cassette", "cap_takeup", *knob)
     at_end = corners(cx - 19, cx + 11, face - 22, 33, cz - 14, L.rear_z)
+    left = 40.0
+    top, below = (left, 112.0, W - EDGE, H - 8.0), (left, 12.0, W - EDGE, 109.0)
+    boxes = [*grid(top, 3, 1), (left, below[1], W - EDGE - 80, below[3]), (W - EDGE - 77, *below[1:]),
+             *grid(top, 2, 1), below]
+    for leaf in leaves:
+        step_number(leaf, n)
 
-    def shown(k: int, pieces: list[Piece], view: View, focus: Iterable[Vec], **how) -> Shot:
-        """The k-th picture."""
+    def shown(k: int, pieces: list[Piece], view: View, focus: Iterable[Vec], **how) -> tuple[Leaf, Shot]:
+        """The k-th picture, and the page it is on."""
+        leaf = leaves[k >= 5]
         shot = leaf.window(pieces, view, boxes[k], focus=focus, **how)
         small_number(leaf, boxes[k], k + 1)
-        return shot
-
-    def turn(shot: Shot, centre: Vec, r: float, start: float, sweep: float, words: str = "") -> None:
-        """An arrow round an axis along Y, and how far."""
-        leaf.arrow([shot.on_page(point) for point in ring(centre, r, start, sweep)], width=2.0, colour=TURN)
-        if words:
-            leaf.text(*shot.on_page(centre), words, size=13, weight="bold", ha="center", va="center_baseline",
-                      color=TURN, path_effects=HALO)
+        return leaf, shot
 
     # the knob out, the cassette in, the knob in again until its fork drops over the bar
     out = plus((cx, face, cz), pull)
-    shot = shown(0, [*kit.put(rest), *kit.put(knob, by=pull, new=True)], REAR_UP, at_end)
+    leaf, shot = shown(0, [*kit.put(rest), *kit.put(knob, by=pull, new=True)], REAR_UP, at_end)
     leaf.arrow([shot.on_page(plus(out, (0, -y, 0))) for y in (2, 15)])
     hover = (0.0, 0.0, 40.0)
-    shot = shown(1, [*kit.put(rest), *kit.put(knob, by=pull), *kit.cassette(by=hover, new=True),
-                     Piece(film_mesh(ins, kit.film(length=16.0)).moved(hover), FILM)], REAR_UP,
-                 corners(cx - 16, cx + 11, face - 9, 33, cz - 8, cz + 40 + 10))
+    _, shot = shown(1, [*kit.put(rest), *kit.put(knob, by=pull), *kit.cassette(by=hover, new=True),
+                        kit.film(kit.film_line(), 16.0, hover)], REAR_UP,
+                    corners(cx - 16, cx + 11, face - 9, 33, cz - 8, cz + 40 + 10))
     leaf.arrow([shot.on_page(plus((cx, 0, cz), hover, share)) for share in (0.75, 0.2)])
     far = shot.on_page(plus((cx, ins.p.film.spindle_y, cz + 6), hover))
     leaf.text(far[0] - 2, far[1] + 3, "long end", size=10, weight="bold", ha="right", path_effects=HALO)
-    shot = shown(2, [*kit.put(rest), *kit.put(knob, by=pull, new=True), *kit.cassette()], REAR_UP, at_end)
+    _, shot = shown(2, [*kit.put(rest), *kit.put(knob, by=pull, new=True), *kit.cassette()], REAR_UP, at_end)
     leaf.arrow([shot.on_page(plus(out, (0, -y, 0))) for y in (17, 5)])
-    turn(shot, plus(out, (0, 5, 0)), m.knob_r + 4, 215, -290)
-    corner = (boxes[2][2] - 37, boxes[2][1] + 3, boxes[2][2] - 3, boxes[2][1] + 33)
-    leaf.window([*kit.cassette(), *kit.put(["rewind_fork"], by=(0, -6, 0), new=True)], View((-0.5, -1.0, 0.35)), corner,
-                focus=corners(cx - 7, cx + 7, L.fork_y[0] - 6, -21, cz - 7, cz + 7))
-    # the film to the take-up and one turn round it, clear of the sprocket's teeth
+    round_axis(leaf, shot, plus(out, (0, 5, 0)), m.knob_r + 4, 215, -290)
+    corner = (boxes[2][2] - 38, boxes[2][1] + 3, boxes[2][2] - 3, boxes[2][1] + 33)
+    leaf.window([*kit.cassette(keep=box(-90, 90, -90, 90, -90, cz)), *kit.put(["rod_E"]),
+                 *kit.put(["rewind_fork"], new=True)], SHAFT_UP, corner,
+                focus=corners(cx - 7, cx + 7, L.fork_y[0] - 6, -8, cz, cz), margin=1.0)
+    # the film through the channel to the idler, its tongue into the take-up's slot, and one turn
     keep, low = box(-90, 90, -17.6, 90, -90, 90), View((0.12, -1.0, 0.5))
-    shot = shown(3, [*kit.cut(rest, keep), *kit.cassette(keep=keep),
-                     Piece(film_mesh(ins, kit.film(turns=1.0, off_teeth=True)), FILM, new=True)], low,
-                 corners(-L.end_outer_x, L.end_outer_x, -17, 4, -1, L.rear_z))
+    line = kit.tongue_line()
+    to_idler = LineString(line).length - 14.0
+    _, shot = shown(3, [*kit.cut(rest, keep), *kit.cassette(keep=keep), kit.film(line, to_idler, new=True)], low,
+                    corners(-L.end_outer_x, L.end_outer_x, -17, 4, -1, L.rear_z))
     leaf.arrow([shot.on_page((x, -18, 0)) for x in (17, -9)])
-    turn(shot, (tx, -18, tz), m.takeup_core_r + 5, 200, 300 * ADVANCE_TURN, "1x")
-    # the sprocket: to its click, and one turn back
-    keep, near = box(-90, 90, -L.pawl_y[1] - 0.2, 90, -90, 90), corners(kx - 16, kx + 5, -26, -24, -1, 24)
-    works = kit.cut(rest, keep)
-    shot = shown(4, works, low, near)
-    shot = shown(5, works, low, near)
-    turn(shot, (kx, -L.pawl_y[1], kz), 6.5, 60, 300, "1x")
+    inside_spool = box(-90, 90, m.takeup_glue_d, 90, -90, 90)
+    _, shot = shown(4, [*kit.cut(rest, inside_spool), kit.film(line, new=True, y0=m.takeup_glue_d)],
+                    View((0.12, -1.0, 0.3)), corners(tx - 11, tx + 17, 0, 0, -2, tz + 12))
+    round_axis(leaf, shot, (tx, 0, tz), m.takeup_core_r + 4.5, -60, 300 * ADVANCE_TURN, "1x")
+    # the sprocket: on to the click, and one turn back
+    (kx, kz), (dx, dz), side = L.capstan_c, L.detent_c, L.gear_side
+    y_cut = side * (L.pawl_y[0] + 0.4)                          # through the pawl and the wheel's notch
+    keep, straight = box(-90, 90, y_cut, 90, -90, 90), View((0.08, -1.0, 0.2))
+    near = corners(dx - 9, kx + 5, y_cut, y_cut, -1, dz + 11)
+    off_teeth = kit.film(kit.film_line(turns=1.0, off_teeth=True))
+    works = [*kit.cut([name for name in rest if name != "detent_wheel"], keep), *kit.cassette(), off_teeth]
+    back = 360.0 * m.roller_gear_teeth / L.detent_teeth         # the wheel turns the other way, this much
+    wheel = kit.assembly.parts["detent_wheel"]
+    for k, turned in enumerate((wheel, wheel.rotate((dx, 0, dz), (dx, 1, dz), -ADVANCE_TURN * back)), 5):
+        leaf, shot = shown(k, [*works, Piece(mesh(turned.intersect(keep)), COLOURS["detent_wheel"])], straight, near)
+        way = -ADVANCE_TURN if k == 5 else ADVANCE_TURN         # winding on turns it against the spools
+        round_axis(leaf, shot, (kx, y_cut, kz), 6.0, 90 - way * 30, way * 290, "" if k == 5 else "1x")
+        if k == 5:
+            x, y = shot.on_page((dx, y_cut, dz + m.detent_disc_r + 1))
+            leaf.click(x, y + 13)
     # the film on its teeth
-    keep = box(-90, 90, -17.6, 90, -90, 90)
-    shot = shown(6, [*kit.cut(rest, keep), *kit.cassette(keep=keep),
-                     Piece(film_mesh(ins, kit.film(turns=1.0)), FILM, new=True)], low,
-                 corners(kx - 14, kx + 7, -18, -16, -1, 24))
-    return leaf
+    leaf, shot = shown(7, [*kit.put(rest), *kit.cassette(), kit.film(kit.film_line(turns=1.0), new=True)],
+                       View((0.5, 0.2, -1.0), up=(1, 0, 0)), corners(kx - 8, kx + 6, -20, 20, 0, 0))
+    turn_over(leaf, below[2] - 13, below[3] - 13, r=6.0)
+    return leaves
+
+
+def hint(leaf: Leaf, at: Box, words: str) -> tuple[float, float]:
+    """A box in the left column with a few words at its right. Returns the
+    middle of the room for a sign at its left."""
+    leaf.panel(at)
+    y = (at[1] + at[3]) / 2
+    leaf.text(at[0] + 36, y, words, size=10, weight="bold", va="center", linespacing=1.35)
+    return at[0] + 18, y
 
 
 def back_page(kit: Kit, n: int) -> Leaf:
     """Into the camera's back, and ready."""
     leaf = Leaf()
     step_number(leaf, n)
-    L, boxes = kit.ins.L, grid(RIGHT, 2, 2)
+    ins, L, m, boxes = kit.ins, kit.ins.L, kit.ins.p.mech, grid(RIGHT, 2, 2)
     insert, caps = kit.without("cap_cassette", "cap_takeup"), ["cap_cassette", "cap_takeup"]
-    film = [*kit.cassette(), Piece(film_mesh(kit.ins, kit.film(turns=1.0)), FILM)]
-    lift = (0.0, 0.0, 52.0)
-    opened = kit.back(110)
+    film = [*kit.cassette(), kit.film(kit.film_line(turns=1.0))]
 
     def shown(k: int, pieces: list[Piece]) -> Shot:
         """The k-th picture."""
@@ -857,6 +937,7 @@ def back_page(kit: Kit, n: int) -> Leaf:
         small_number(leaf, boxes[k], k + 1)
         return shot
 
+    lift, opened = (0.0, 0.0, 52.0), kit.back(110)
     held = [Piece(piece.mesh.moved(lift), piece.colour, True, piece.metal) for piece in (*kit.put(insert), *film)]
     shot = shown(0, [*opened, *held])
     leaf.arrow([shot.on_page((0, 0, z)) for z in (48, 8)])
@@ -864,7 +945,32 @@ def back_page(kit: Kit, n: int) -> Leaf:
     for x, _ in (L.takeup_c, L.cassette_c):
         leaf.arrow([shot.on_page((x, 0, L.rear_z + z)) for z in (24, 2)])
     shot = shown(2, [*kit.back(62), *kit.put([*insert, *caps]), *film])
+    (hy, hz), side = ins.hinge_axis, ins.p.shell.hinge_side
+    swing = np.radians(np.linspace(58, 20, 20))                     # of the door's far edge, on its way down
+    leaf.arrow([shot.on_page((0, hy - side * 84 * math.cos(a), hz + 84 * math.sin(a))) for a in swing.tolist()])
     shot = shown(3, [*kit.back(0), *kit.put([*insert, *caps])])
+    (tx, tz), face = L.takeup_c, L.knob_y0 - m.knob_t - m.knob_neck_t
+    round_axis(leaf, shot, (tx, face, tz), m.knob_r + 5, 130, 290 * ADVANCE_TURN)
+    _, clicks, _ = L.loading
+    x, y = shot.on_page((tx, face, tz))
+    leaf.click(x + 24, y - 15, f"{clicks}x click")
+    # what else to know
+    rows = grid((EDGE, 12, EDGE + COLUMN, H - 36), 1, 4)
+    x, y = hint(leaf, rows[0], "Before the first film:\nblack tape over the\nslot for the gear\nin the camera's back")
+    leaf.area(rectangle(x - 13, y - 8, x + 13, y + 8), BACK, INK, 0.8, z=4)
+    leaf.area(rectangle(x - 3, y - 6, x + 3, y + 6), "white", INK, 0.6, z=4.1)
+    leaf.area(affinity.rotate(rectangle(x - 10, y - 4.5, x + 9, y + 4.5), 12), INK, "white", 0.8, z=4.2)
+    x, y = hint(leaf, rows[1], "Camera on\nmultiple exposure")
+    frame = rectangle(x - 12, y - 8, x + 5, y + 3)
+    for k, colour in enumerate((PANEL, COLOURS["pano_rail"])):              # two pictures, one half over the other
+        leaf.area(affinity.translate(frame, 7 * k, 5 * k), colour, INK, 1.4, z=4 + k / 10)
+    x, y = hint(leaf, rows[2], "From then on:\none click,\none picture")
+    leaf.click(x, y, "1x click")
+    x, y = hint(leaf, rows[3], "Film full: rewind until\nit turns freely, then\ndoor open, cap off,\n"
+                               "knob out, cassette out")
+    knob = leaf.picture(kit.put(["knob_rewind"]), View((0.0, -1.0, 0.12)), (x - 12, y - 12, x + 12, y + 12), PANEL,
+                        margin=4.0)
+    round_axis(leaf, knob, (L.cassette_c[0], face, L.cassette_c[1]), m.knob_r + 2.6, 215, -290 * ADVANCE_TURN)
     return leaf
 
 
@@ -878,7 +984,7 @@ def main() -> None:
     for n, step, there in kit.assembly.numbered():
         leaves += step_pages(kit, n, step, there, turned=up and not step.lens_up)
         up = step.lens_up
-    leaves += [felt_page(kit, n + 1), film_page(kit, n + 2), back_page(kit, n + 3)]
+    leaves += [felt_page(kit, n + 1), *film_pages(kit, n + 2), back_page(kit, n + 3)]
     for number, leaf in enumerate(leaves[1:], 2):
         leaf.progress(number / len(leaves), number)
     print(f"{len(leaves)} pages, {sum(len(leaf.shots) for leaf in leaves)} pictures")

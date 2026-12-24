@@ -446,6 +446,21 @@ def test_hinge_side_stays_inside_the_hinge_line():
     assert L.end_y1(-1) <= L.hinge_line_y < L.end_y1(+1) <= P.shell.hinge_end_y - P.mech.clearance
 
 
+def test_flanges_lie_flush_with_the_side_wall():
+    """Above the frame's walls the flanges end exactly where the -Y side wall
+    does. A step of a few hundredths between them would be a sliver in the
+    body, and stray short lines in every drawing."""
+    ins = Insert(P)
+    low = P.shell.frame_end_top_z + P.mech.stop_gap
+    wall = ins.side_wall_band(P.mech.wall_z0, L.rear_z)
+    flanges = [ins.end_plate_sections(side)["flange"] for side in (-1, 1)]
+    for k in range(1, 100):
+        z = low + (L.rear_z - low) * k / 100
+        level = LineString([(-60, z), (60, z)])
+        edges = [part.intersection(level).bounds[0] for part in (wall, *flanges)]
+        assert max(edges) - min(edges) < 1e-6, z
+
+
 def test_leader_slot_takes_a_tongue():
     """The take-up leader slot is within the ISO 1019 slot widths and takes
     the tongue at least 8 mm deep and at least a full tongue wide."""

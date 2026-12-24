@@ -1,7 +1,7 @@
 # Saburo: measured E220 shell / cover data (2026-11-25, Mark)
 
 Coordinates: X along 35 mm film (across the A/B rails), Y along the A/B rails,
-Z rearward from the film plane (top of inner rails A = Z 0).
+Z rearward from the film plane (top of inner rails A = Z 0). All in mm.
 
 | Item | Value (mm) | Method |
 |---|---|---|
@@ -16,7 +16,7 @@ Z rearward from the film plane (top of inner rails A = Z 0).
 | Closed-cover space, dark slide to cover floor (centre) (F) | 41.4 | crushed foil |
 | -> Cover floor centre, behind film plane | 38.15 | F - G |
 | Cover floor next to high walls, behind film plane | 41.3 (hinge) / 41.45 (far) | +3.1 / +3.3 (D4/D5 vs D1) |
-| Cover floor near open X ends, behind film plane | 36.05 | -2.1 (D2/D3 vs D1) |
+| Edge of the door's end lips, behind film plane (first taken for the floor there) | 36.05 | -2.1 (D2/D3 vs D1) |
 | Cover floor below high-wall rim (centre) | 30.3 | E1 32.3 - 2.0 rule |
 | -> High-wall rim, behind film plane | 7.85 | 38.15 - 30.3 |
 | Inside width between high walls at rim (Y) | 61.0 | caliper inside jaws |
@@ -38,7 +38,7 @@ Notes
   riding on the B rails.
 
 Still open: insert locating/locking features, insert seating/locking features, camera wind shaft and F-release
-positions, 35 mm cassette spindle end.
+positions.
 
 Cover end profile (tracing, 2026-11-25)
 * Digitised from photo of pencil tracing (out/../measure/cover_profile.png).
@@ -212,3 +212,41 @@ Door's open ends and the dark slide (photo and Mark, 2026-12-03)
   near the ends (the metal parts seen inside at one end), and past the back's
   ends the dark-slide handle stays below 4.5 mm behind rail A
   (`Shell.dark_slide_top_z`).
+
+Door's open end, looking along the back (photo, 2026-12-23)
+* Scaled by what is known (door 74.4 long, rails A and B, the walls above); each
+  reading +-0.3, taken at the near end (x = -37.2).
+* The edge of the end lip at the door's floor: z = 36.85 to 36.9, where the
+  caliper gave 36.05 (table above). Right behind it the floor is as deep as in
+  the middle. The model keeps the caliper's value for what must stay clear and
+  takes the edge up to 0.85 further out where light must not get past
+  (`Shell.cover_lip_out`).
+* The lip's edge at the sides, y at the latches' side and at the hinge's:
+  -30.75 and 32.9 at z = 14.5; -30.3 and 32.1 at 18.6; -29.3 and 31.1 at 23.4;
+  -28.6 and 30.2 at 25.5; -27.3 and 29.1 at 30.0; -26.0 and 28.1 at 32.8;
+  -25.6 and 27.8 at 34.2. The pencil tracing (`data/cover_inner.csv`) runs
+  0.84 inside that all round.
+* The hinge's pin: y = 36.3, z = 8.4. Inside the door, on that side, there is
+  only a thin strip along its whole length, at y = 31.8, z = 14.8 to 16.4.
+
+Door's leaf springs (photos and video, 2026-12-23)
+* On the door's floor, near each open end, lies one bowed strip across the
+  door: |x| = 28.4 to 34.3, feet at about y = -22 and 22, the flat top of the
+  bow in the middle, at z = 35.8 with the door shut on nothing (+-0.3).
+* Their force is not measured. For steel strips of that size it comes to about
+  4 to 16 N per mm.
+
+Frame, outside its end walls (photos, 2026-12-23)
+* At the gear's end a small post: x = -43 to -44, y = 24 to 25.6, about 5 high.
+* At the dark-slide handle's end a leaf spring: x about 41, y = -21 to 27, 1 to
+  2 high.
+* Both heights are guesses from the photos, and neither is in the model yet.
+
+35 mm cassette (2026-12-24)
+* Source for the model: ISO 1007:1979, millimetre columns only. It gives the
+  largest and the smallest size of the cassette over its end caps, its length
+  on both sides of the film's middle, the long spool end, the hole and the bar
+  in the flat end, and the lip (`Film` in `saburo.py`).
+* One real cassette, Agfacolor XRG 200 (Mark, caliper): long spool end 11.0
+  across; drum 24.4; the lip stays inside the square round the drum; 28 across
+  the diagonal, over drum and lip. All of that agrees with the standard.

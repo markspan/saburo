@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""What ``python drawings.py`` works out before it draws: the parameter
-sheets' layout, where a parameter acts and where its tag goes. The script
-itself takes minutes, so these are checked here on their own."""
+"""What ``python drawings.py`` works out before it draws: which positions it
+measures, the parameter sheets' layout, where a parameter acts and where its
+tag goes. The script itself takes minutes, so these are checked here on their
+own."""
 import dataclasses
 import itertools
 import math
@@ -9,8 +10,30 @@ import math
 import cadquery as cq
 import pytest
 
-from drawings import PARAM_SHEET_ROWS, free_spot, parameter_sheets, part_builder
+from drawings import (
+    ISO,
+    MARGIN,
+    ORD_APART,
+    ORD_MAX,
+    PAGE_H,
+    PAGE_W,
+    PARAM_SHEET_ROWS,
+    VIEWS,
+    Meta,
+    Sheet,
+    draw_part,
+    draw_tags,
+    free_spot,
+    mm,
+    parameter_sheets,
+    part_builder,
+    project,
+    project_together,
+    stations,
+    view_axes,
+)
 from saburo import (
+    Effect,
     Insert,
     Layout,
     Params,
@@ -27,6 +50,84 @@ from saburo import (
 P = Params()
 L = Layout(P)
 DOCS = parameter_docs(P)
+
+
+def test_nothing_is_measured_twice():
+    """Each of the three axes gets its sizes and positions in one view only."""
+    measured = [tuple(map(abs, axis)) for view in VIEWS
+                for axis, gives in zip(view_axes(view.eye, view.right), view.measured, strict=True) if gives]
+    assert sorted(measured) == [(0, 0, 1), (0, 1, 0), (1, 0, 0)]
+
+
+def test_only_a_few_positions_are_measured():
+    """A stair of nine steps, the higher the wider: the ``ORD_MAX`` widest
+    treads that are not next to an end of the part. The floor of a small
+    notch does not count."""
+    treads, x, block = [1, 2, 3, 4, 5, 6, 7, 8, 9], 0.0, None
+    for k, wide in enumerate(treads):
+        step = box(x, 46.0, 0, 10, 2.0 * k, 2.0 * k + 2.0)
+        x, block = x + wide, step if block is None else block.union(step)
+    heights = stations(block.val(), (0, 0, 1))
+    assert heights == [10.0, 12.0, 14.0, 16.0]
+    assert len(heights) == ORD_MAX and min(heights) > ORD_APART * 18 and max(heights) < (1 - ORD_APART) * 18
+    assert stations(box(0, 40, 0, 40, 0, 10).cut(box(0, 2, 0, 2, 5, 11)).val(), (0, 0, 1)) == []
+
+
+def test_measurements_have_no_idle_digits():
+    """One digit after the point, and none where it is a zero."""
+    assert [mm(v) for v in (5.0, 24.44, 0.96, 120.0)] == ["5", "24.4", "1", "120"]
+
+
+def test_round_faces_have_no_lines_between_their_facets():
+    """A prism of 48 sides shows its outline and its ends, as a cylinder
+    does; one of 8 sides is meant to have edges, and shows them."""
+    def drawn(sides: int) -> tuple[int, float]:
+        """How many visible lines run along the prism seen from the side, and
+        how wide it is drawn."""
+        prism = cq.Workplane("XY").polygon(sides, 20).extrude(30).val()
+        lines, _ = project(prism, (1, 0, 0), (0, 1, 0))
+        along = [line for line in lines if max(q[1] for q in line) - min(q[1] for q in line) > 29]
+        ends = [q[0] for line in lines for q in line]
+        return len(along), max(ends) - min(ends)
+
+    assert drawn(48) == (2, pytest.approx(20, abs=0.05))
+    assert drawn(8)[0] > 3
+
+
+@pytest.mark.parametrize("size", [9.3, 46.0, 93.0])
+def test_labels_stay_on_the_sheet(size, monkeypatch):
+    """A part that only just fits at its scale (10:1, 2:1, 1:1): everything
+    written round its views is inside the frame, and nothing touches the
+    views' titles."""
+    drawn: list[Sheet] = []
+    monkeypatch.setattr(Sheet, "save", lambda sheet, pdf, own: drawn.append(sheet))
+    step = box(0, 0.6, 0, 0.5, 0, 0.5).union(box(0, 0.2, 0, 0.5, 0, 1)).val().scale(size)
+    draw_part("step", cq.Workplane(obj=step), Meta("Step"), 1, 1, None, [], "", {})
+    [sheet] = drawn
+    page, to_mm = sheet.fig.canvas.get_renderer(), sheet.ax.transData.inverted()
+    boxes = {text: text.get_window_extent(page).transformed(to_mm) for text in sheet.ax.texts if text.get_text()}
+    for text, at in boxes.items():
+        assert MARGIN < at.x0 and at.x1 < PAGE_W - MARGIN and MARGIN < at.y0 and at.y1 < PAGE_H - MARGIN, text
+    titles = [text for text in boxes if text.get_text() in {view.name for view in (*VIEWS, ISO)}]
+    assert len(titles) == 4
+    assert not [(a, b) for a in titles for b in boxes if a is not b and boxes[a].overlaps(boxes[b])]
+
+
+def test_a_part_hides_what_lies_behind_it():
+    """Seen from -Y: a small block right behind a big one cannot be seen, one
+    that sticks out above it shows only there. On its own each shows whole."""
+    def heights(lines: list) -> tuple[float, float]:
+        """The lowest and the highest place that a part's lines reach."""
+        up = [q[1] for line in lines for q in line]
+        return min(up), max(up)
+
+    front = box(0, 20, 0, 1, 0, 10).val()
+    hidden, higher = box(5, 15, 3, 4, 2, 8).val(), box(5, 15, 3, 4, 2, 14).val()
+    lens = (0, -1, 0), (1, 0, 0)
+    seen = project_together([front, hidden, higher], *lens)
+    assert heights(seen[0]) == pytest.approx((0, 10)) and seen[1] == []
+    assert heights(seen[2]) == pytest.approx((10, 14))
+    assert heights(project(higher, *lens)[0]) == pytest.approx((2, 14))
 
 
 def section(title: str, n: int) -> list:
@@ -120,3 +221,13 @@ def test_tags_keep_clear_of_the_bore_labels():
     for bx0, by0, bx1, by1 in (label, tag):
         assert x1 <= bx0 or bx1 <= x0 or y1 <= by0 or by1 <= y0
     assert (x1 - x0, y1 - y0) == pytest.approx((3.0, 2.6))
+
+
+def test_what_acts_all_over_a_part_gets_no_tag():
+    """On a 40 x 20 x 10 block: a parameter that changes all of it is only
+    listed, one that acts at a corner or moves one end is tagged, in order."""
+    everywhere, corner, end = (Effect("regions", ((centre, reach),), size) for centre, reach, size in (
+        ((20, 10, 5), (0, 0, 0, 40, 20, 10), 9.0), ((38, 18, 8), (36, 16, 6, 40, 20, 10), 5.0),
+        ((40, 10, 5), (40, 0, 0, 40.1, 20, 10), 1.0)))
+    views = [(lambda q: q, (-100, -100, 100, 100))] * len(VIEWS)
+    assert draw_tags(Sheet(), [everywhere, corner, end], views, [400, 800, 200], []) == ["", "P1", "P2"]

@@ -19,11 +19,11 @@ Each sheet contains
   position relative to the part datum;
 * gear data for gear-carrying parts;
 * the ``TAGS_MAX`` parameters of saburo.py that change the part most, by
-  name and value, each tagged P1, P2, ... in the view that shows best where
-  it acts. Both are found, not written down: every parameter that the part
-  reads while it is built is nudged in turn, and the part rebuilt and
-  compared with the original (``parameter_effect``). All the others are on
-  the last sheets;
+  name and value. Those that act at one place are tagged P1, P2, ... in the
+  view that shows it best. Both are found, not written down: every parameter
+  that the part reads while it is built is nudged in turn, and the part
+  rebuilt and compared with the original (``parameter_effect``). All the
+  others are on the last sheets;
 * an isometric view (not to scale) and a title block.
 
 After the parts comes a sheet with what is cut to length: the steel rods
@@ -106,7 +106,8 @@ PARAM_SHEET_ROWS = int((PARAM_SHEET_TOP - (MARGIN + TITLE_H + 8) - 12) / PARAM_S
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 TAG_CHAR_W, TAG_LINE_H = 1.05, 2.0     # a character's width and a line's height in tags and bore labels, mm
 TITLE_CHAR_W = 1.7                     # a character's width in the title of a view, mm
-TAGS_MAX = 12                          # parameters on a part's sheet: those that change the part most
+TAGS_MAX = 8                           # parameters on a part's sheet: those that change the part most
+TAG_SPREAD = 0.4                       # ... no tag for one that acts on more than this share of what a view shows
 SCALES = [(10, 1), (5, 1), (4, 1), (2, 1), (1, 1), (1, 2), (1, 5)]   # largest that fits wins
 LW_VIS, LW_HID, LW_THIN = 0.5, 0.25, 0.2   # points (approx. 0.18-0.35 mm)
 FACET_DEG = 15.0                       # flat faces that meet at less than this are facets of a round one: no line
@@ -116,6 +117,10 @@ ORD_APART = 0.05                       # ... at least this share of that size ap
 ORD_MIN_AREA = 0.03                    # ... of faces with at least this share of the part's own size, seen that way
 ORD_GAP = 3.0                          # their labels at least this far apart on the page, mm
 ORD_ROW, ORD_TEXT = 2.5, 2.3           # an ordinate's jog starts this far off the view, its label this much further, mm
+ORD_LABEL = 6.0                        # ... and a label that is written upwards is this long
+TITLE_GAP = 1.5                        # a view's title stands this far above the view, or above its ordinates, mm
+ROOM_ABOVE = ORD_ROW + ORD_TEXT + ORD_LABEL + TITLE_GAP + 3.5   # kept free above a view: its ordinates and title, mm
+ROOM_BELOW = 10.0                      # ... and below it: its overall size
 HARDWARE = "hardware"                  # the sheet with the steel rods and the felt, and its file
 HARDWARE_SCALE = 2                     # ... drawn this many times their size
 
@@ -313,7 +318,10 @@ def part_meta(p: Params) -> dict[str, Meta]:
 # --------------------------------------------------------------------------- #
 
 
-def _discretise(compound) -> list[list[tuple[float, float]]]:
+Lines = list[list[tuple[float, float]]]     # polylines in a view: across and up, mm
+
+
+def _discretise(compound) -> Lines:
     """Polylines (2D, view plane) of every edge in an HLR result compound,
     sampled to 5 µm deflection. Degenerate edges are skipped."""
     out = []
@@ -354,19 +362,33 @@ def without_facets(shape: cq.Shape, view_dir) -> cq.Shape:
     return out
 
 
-def project(shape: cq.Shape, view_dir, x_dir) -> tuple[list, list]:
-    """Visible and hidden 2D polylines of ``shape`` seen from ``view_dir``,
-    without those between the facets of round faces."""
-    ax = gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*view_dir), gp_Dir(*x_dir))
+def hidden_lines(shapes: list[cq.Shape], view_dir, x_dir) -> tuple[HLRBRep_HLRToShape, list[cq.Shape]]:
+    """OCCT's hidden-line removal for ``shapes`` together, seen from
+    ``view_dir`` with ``x_dir`` to the right, and the copies of the shapes
+    by which it knows them: those of ``without_facets``."""
+    copies = [without_facets(shape, view_dir) for shape in shapes]
     algo = HLRBRep_Algo()
-    algo.Add(without_facets(shape, view_dir).wrapped)
-    algo.Projector(HLRAlgo_Projector(ax))
+    for shape in copies:
+        algo.Add(shape.wrapped)
+    algo.Projector(HLRAlgo_Projector(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*view_dir), gp_Dir(*x_dir))))
     algo.Update()
     algo.Hide()
-    h = HLRBRep_HLRToShape(algo)
-    vis = _discretise(h.VCompound()) + _discretise(h.OutLineVCompound())
-    hid = _discretise(h.HCompound()) + _discretise(h.OutLineHCompound())
-    return vis, hid
+    return HLRBRep_HLRToShape(algo), copies
+
+
+def project(shape: cq.Shape, view_dir, x_dir) -> tuple[Lines, Lines]:
+    """Visible and hidden 2D polylines of ``shape`` seen from ``view_dir``,
+    without those between the facets of round faces."""
+    h, _ = hidden_lines([shape], view_dir, x_dir)
+    return (_discretise(h.VCompound()) + _discretise(h.OutLineVCompound()),
+            _discretise(h.HCompound()) + _discretise(h.OutLineHCompound()))
+
+
+def project_together(shapes: list[cq.Shape], view_dir, x_dir) -> list[Lines]:
+    """For each of ``shapes`` the 2D polylines that can be seen from
+    ``view_dir`` when they all stand there: a part hides what lies behind it."""
+    h, copies = hidden_lines(shapes, view_dir, x_dir)
+    return [_discretise(h.VCompound(copy.wrapped)) + _discretise(h.OutLineVCompound(copy.wrapped)) for copy in copies]
 
 
 def to_view(p3, view_dir, x_dir) -> tuple[float, float]:
@@ -559,7 +581,7 @@ class Sheet:
         for x, xl, v in zip(xs, labels, values, strict=True):
             self.line([(x, y_obj), (x, y_row), (xl, y_row + 1.6), (xl, y_row + 2.0)], lw=LW_THIN, color="0.25")
             self.text(xl, y_row + ORD_TEXT, mm(v), size=TXT - 0.5, ha="center", va="bottom", rot=90)
-        return y_row + ORD_TEXT + 6.0
+        return y_row + ORD_TEXT + ORD_LABEL
 
     def ordinates_v(self, ys: list[float], values: list[float], x_obj: float, x_row: float) -> None:
         """Ordinate dimensions along page y to the right of a view."""
@@ -623,22 +645,22 @@ def sheet_ranges(numbers: list[int]) -> str:
     return ", ".join(out)
 
 
-def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], n_all: int,
+def draw_param_list(sh: Sheet, x: float, y_top: float, params: list[ParamDoc], tags: list[str], n_all: int,
                     param_sheets: str) -> None:
-    """List ``params``, those that change the part most, as P1, P2, ... with
-    their values, in two columns under ``y_top`` in the right-hand column.
+    """List ``params``, those that change the part most, with their ``tags``
+    and values, in two columns under ``y_top`` in the right-hand column.
     All ``n_all`` that the part reads are on the sheets ``param_sheets``."""
     sh.text(x, y_top, "What shapes it most (parameters in saburo.py)", weight="bold")
     y_top -= 3.4
-    sh.text(x, y_top, f"Tagged where they act; P1 changes the part most  ·  mm unless marked  ·  "
+    sh.text(x, y_top, "The strongest first. Tagged where they act, no tag: all over the part  ·  mm unless marked  ·  "
             f"all {n_all}: sheets {param_sheets}", size=TXT - 2.4, color="0.35")
     per_col, col_w = math.ceil(len(params) / 2), TABLE_W / 2
     if y_top - 2.0 - per_col * PARAM_ROW_H < MARGIN:
         raise ValueError("the right-hand column is too full for the list of parameters")
-    for i, d in enumerate(params):
+    for i, (d, tag) in enumerate(zip(params, tags, strict=True)):
         col, row = divmod(i, per_col)
         xx, yy = x + col * col_w, y_top - 2.0 - (row + 1) * PARAM_ROW_H
-        sh.text(xx + 0.6, yy + 0.9, f"P{i + 1}", size=TXT - 1.8, weight="bold", color=TAG_COLOUR)
+        sh.text(xx + 0.6, yy + 0.9, tag, size=TXT - 1.8, weight="bold", color=TAG_COLOUR)
         sh.text(xx + 6.6, yy + 0.9, d.name, size=TXT - 1.8)
         sh.text(xx + col_w - 2.5, yy + 0.9, value_text(d), size=TXT - 1.8, ha="right")
         sh.line([(xx, yy), (xx + col_w - 1.5, yy)], lw=LW_THIN * 0.6, color="0.65")
@@ -670,14 +692,16 @@ def draw_title_block(sh: Sheet, x1: float, title: str, file_label: str, scale_la
     cell(3, lo, "License", "GPL-3.0-or-later", size=TXT - 0.5)
 
 
-def best_view(bbox: tuple[float, ...], part_areas: list[float]) -> int:
-    """Index (into VIEWS) of the view to tag a region in.
+def best_view(bbox: tuple[float, ...], part_areas: list[float]) -> int | None:
+    """Index (into VIEWS) of the view to tag a region in, None if it is all
+    over the part.
 
     A region thinner than 0.5 mm is a face that moved: it is shown edge-on,
     so the view says where along the part it sits, in the larger of the two
     views that have the thin axis in their plane (``part_areas``: the part's
     projected area per view). Any other region goes to the view that shows
-    its bounding box largest.
+    its bounding box largest, out of those where that is at most
+    ``TAG_SPREAD`` of the part.
     """
     dims = [bbox[k + 3] - bbox[k] for k in range(3)]
     thin = min(range(3), key=lambda k: dims[k])
@@ -690,7 +714,7 @@ def best_view(bbox: tuple[float, ...], part_areas: list[float]) -> int:
         pts = [to_view(c, VIEWS[i].eye, VIEWS[i].right) for c in corners]
         return (max(q[0] for q in pts) - min(q[0] for q in pts)) * (max(q[1] for q in pts) - min(q[1] for q in pts))
 
-    return max(range(len(VIEWS)), key=area)
+    return max((i for i in range(len(VIEWS)) if area(i) <= TAG_SPREAD * part_areas[i]), key=area, default=None)
 
 
 def free_spot(ax: float, ay: float, w: float, h: float, taken: list[tuple], cell: tuple) -> tuple:
@@ -710,27 +734,32 @@ def free_spot(ax: float, ay: float, w: float, h: float, taken: list[tuple], cell
 
 
 def draw_tags(sh: Sheet, effects: list[Effect], views: list[tuple], part_areas: list[float],
-              labels: list[tuple]) -> None:
-    """Green tags P1, P2, ..., one for each of ``effects``: a dot where the
-    parameter acts most (its first region), a leader and the tag, placed in
-    the view that shows the region best (``views``: per VIEWS entry, its page
-    mapping and cell box; ``part_areas``: the part's projected area per
-    view) and clear of the other tags and of ``labels``, page boxes (x0, y0,
-    x1, y1) that are written on already."""
-    taken = list(labels)
-    for n, effect in enumerate(effects, 1):
-        tag, (centre, bbox) = f"P{n}", effect.regions[0]
+              labels: list[tuple]) -> list[str]:
+    """Green tags P1, P2, ..., one for each of ``effects`` that acts at one
+    place: a dot where it acts most (its first region), a leader and the
+    tag, placed in the view that shows the region best (``views``: per VIEWS
+    entry, its page mapping and cell box; ``part_areas``: the part's
+    projected area per view) and clear of the other tags and of ``labels``,
+    page boxes (x0, y0, x1, y1) that are written on already. Returns the tag
+    of each effect, "" for one that acts all over the part."""
+    taken, tags = list(labels), []
+    for effect in effects:
+        centre, bbox = effect.regions[0]
         i = best_view(bbox, part_areas)
+        tags.append("" if i is None else f"P{sum(map(bool, tags)) + 1}")
+        if i is None:
+            continue
         P, cell = views[i]
         ax, ay = P(to_view(centre, VIEWS[i].eye, VIEWS[i].right))
-        box = free_spot(ax, ay, TAG_CHAR_W * len(tag) + 1.0, 2.6, taken, cell)
+        box = free_spot(ax, ay, TAG_CHAR_W * len(tags[-1]) + 1.0, 2.6, taken, cell)
         taken.append(box)
         bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
         sh.line([(ax, ay), (bx, by)], lw=LW_THIN, color=TAG_COLOUR)
         sh.ax.plot([ax], [ay], marker="o", ms=1.4, color=TAG_COLOUR, zorder=5)
-        sh.ax.text(bx, by, tag, fontsize=TXT - 2, ha="center", va="center", color=TAG_COLOUR,
+        sh.ax.text(bx, by, tags[-1], fontsize=TXT - 2, ha="center", va="center", color=TAG_COLOUR,
                    weight="bold", family=["DejaVu Sans"],
                    bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": TAG_COLOUR, "lw": 0.3}, zorder=6)
+    return tags
 
 
 def placer(cx: float, cy: float, mx: float, my: float, scale: float):
@@ -744,13 +773,14 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     """Draw one part's sheet and save it (own PDF plus combined set).
 
     Sheet layout: the drawing area (left) is split 2 x 2. Three orthographic
-    views fill three cells, all at one scale, with the datum (red circle),
+    views fill three cells, all at one scale, each with room for its title
+    and measurements (``ROOM_ABOVE``, ``ROOM_BELOW``), with the datum (red circle),
     the tags of the bores and bosses seen end-on, and the measurements along
     the axes each view is there for (``SheetView.measured``);
     the isometric fills the fourth cell, scaled to fit. The right-hand column
     holds the part table, gear data, the bore/boss table, the notes and those
-    of the part's parameters (``params``) that change it most, tagged in the
-    views where ``effects`` says they act (all of them are on the sheets
+    of the part's parameters (``params``) that change it most, tagged where
+    ``effects`` says they act (all of them are on the sheets
     ``param_sheets``); the title block runs along the bottom of the drawing
     area.
     """
@@ -768,7 +798,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
 
     area_w = PAGE_W - 2 * MARGIN - TABLE_W - 4
     area_h = PAGE_H - 2 * MARGIN - TITLE_H - 4
-    cell_w, cell_h = area_w / 2 - 22, area_h / 2 - 22
+    cell_w, cell_h = area_w / 2 - 22, area_h / 2 - ROOM_ABOVE - ROOM_BELOW
     num, den = choose_scale([(e[1] - e[0], e[3] - e[2]) for *_, e in projs], cell_w, cell_h)
     s = num / den
 
@@ -776,11 +806,15 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
     cells = [(0, 1), (0, 0), (1, 1)]     # (col, row) for the three views; iso in (1, 0)
     x_area0, y_area0 = MARGIN + 2, MARGIN + TITLE_H + 2
+
+    def middle(col: int, row: int) -> tuple[float, float]:
+        """The page point that the middle of the view in this cell lands on."""
+        return x_area0 + (col + 0.5) * area_w / 2 + 8, y_area0 + row * area_h / 2 + ROOM_BELOW + cell_h / 2
+
     view_maps = []                       # per view: page mapping and cell box, for the tags
     labels: list[tuple] = []             # page boxes of the bores' and bosses' labels: the tags keep clear
     for (view, vis, hid, ext), (col, row) in zip(projs, cells, strict=True):
-        P = placer(x_area0 + (col + 0.5) * area_w / 2 + 8, y_area0 + (row + 0.5) * area_h / 2 + 4,
-                   (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2, s)
+        P = placer(*middle(col, row), (ext[0] + ext[1]) / 2, (ext[2] + ext[3]) / 2, s)
         view_maps.append((P, (x_area0 + col * area_w / 2, y_area0 + row * area_h / 2,
                               x_area0 + (col + 1) * area_w / 2, y_area0 + (row + 1) * area_h / 2)))
         for pl in hid:
@@ -802,7 +836,7 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
             vs = stations(shape, ax_v)
             sh.ordinates_v([P((0, v))[1] for v in vs], [abs(v - dv) for v in vs], x1 + 0.8, x1 + ORD_ROW)
             x_end += ORD_TEXT
-        sh.text((x0 + x1) / 2, y_top + 1.5, view.name, ha="center", weight="bold")
+        sh.text((x0 + x1) / 2, y_top + TITLE_GAP, view.name, ha="center", weight="bold")
         half = TITLE_CHAR_W * len(view.name) / 2
         labels.append(((x0 + x1) / 2 - half, y_top + 1.0, (x0 + x1) / 2 + half, y_top + 5.0))
         # tag the cylindrical features seen end-on in this view (their sizes are
@@ -839,12 +873,11 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     xs, ys = [q[0] for q in pts], [q[1] for q in pts]
     w, h = max(xs) - min(xs), max(ys) - min(ys)
     si = min(cell_w / max(w, 1e-6), cell_h / max(h, 1e-6)) * 0.9
-    cx = x_area0 + 1.5 * area_w / 2 + 8
-    cy = y_area0 + 0.5 * area_h / 2 + 4
+    cx, cy = middle(1, 0)
     mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
     for pl in ivis:
         sh.line([(cx + (q[0] - mx) * si, cy + (q[1] - my) * si) for q in pl], lw=LW_VIS * 0.8)
-    sh.text(cx, cy - cell_h / 2 - 8, ISO.name, ha="center", weight="bold")
+    sh.text(cx, cy + h * si / 2 + ORD_ROW + TITLE_GAP, ISO.name, ha="center", weight="bold")
 
     # right-hand column: tables
     tx = PAGE_W - MARGIN - TABLE_W
@@ -880,17 +913,17 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
 
     most = sorted((d for d in params if effects[d.name].kind == "regions"), key=lambda d: -effects[d.name].size)
     most = most[:TAGS_MAX]
-    draw_tags(sh, [effects[d.name] for d in most], view_maps,
-              [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs], labels)
-    draw_param_list(sh, tx, y - 6, most, len(params), param_sheets)
+    tags = draw_tags(sh, [effects[d.name] for d in most], view_maps,
+                     [(e[1] - e[0]) * (e[3] - e[2]) for *_, e in projs], labels)
+    draw_param_list(sh, tx, y - 6, most, tags, len(params), param_sheets)
 
     draw_title_block(sh, tx - 2, meta.title, f"{name}.stl  ·  saburo.py  ·  Saburō v2 (三郎)",
                      f"{num}:{den}  (on A3)", sheet_no, n_sheets)
     tb_x0, tb_y1 = MARGIN, MARGIN + TITLE_H
     sh.text(tb_x0 + 1.5, tb_y1 + 2.5,
-            "Views are named by the side they are seen from (assembly axes: X film path, Y across film, Z to the rear). "
-            "Hidden edges dashed. Positions above and right of a view are from the datum (red ○). Only the main "
-            "measurements are given: take any other from the STEP file.",
+            "Views are named by the side they are seen from (assembly axes: X film path, Y across film, "
+            "Z to the rear). Hidden edges dashed. Positions above and right of a view are from the datum (red ○). "
+            "Only the main measurements are given: take any other from the STEP file.",
             size=TXT - 1.8, color="0.3")
     sh.save(pdf, OUT / f"{name}.pdf")
 
