@@ -243,7 +243,7 @@ the model, so its output can never disagree with it.
 | `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembled.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~2 min |
 | `python -m pytest tests` | nothing: checks the numbers, single parts, the steps of the manuals and how the drawings and pictures are made | ~3 min |
 | `python render.py` | `out/preview_*.png` | ~40 s |
-| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (466 builds) on all cores | ~16 min on 4 cores |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (466 builds) on all cores | 16 to 19 min on 4 cores |
 | `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~2 min |
 | `python build_manual.py` | `manual/saburo_build_manual.pdf`; takes its 78 pictures on all cores. `python build_manual.py 60` makes a quick draft | ~5 min on 4 cores |
 
