@@ -15,7 +15,6 @@ from saburo import (
     Layout,
     Params,
     box,
-    cyl_y,
     on_bed,
     print_overhangs,
     v_triangle,
@@ -45,7 +44,7 @@ def test_necks_stay_outside_the_door():
         behind_rim = KNOBS[which].intersect(box(x - 20, x + 20, L.knob_y0, L.knob_rim_y + 0.01, z - 20, z + 20))
         bb = behind_rim.val().BoundingBox()
         assert max(bb.xlen, bb.zlen) == pytest.approx(2 * L.boss_r, abs=1e-3)
-    assert L.spool_x - L.boss_r > P.shell.cover_end_x
+        assert abs(x) - L.boss_r > P.shell.cover_end_x
 
 
 def test_the_advance_turns_both_spools_the_same_way():
@@ -71,21 +70,14 @@ def test_arrow_points_the_way_the_knob_winds(which):
     assert (left < right) == (turn > 0)
 
 
-def test_rewind_shaft_bottoms_in_its_knob():
-    """The shaft reaches the bottom of the knob's socket and no further, and
-    the face over it is thicker than the arrow is deep."""
-    shaft = INS.rewind_shaft()
+@pytest.mark.parametrize(("which", "rod"), [("advance", "rod_D"), ("rewind", "rod_E")])
+def test_shafts_bottom_in_their_knobs(which, rod):
+    """Each steel shaft reaches the bottom of its knob's socket and no
+    further, and the face over it is thicker than the arrow is deep."""
+    shaft = INS.hardware()[rod]
     assert shaft.val().BoundingBox().ymin == pytest.approx(L.knob_socket_y, abs=1e-3)
-    assert shaft.intersect(KNOBS["rewind"]).solids().size() == 0
+    assert shaft.intersect(KNOBS[which]).solids().size() == 0
     assert L.knob_socket_y - L.knob_y1 > P.mech.knob_mark_d + 0.4
-
-
-def test_shafts_compare_with_their_nudged_copies():
-    """A shaft with a disc on it lies wholly inside the same one with a
-    thicker disc. With the shaft joined from a round and a D-shaped piece
-    OpenCASCADE found nothing in common (see ``Insert._d_shaft``)."""
-    thin, thick = (INS._d_shaft(0, 5, 10, 0, 0).union(cyl_y(8, 0, -t, 0, 0)).val() for t in (5.0, 5.1))
-    assert thin.intersect(thick).Volume() == pytest.approx(thin.Volume())
 
 
 @pytest.mark.parametrize("which", KNOBS)

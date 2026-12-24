@@ -91,16 +91,16 @@ def test_a_part_that_grows_has_not_moved():
 
 
 def test_a_part_that_also_moves_is_tagged_where_it_changes():
-    """More wall round the knob shafts' bearings puts the take-up spool
-    further out and widens its hub, higher teeth lift the sprocket: the tags
-    belong on the hub and on the two rows of teeth."""
+    """More wall round the knob shafts' bearings puts the advance knob
+    further out and widens its neck, higher teeth lift the sprocket: the tags
+    belong on the neck and on the two rows of teeth."""
     def places(part: str, name: str) -> list[tuple[float, float, float]]:
         """Where parameter ``name`` acts on ``part``, in assembly coordinates."""
         build = part_builder(part)
         return [at for at, _ in parameter_effect(P, name, build, build(Insert(P)).val()).regions]
 
-    [(x, _, z)] = places("takeup_spool", "mech.bearing_wall")
-    assert math.dist((x, z), L.takeup_c) == pytest.approx(L.takeup_hub_r, abs=0.11)
+    [(x, y, z)] = places("knob_advance", "mech.bearing_wall")
+    assert math.dist((x, z), L.takeup_c) == pytest.approx(L.boss_r, abs=0.11) and L.knob_rim_y < y < L.knob_y0
     rows = sorted(y for _, y, _ in places("capstan_roller", "mech.tooth_h"))
     assert rows == pytest.approx([-P.film.perf_row_y, P.film.perf_row_y], abs=0.1)
 

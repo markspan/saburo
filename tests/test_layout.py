@@ -7,24 +7,31 @@ import itertools
 import math
 
 import pytest
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry import box as rect
 from shapely.ops import unary_union
 
 from saburo import (
+    CASSETTE_SIZES,
+    CASSETTE_TURN_MAX,
+    CORNER_SEGS,
     GEAR_FACE,
     Insert,
     Layout,
     Params,
     _areas,
     _load_profile,
+    corner_fill,
     gauge_report,
     mesh_report,
+    offset_outline,
     parameter_docs,
     parameter_effect,
     play_report,
     profile_polygon,
     recorded,
+    rounded_outline,
+    seal_report,
     spring_report,
     support_report,
 )
@@ -49,10 +56,13 @@ def test_one_click_is_one_frame():
     assert L.frame_pitch == pytest.approx(61.75)
 
 
-def test_sprocket_wrap_engages_teeth():
-    """The film wraps the sprocket more than a tooth pitch, with margin, so
-    a tooth in each row is always engaged."""
-    assert L.film_path()[1] >= 360 / P.mech.sprocket_teeth + 15
+@pytest.mark.parametrize("size", CASSETTE_SIZES)
+def test_a_tooth_always_holds_the_film(size):
+    """The film wraps the sprocket about one tooth pitch, and a tooth holds
+    it a little before and after that too: together more than a pitch, with
+    margin, so a tooth in each row always does."""
+    _, wrap = L.film_path(mouth=L.mouth(size))
+    assert wrap + 2 * L.tooth_reach_deg >= 360 / P.mech.sprocket_teeth + 15
 
 
 @pytest.mark.parametrize("r", mesh_report(P), ids=lambda r: r["pair"])
@@ -129,62 +139,138 @@ def test_flange_carries_the_roller_brackets():
             assert flange.intersection(bracket).area >= 0.95 * bracket.area
 
 
-def test_rewind_pull_frees_the_tines():
-    """Pulled out, the rewind tines clear the cassette spool by 1 mm, and
-    the collar stops on the housing wall only after that."""
-    m = P.mech
-    tip_pulled = L.fork_y + m.tine_len + L.spindle_sign * L.crank_pull
-    spool_end = -(P.film.cassette_half_len + P.film.spindle_len)
-    assert spool_end - tip_pulled >= 1.0 - 0.15 - 1e-9
-    assert L.fork_y - m.collar_t - L.crank_pull > L.wall_in_neg
+def test_rewind_pull_frees_the_cassette():
+    """Pulled out, the rewind fork's tips lie no further in than the end of
+    the cassette's room, and its back has not met the bore's bottom yet."""
+    back, _, tips = L.fork_y
+    assert tips - L.crank_pull <= L.drum_room_y[0] + 1e-9
+    assert back - L.crank_pull > L.fork_room_y
+
+
+def test_a_real_cassette_lies_between_the_limits():
+    """A cassette measured with a caliper (2026-12-24: long spool end 11.0
+    across; 28 from its lip's outer corner through the middle to its far
+    side) against the largest and the smallest one modelled."""
+    def corner_to_far_side(size: str) -> float:
+        """The same reading, taken on the model."""
+        c = L.cassette(size)
+        return math.hypot(c.r, c.lip_end) + c.r
+
+    assert 11.0 / 2 < P.film.spindle_r
+    assert corner_to_far_side("smallest") < 28 < corner_to_far_side("largest")
+
+
+def test_fork_suits_every_spool():
+    """The rewind fork goes into the narrowest hole, over the thickest bar,
+    and its tips stay short of the hole's bottom."""
+    f, m = P.film, P.mech
+    assert m.fork_r + 0.2 <= f.spool_hole_r
+    assert m.fork_slot_w - f.spool_bar_t >= 0.3
+    assert m.fork_slot_w / 2 + 2.0 < m.fork_r                       # a tine is 2 mm thick or more
+    assert L.fork_y[2] < -f.spool_hole_y
 
 
 def test_spools_sit_outside_the_door():
-    """Each crank's full bearing stands outside the slot, so its shaft and
-    its knob's neck clear the door's end; the take-up's -Y hub stays outside
-    the slot. (The knobs' rims: ``test_knobs.py``.)"""
+    """The bearing of each knob's shaft and the pocket for the cassette's long
+    spool end stand outside the slot, so the shafts and the knobs' necks
+    clear the door's end. (The knobs' rims: ``test_knobs.py``.)"""
     m = P.mech
-    assert L.spool_x - (m.shaft_ream_d / 2 + m.bearing_wall) >= L.slot_x1 - 1e-9
+    for side in (-1, 1):
+        assert abs(L.spool_c(side)[0]) - L.boss_r >= L.slot_x1 - 1e-9
+    assert L.cassette_c[0] - P.film.spindle_r - m.clearance > L.slot_x1
     door_out = -_load_profile("cover_outer")[:, 1].min()
     assert -L.knob_y0 >= door_out + m.clearance - 1e-9
-    assert L.spool_x - L.takeup_hub_r >= L.slot_x1
 
 
 def test_cassette_passes_the_door_end_opening():
-    """Where the cassette crosses the door's end (|x| up to the slot's outer
-    face), its section lies in what the swinging door leaves free."""
+    """Where the largest cassette crosses the door's end (|x| up to the slot's
+    inner face), its section lies in what the swinging door leaves free."""
     ins = Insert(P)
-    s, f, m = P.shell, P.film, P.mech
+    s, m, c = P.shell, P.mech, L.cassette()
     lo, hi = L.low_y
     free = Polygon(ins.swing_clear_inside(m.door_gap)).union(
         rect(lo + m.door_gap, s.end_wall_top_z + m.door_gap, hi - m.door_gap, s.cover_rim_z + 1.0))
     cx, cz = L.cassette_c
-    dx = cx - L.slot_x0
-    half = math.sqrt(f.cassette_r ** 2 - dx ** 2)
-    section = rect(-f.cassette_half_len, cz - half, f.cassette_half_len, cz + half)
-    assert section.within(free)
+    half = math.sqrt(c.r ** 2 - (cx - L.slot_x0) ** 2)
+    assert rect(c.flat_end_y, cz - half, c.long_end_y, cz + half).within(free)
 
 
-def test_film_leaves_the_lip_almost_straight():
+@pytest.mark.parametrize("size", CASSETTE_SIZES)
+def test_film_leaves_the_lip_almost_straight(size):
     """The film turns at most 20 degrees as it leaves the cassette's lip for
-    the sprocket, and the lip stays clear of the sprocket's teeth."""
-    from shapely.geometry import Point
-    assert L.mouth_turn_deg <= 20.0
-    assert Polygon(L.lip_polygon).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + 0.3
+    the sprocket. The lip stays clear of the sprocket's teeth, also with the
+    cassette's shell turned as far as it may before something stops it."""
+    assert L.mouth_turn_deg(size) <= 20.0
+    for turn, gap in ((0.0, 1.0), (CASSETTE_TURN_MAX, 0.2), (-CASSETTE_TURN_MAX, 0.2)):
+        assert Polygon(L.lip_polygon(size, turn)).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + gap
 
 
-def test_every_rod_has_a_length_and_one_glue_spot():
-    """Rods A to C exist, have a cut length and exactly one glue spot."""
+def test_every_rod_has_a_length_and_a_place_for_glue():
+    """Three 2 mm axles and the two knobs' 4 mm shafts, each with a cut length
+    and the place where it is glued."""
     rods = Insert(P).rods()
-    assert [r.key for r in rods] == list("ABC")
-    for r in rods:
-        assert r.length > 0 and r.glue
+    assert {r.key: r.d for r in rods} == {"A": 2.0, "B": 2.0, "C": 2.0, "D": 4.0, "E": 4.0}
+    assert all(r.length > 0 and r.glue for r in rods)
+
+
+def test_felt_strips_cover_the_recesses():
+    """The strips on the list for the end plates are together as large as
+    their two recesses, and hardly larger: nothing is missing."""
+    strips = {q.use: q for q in Insert(P).felt_strips()}
+    ring = [q for use, q in strips.items() if use.startswith("end plates")]
+    assert len(ring) == len(strips) - 1
+    assert 1.0 <= sum(q.count * q.width * q.length for q in ring) / (2 * L.seal_ring.area) <= 1.03
+
+
+def test_felt_check_needs_the_door_lip():
+    """The felt meets the door's end lip with its edge as far out as the
+    photo allows. With that edge a millimetre further out it would not, and
+    the check says so."""
+    ins, out = Insert(P), P.shell.cover_lip_out
+    assert seal_report(ins, ins.dummy_shell(out))["ok"]
+    assert not seal_report(ins, ins.dummy_shell(out + 1.0))["ok"]
+
+
+def corner_area(r: float) -> float:
+    """What lies between a square corner and its round of radius ``r``, made
+    of ``CORNER_SEGS`` chords (with a true arc: (1 - pi / 4) r^2)."""
+    return r ** 2 * (1 - CORNER_SEGS / 2 * math.sin(math.pi / 2 / CORNER_SEGS))
+
+
+def test_rounded_corners():
+    """A square loses that much at each of its four corners; an L with only
+    its inside corner rounded gains it there. A side too short for its two
+    rounds is refused."""
+    square = Polygon(rounded_outline(rect(0, 0, 10, 10), 2.0, 1.0))
+    assert 100 - square.area == pytest.approx(4 * corner_area(2.0))
+    ell = rect(0, 0, 10, 10).difference(rect(5, 5, 20, 20))
+    inside_only = Polygon(rounded_outline(ell, 1e-6, 2.0))
+    assert inside_only.area - ell.area == pytest.approx(corner_area(2.0))
+    with pytest.raises(ValueError, match="no room"):
+        rounded_outline(rect(0, 0, 10, 3), 2.0, 1.0)
+
+
+def test_offset_outline():
+    """A rectangle moved out grows by that much on every side, and one that
+    would turn inside out is refused."""
+    outline = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (0.0, 4.0)]
+    assert Polygon(offset_outline(outline, 1.0)).equals(rect(-1, -1, 11, 5))
+    with pytest.raises(ValueError, match="vanishes"):
+        offset_outline(outline, -2.5)
+
+
+def test_corner_fill_rounds_an_inside_corner():
+    """Between the two walls that meet there it fills the corner behind the
+    round; the rest of it lies inside the walls."""
+    fill = corner_fill((0.0, 0.0), (1, 0), (0, 1), 2.0)
+    assert fill.intersection(rect(0, 0, 9, 9)).area == pytest.approx(corner_area(2.0))
 
 
 def test_every_parameter_has_a_unit_and_a_meaning():
     """The parameter sheet shows each comment from saburo.py: none may be blank."""
     docs = parameter_docs(P)
-    assert len(docs) == len({d.name for d in docs}) == 152
+    fields = sum(len(dataclasses.fields(group)) for group in (P.shell, P.film, P.mech))
+    assert len(docs) == len({d.name for d in docs}) == fields
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
         assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"
@@ -213,13 +299,12 @@ def test_parameter_effect_finds_where_a_value_acts():
 
 
 def _door_sweep(ins: Insert):
-    """The door's end (lip and sheet) swept through its opening arc, hinge
-    on either side, as one 2D (y, z) region."""
+    """The door's end (lip and sheet) swept through its opening arc, as one
+    2D (y, z) region."""
     _, lip = ins.door_section()
     _, sheet = ins.door_wall_section()
     face = _areas(lip.union(sheet))
-    return unary_union([q for poly in getattr(face, "geoms", [face]) for side in (1, -1)
-                        for q in ins.door_swing(poly, side, ins.swing_step_deg(poly, side))])
+    return unary_union(list(ins.door_swing(face, ins.swing_step_deg(face)).values()))
 
 
 def test_core_stays_clear_of_the_swinging_door():
@@ -351,15 +436,14 @@ def test_play_check_needs_the_stops():
     assert not loose["open"]["ok"] and not loose["shut"]["ok"]
 
 
-def test_hinge_side_wall_stays_inside_the_hinge_line():
-    """Along the door's length the hinge-side wall stands inside the
-    hinge line (the body as a whole is checked against DUMMY_hinge_space
-    by ``python saburo.py``)."""
-    hx = P.shell.hinge_free_half_x
-    for x in (-hx + 0.1, 0.0, hx - 0.1):
-        for z in (P.mech.wall_z0, L.rear_z):
-            assert L.wall_outer_y(+1, z, x) <= L.hinge_line_y - P.mech.clearance + 1e-9
-    assert L.wall_outer_y(+1, L.rear_z, hx + 1.0) > L.hinge_line_y    # past the door the full wall
+def test_hinge_side_stays_inside_the_hinge_line():
+    """Along the door the hinge-side wall stands inside the hinge line. The
+    wall round the cassette's room goes past it, but only where the hinge
+    leaves room for that. (The body as a whole is checked against
+    DUMMY_hinge_space by ``python saburo.py``.)"""
+    for z in (P.mech.wall_z0, L.rear_z):
+        assert L.wall_outer_y(+1, z) <= L.hinge_line_y - P.mech.clearance + 1e-9
+    assert L.end_y1(-1) <= L.hinge_line_y < L.end_y1(+1) <= P.shell.hinge_end_y - P.mech.clearance
 
 
 def test_leader_slot_takes_a_tongue():
@@ -383,8 +467,8 @@ def test_loading_rule_leaves_frame_one_clean():
     assert back == P.mech.sprocket_teeth
     assert 2.0 <= margin < L.frame_pitch
     assert (back, clicks) == (4, 2)
-    assert L.fog_run == pytest.approx(70.9, abs=0.1)
-    assert margin == pytest.approx(9.9, abs=0.1)
+    assert L.fog_run == pytest.approx(74.6, abs=0.1)
+    assert margin == pytest.approx(6.2, abs=0.1)
 
 
 def test_every_part_has_a_print_pose():

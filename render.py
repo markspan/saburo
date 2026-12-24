@@ -6,17 +6,16 @@
 """
 Quick-look PNGs of the Saburo model, for checking a change by eye.
 
-* ``out/preview_iso.png``: shaded rear three-quarter view of every part and
-  the dummy cassette, body translucent.
+* ``out/preview_iso.png``: shaded rear three-quarter view of every part, the
+  steel rods, the felt and the dummy cassette, body translucent.
 * ``out/preview_section.png``: three XZ sections: through the film path
   (y = 0, with the computed film line in green), through the capstan gear
   and detent wheel (gear side) and through the hinge side, with the shell
   and cover obstacle in red.
 * ``out/preview_endplate.png``: the +X end plate cut through its inner
-  flange (inside the door, with the door's sheet swinging open about either
-  hinge), through its core (in the slot, with the door's end lip swinging in
-  its own plane) and through the outer plate (against the traced original
-  end frame and cover).
+  flange (inside the door, with the door's sheet swinging open), through its
+  core (in the slot, with the door's end lip swinging in its own plane) and
+  through the outer plate (against the traced original end frame and cover).
 
 The views are matplotlib renderings of tessellated parts: good enough to see
 layout and clearances, not photorealistic. Exact numbers come from
@@ -44,11 +43,15 @@ OUT = Path(__file__).with_name("out")
 DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
 COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "bow_spring": "#d35400", "bow_spring_2": "#d35400",
            "plate_carrier": "#888888", "cap_cassette": "#7f8c8d", "cap_takeup": "#7f8c8d",
+           **dict.fromkeys(("felt_cassette", "felt_takeup", "felt_cap_takeup"), "#2ca02c"),
+           **dict.fromkeys(("rod_A", "rod_B", "rod_C", "rod_D", "rod_E"), "#b8c4ce"),
            "DUMMY_cassette": "#3a7bd5", "DUMMY_takeup_full": "#9fc5ff", "DUMMY_shell_cover": "#c0392b",
-           "DUMMY_hinge_space": "#f1c40f", "DUMMY_dark_slide": "#16a085", "DUMMY_latches": "#8e44ad"}
-X_LIM = (-60, 60)                               # the spools stand out past the back's ends
+           "DUMMY_door_springs": "#e84393", "DUMMY_hinge_space": "#f1c40f", "DUMMY_dark_slide": "#16a085",
+           "DUMMY_latches": "#8e44ad"}
+X_LIM = (-62, 62)                               # the spools stand out past the back's ends
 TESSELLATION = (0.05, 0.3)                      # linear (mm) and angular (rad) tolerance
 PLATE_CUT_X = 40.0                              # through the +X outer plate, past the door's end
+SHOWN_SWING_DEG = 27.0                          # the opening door is drawn up to here
 
 
 def tessellate(wp: cq.Workplane) -> trimesh.Trimesh:
@@ -65,7 +68,7 @@ def render_iso(meshes: dict[str, trimesh.Trimesh], path: Path) -> None:
     light = np.array([0.4, -0.5, 0.8])
     light /= np.linalg.norm(light)
     for name, m in meshes.items():
-        if name in ("DUMMY_shell_cover", "DUMMY_takeup_full", "DUMMY_dark_slide"):
+        if name in ("DUMMY_shell_cover", "DUMMY_takeup_full", "DUMMY_dark_slide", "DUMMY_door_springs"):
             continue
         base = np.array(matplotlib.colors.to_rgb(COLOURS.get(name, DEFAULT_COLOUR)))
         shade = 0.45 + 0.55 * np.clip(m.face_normals @ light, 0, 1)      # Lambert, with ambient
@@ -82,7 +85,7 @@ def render_iso(meshes: dict[str, trimesh.Trimesh], path: Path) -> None:
     ax.set_xlabel("X film path")
     ax.set_ylabel("Y")
     ax.set_zlabel("Z rear")
-    ax.set_title("Saburo v2, rear 3/4 view (body and caps translucent, blue = dummy cassette,\n"
+    ax.set_title("Saburo v2, rear 3/4 view (body and caps translucent, blue = dummy cassette, green = felt,\n"
                  "yellow = room for the hinge, purple = room for the back's latches)")
     fig.tight_layout()
     fig.savefig(path)
@@ -114,8 +117,8 @@ def render_sections(meshes: dict[str, trimesh.Trimesh], layout: Layout, path: Pa
         ax.set_aspect("equal")
         ax.set_xlim(*X_LIM)
         ax.set_ylim(-6, 46)
-        ax.set_title(f"XZ section, {title}\n(green: film; red: shell and cover; yellow: room for the hinge; "
-                     "teal: dark-slide handle)")
+        ax.set_title(f"XZ section, {title}\n(green: film, and felt at the ends; red: shell and cover; pink: the door's "
+                     "leaf springs; yellow: room for the hinge; teal: dark-slide handle)")
         ax.set_xlabel("X (mm)   take-up  <-  aperture  ->  cassette")
         ax.set_ylabel("Z behind film plane (mm)")
     fig.tight_layout()
@@ -138,11 +141,11 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
     """Three YZ sections of the +X end plate.
 
     Left, through the inner flange: the door's sheet, closed and turned open
-    every few degrees about either hinge; the flange must stay clear of all
-    of them. Middle, through the core in the slot: the end wall that sits in
-    the slot (frame's end wall below, door's lip above) and the lip turning
-    open. Right, through the outer plate: the original insert's traced end
-    frame and the cover's outer trace, for size.
+    every few degrees; the flange must stay clear of all of them. Middle,
+    through the core in the slot: the end wall that sits in the slot (frame's
+    end wall below, door's lip above) and the lip turning open. Right, through
+    the outer plate: the original insert's traced end frame and the cover's
+    outer trace, for size.
     """
     L, s = ins.L, ins.p.shell
     _, lip = ins.door_section()
@@ -160,15 +163,12 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
         ax.set_xlim(-42, 44)
         ax.set_ylim(-6, 66)
     for ax, moving, name in ((axes[0], sheet, "door sheet"), (axes[1], lip, "door end lip")):
-        for side, colour in ((1, "tab:green"), (-1, "tab:purple")):
-            for poly in _shapes(moving):
-                for i, q in enumerate(ins.door_swing(poly, side, 3.0)[1:10]):
-                    ax.plot(*q.exterior.xy, c=colour, lw=0.3,
-                            label=f"{name} opening, hinge {'+' if side > 0 else '-'}Y" if i == 0 and poly is
-                            _shapes(moving)[0] else None)
         for i, poly in enumerate(_shapes(moving)):
+            for angle, q in ins.door_swing(poly, 3.0).items():
+                if 0 < angle <= SHOWN_SWING_DEG:
+                    ax.plot(*q.exterior.xy, c="tab:green", lw=0.3)
             _outline(ax, list(poly.exterior.coords), c="tab:blue", lw=1.2,
-                     label=f"{name}, closed" if i == 0 else None)
+                     label=f"{name}, closed (green: opening)" if i == 0 else None)
         ax.axhline(s.end_rest_z, c="0.4", lw=0.8, ls=":")
     lo, hi = L.frame_end_y
     axes[1].fill([lo - 2, hi + 2, hi + 2, lo - 2], [s.end_rest_z, s.end_rest_z, s.end_wall_top_z, s.end_wall_top_z],
@@ -223,7 +223,7 @@ def main() -> None:
     """Tessellate the parts once and write the four preview images."""
     p = Params()
     ins = Insert(p)
-    parts = {k: v for k, v in {**ins.assembled_parts(), **ins.dummies()}.items() if k != "fork_test"}
+    parts = {**ins.assembled_parts(), **ins.hardware(), **ins.felt(), **ins.dummies()}
     meshes = {k: tessellate(v) for k, v in parts.items()}
     OUT.mkdir(exist_ok=True)
     render_iso(meshes, OUT / "preview_iso.png")

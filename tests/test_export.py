@@ -16,7 +16,7 @@ def test_one_stl_holds_every_part_where_it_goes(tmp_path):
     parts = {**ins.in_place({"pano_rail": ins.pano_rail()}), **ins.hardware()}
     export_stl(tmp_path / "some.stl", *parts.values())
     bodies = list(trimesh.load(tmp_path / "some.stl").split(only_watertight=False))
-    assert len(bodies) == len(parts) == 7
+    assert len(bodies) == len(parts) == 2 + 2 + 5
     for name, wp in parts.items():
         bb = wp.val().BoundingBox()
         box = [bb.xmin, bb.ymin, bb.zmin, bb.xmax, bb.ymax, bb.zmax]
