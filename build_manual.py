@@ -50,7 +50,7 @@ import cadquery as cq
 from assembly import NUMBERS, OFF, REAR_UP, Assembly, Step, Vec, part_of, plus, rod_of
 from assembly_manual import OUT, H, Page, W
 from pictures import Box, Mesh, Piece, Shot, View, rgb, take
-from saburo import ADVANCE_TURN, PRINT_COPIES, Felt, Insert, Params, Rod, belt_path, box, triangles
+from saburo import ADVANCE_TURN, PRINT_COPIES, Felt, Insert, Params, Rod, belt_path, box, felt_on, triangles
 
 # --------------------------------------------------------------------------- #
 # Colours
@@ -130,10 +130,13 @@ class Leaf(Page):
         self.area(shape.buffer(0.6), "white", z=6.4)
         self.area(shape, "#9fb4c1" if crossed else GLUE, z=6.5)
         if crossed:
-            r = 1.7 * size
-            bars = [LineString([(x - r, y - k * r + 0.4 * size), (x + r, y + k * r + 0.4 * size)]) for k in (-1, 1)]
-            self.area(unary_union(bars).buffer(0.45 * size), "white", z=6.6)
-            self.area(unary_union(bars).buffer(0.26 * size), ARROW, z=6.7)
+            self.cross(x, y + 0.4 * size, 1.7 * size)
+
+    def cross(self, x: float, y: float, r: float) -> None:
+        """A red cross, ``r`` each way from (x, y), over what is not to be done."""
+        bars = unary_union([LineString([(x - r, y - k * r), (x + r, y + k * r)]) for k in (-1, 1)])
+        self.area(bars.buffer(0.26 * r), "white", z=6.6)
+        self.area(bars.buffer(0.15 * r), ARROW, z=6.7)
 
     def bottle(self, x: float, y: float, lean_deg: float = 48.0) -> None:
         """The bottle of thin glue, its nozzle at (x, y) with a drop, leaning
@@ -334,6 +337,7 @@ class Kit:
         self.ins: Insert = assembly.ins
         self.rods = {rod.key: rod for rod in self.ins.rods()}
         self._meshes = {name: Mesh.of(skin) for name, skin in assembly.skins.items()}
+        self._felt = {name: mesh(piece) for name, piece in self.ins.felt().items()}
         self.printed = {name: mesh(part) for name, part in self.ins.printed_parts().items()}
 
     @staticmethod
@@ -345,6 +349,12 @@ class Kit:
     def put(self, names: Iterable[str], by: Vec = (0.0, 0.0, 0.0), new: bool = False) -> list[Piece]:
         """Parts and rods in their place, or ``by`` beside it."""
         return [self.paint(name, self._meshes[name].moved(by), new) for name in names]
+
+    def sealed(self, names: Iterable[str], by: Vec = (0.0, 0.0, 0.0), new: bool = False) -> list[Piece]:
+        """The same, and the felt on them: once it is on, it stays."""
+        names = list(names)
+        return self.put(names, by, new) + [Piece(skin.moved(by), FELT, new)
+                                           for name in names for skin in felt_on(name, self._felt).values()]
 
     def without(self, *names: str) -> list[str]:
         """Every part and rod but these."""
@@ -743,17 +753,18 @@ def step_pages(kit: Kit, n: int, step: Step, there: list[str], turned: bool) -> 
 # --------------------------------------------------------------------------- #
 
 
-def knife(leaf: Leaf, x: float, y: float) -> None:
-    """A knife with its point at (x, y)."""
+def no_knife(leaf: Leaf, x: float, y: float) -> None:
+    """A knife crossed out, in a disc round (x, y): nothing is cut here."""
     def turned(shape: Polygon) -> Polygon:
-        """From lying along +X with its point at the origin to its place."""
+        """From lying along +X, its middle at the origin, to its place."""
         return affinity.translate(affinity.rotate(shape, 62, origin=(0, 0)), x, y)
 
-    blade = Polygon([(0, 0), (7.5, 2.0), (9, 2.0), (9, -0.6), (1.5, -0.6)])
-    grip = rectangle(9, -1.5, 24, 2.4).buffer(-0.8).buffer(0.8)
-    leaf.area(turned(unary_union([blade, grip])).buffer(0.7), "white", z=6.4)
-    leaf.area(turned(blade), "#dfe5ea", INK, 0.6, z=6.5)
-    leaf.area(turned(grip), ARROW, INK, 0.6, z=6.5)
+    blade = Polygon([(-9, 0), (-3.5, 1.9), (-1, 1.9), (-1, -0.8), (-7.5, -0.8)])
+    grip = rectangle(-1, -1.6, 9, 2.6).buffer(-0.8).buffer(0.8)
+    leaf.area(Point(x, y).buffer(11.0), "white", ARROW, 2.2, z=6.4)
+    leaf.area(turned(blade), "#c9d2d9", INK, 0.6, z=6.5)
+    leaf.area(turned(grip), FAINT, INK, 0.6, z=6.5)
+    leaf.cross(x, y, 5.6)
 
 
 def brush(leaf: Leaf, x: float, y: float) -> None:
@@ -770,20 +781,17 @@ def brush(leaf: Leaf, x: float, y: float) -> None:
 
 
 def felt_page(kit: Kit, n: int) -> Leaf:
-    """The light seals: strips of felt round the back's ends, shown at the
-    take-up's, and round the take-up's cap."""
+    """The light seals, shown at the take-up's end: strips of felt on the
+    body, round the back's end, and on the cap. Nothing is cut in place: the
+    cap brings its own strip, and presses it on the body's."""
     leaf = Leaf()
     step_number(leaf, n)
     ins, L, m = kit.ins, kit.ins.L, kit.ins.p.mech
     leaf.panel((EDGE, H - 36 - 92, EDGE + COLUMN, H - 36))
     for k, felt in enumerate(ins.felt_strips()):
         leaf.strip(EDGE + 5, H - 36 - 16 - 21 * k, felt)
-    # the ring in its strips: two sides, the front one between them, the rear one across the cap
-    ring_, hole = ins.felt()["felt_takeup"], L.seal_ring.interiors[0].bounds
-    between_sides = box(-90, 90, hole[0], hole[2], -90, 90)
-    sides = ring_.cut(between_sides)
-    front = ring_.intersect(between_sides).intersect(box(-90, 90, -90, 90, -90, hole[1]))
-    rear = ring_.intersect(between_sides).intersect(box(-90, 90, -90, 90, hole[3], 90))
+    pieces = {use: ins.felt_solid(outline, -1) for use, outline in ins.seal_pieces(-1).items()}
+    hole = L.seal_ring.interiors[0].bounds
     x, y_mid, top = -L.seal_x, (hole[0] + hole[2]) / 2, L.rear_z
     side_y = [hole[0] - m.seal_side_w / 2, hole[2] + m.seal_side_w / 2]
     end, cap = kit.without("cap_cassette", "cap_takeup"), kit.assembly.parts["cap_takeup"].val().BoundingBox()
@@ -804,29 +812,28 @@ def felt_page(kit: Kit, n: int) -> Leaf:
     boxes = grid(RIGHT, 2, 3)
     inward, up = (17.0, 0.0, 0.0), (0.0, 0.0, 16.0)
     seen, lens = View((0.62, -0.5, 0.8)), View((0.62, 0.5, -0.8), up=(0, 0, -1))
-    around = corners(x - 12, x + 20, -36, 38, 4, top)
-    shown(0, [*kit.put(end), strip(sides, inward)], seen, around, [(x, y, 20.0) for y in side_y], inward)
-    shown(1, [*kit.put(end), strip(sides), strip(front, (0.0, 0.0, -14.0))], lens,
+    shown(0, [*kit.put(end), strip(pieces["sides"], inward)], seen, corners(x - 12, x + 20, -36, 38, 4, top),
+          [(x, y, 20.0) for y in side_y], inward)
+    shown(1, [*kit.put(end), strip(pieces["sides"]), strip(pieces["front"], (0.0, 0.0, -14.0))], lens,
           corners(x - 12, x + 20, -36, 38, -10, 10), [(x, y_mid, hole[1])], (0.0, 0.0, -14.0))
-    closed = [*kit.put([*end, "cap_takeup"]), strip(sides), strip(front)]
-    shown(2, [*closed, strip(rear, up)], seen, corners(x - 12, x + 20, -36, 38, 16, top + 12), [(x, y_mid, top)], up)
-    shot = shown(3, [*closed, strip(rear)], seen, corners(x - 8, x + 8, cap.ymin - 8, cap.ymin + 16, top - 8, top + 4))
-    knife(leaf, *shot.on_page((x, cap.ymin - 1, top)))
-    leaf.text(*np.add(shot.on_page((x, cap.ymin - 1, top)), (-17, 2)), "1 mm", size=10, weight="bold",
-              path_effects=HALO)
-    for k in range(4):                                          # at both ends of the insert
-        leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, "2x", size=16, weight="bold", ha="right", path_effects=HALO)
-    outside = View((-0.75, -0.6, 0.45))
-    round_cap = ins.felt()["felt_cap_takeup"]
-    shown(4, [*kit.put(["cap_takeup"]), strip(round_cap, (-9.0, 0.0, 0.0))], outside, (),
-          [(cap.xmin, y_mid, round_cap.val().BoundingBox().center.z)], (-9.0, 0.0, 0.0), margin=4.0)
+    shown(2, [*kit.put(["cap_takeup"]), strip(pieces["cap"], up)], View((0.62, -0.5, 0.62)), (),
+          [(x, y, top) for y in side_y], up, margin=7.0)
+    round_cap = ins.takeup_cap_felt()
+    shown(3, [*kit.put(["cap_takeup"]), strip(pieces["cap"]), strip(round_cap, (-9.0, 0.0, 0.0))],
+          View((-0.75, -0.6, 0.45)), (), [(cap.xmin, y_mid, round_cap.val().BoundingBox().center.z)],
+          (-9.0, 0.0, 0.0), margin=9.0)
     lid = kit.assembly.parts["cap_cassette"]
     edge = lid.val().BoundingBox()
     rim = box(L.slot_x1, 90, -90, 90, ins.cap_step_z(1) + m.cap_step, edge.zmax - 0.05)
-    shot = shown(5, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
+    shot = shown(4, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
                  View((0.75, -0.6, 0.45)), (), margin=8.0)
     brush(leaf, *shot.on_page((edge.xmax, edge.ymin + 14, edge.zmax - 1)))
-    leaf.text(boxes[5][0] + 5, boxes[5][1] + 4.5, "edges matt black, on both caps", size=9, weight="bold")
+    leaf.text(boxes[4][0] + 5, boxes[4][1] + 4.5, "edges matt black, on both caps", size=9, weight="bold")
+    shown(5, [*kit.sealed(end), *kit.sealed(["cap_takeup"], up, new=True)], seen,
+          corners(x - 12, x + 20, -36, 38, 16, top + 12), [(x, y, top) for y in side_y], up)
+    no_knife(leaf, boxes[5][2] - 15, boxes[5][1] + 15)
+    for k in (0, 1, 2, 5):                                      # at both ends of the insert
+        leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, "2x", size=16, weight="bold", ha="right", path_effects=HALO)
     return leaf
 
 
@@ -864,16 +871,16 @@ def film_pages(kit: Kit, n: int) -> list[Leaf]:
 
     # the knob out, the cassette in, the knob in again until its fork drops over the bar
     out = plus((cx, face, cz), pull)
-    leaf, shot = shown(0, [*kit.put(rest), *kit.put(knob, by=pull, new=True)], REAR_UP, at_end)
+    leaf, shot = shown(0, [*kit.sealed(rest), *kit.put(knob, by=pull, new=True)], REAR_UP, at_end)
     leaf.arrow([shot.on_page(plus(out, (0, -y, 0))) for y in (2, 15)])
     hover = (0.0, 0.0, 40.0)
-    _, shot = shown(1, [*kit.put(rest), *kit.put(knob, by=pull), *kit.cassette(by=hover, new=True),
+    _, shot = shown(1, [*kit.sealed(rest), *kit.put(knob, by=pull), *kit.cassette(by=hover, new=True),
                         kit.film(kit.film_line(), 16.0, hover)], REAR_UP,
                     corners(cx - 16, cx + 11, face - 9, 33, cz - 8, cz + 40 + 10))
     leaf.arrow([shot.on_page(plus((cx, 0, cz), hover, share)) for share in (0.75, 0.2)])
     far = shot.on_page(plus((cx, ins.p.film.spindle_y, cz + 6), hover))
     leaf.text(far[0] - 2, far[1] + 3, "long end", size=10, weight="bold", ha="right", path_effects=HALO)
-    _, shot = shown(2, [*kit.put(rest), *kit.put(knob, by=pull, new=True), *kit.cassette()], REAR_UP, at_end)
+    _, shot = shown(2, [*kit.sealed(rest), *kit.put(knob, by=pull, new=True), *kit.cassette()], REAR_UP, at_end)
     leaf.arrow([shot.on_page(plus(out, (0, -y, 0))) for y in (17, 5)])
     round_axis(leaf, shot, plus(out, (0, 5, 0)), m.knob_r + 4, 215, -290)
     corner = (boxes[2][2] - 38, boxes[2][1] + 3, boxes[2][2] - 3, boxes[2][1] + 33)
@@ -908,7 +915,7 @@ def film_pages(kit: Kit, n: int) -> list[Leaf]:
             x, y = shot.on_page((dx, y_cut, dz + m.detent_disc_r + 1))
             leaf.click(x, y + 13)
     # the film on its teeth
-    leaf, shot = shown(7, [*kit.put(rest), *kit.cassette(), kit.film(kit.film_line(turns=1.0), new=True)],
+    leaf, shot = shown(7, [*kit.sealed(rest), *kit.cassette(), kit.film(kit.film_line(turns=1.0), new=True)],
                        View((0.5, 0.2, -1.0), up=(1, 0, 0)), corners(kx - 8, kx + 6, -20, 20, 0, 0))
     turn_over(leaf, below[2] - 13, below[3] - 13, r=6.0)
     return leaves
@@ -938,17 +945,17 @@ def back_page(kit: Kit, n: int) -> Leaf:
         return shot
 
     lift, opened = (0.0, 0.0, 52.0), kit.back(110)
-    held = [Piece(piece.mesh.moved(lift), piece.colour, True, piece.metal) for piece in (*kit.put(insert), *film)]
+    held = [Piece(piece.mesh.moved(lift), piece.colour, True, piece.metal) for piece in (*kit.sealed(insert), *film)]
     shot = shown(0, [*opened, *held])
     leaf.arrow([shot.on_page((0, 0, z)) for z in (48, 8)])
-    shot = shown(1, [*opened, *kit.put(insert), *film, *kit.put(caps, by=(0, 0, 34), new=True)])
+    shot = shown(1, [*opened, *kit.sealed(insert), *film, *kit.sealed(caps, by=(0, 0, 34), new=True)])
     for x, _ in (L.takeup_c, L.cassette_c):
         leaf.arrow([shot.on_page((x, 0, L.rear_z + z)) for z in (24, 2)])
-    shot = shown(2, [*kit.back(62), *kit.put([*insert, *caps]), *film])
+    shot = shown(2, [*kit.back(62), *kit.sealed([*insert, *caps]), *film])
     (hy, hz), side = ins.hinge_axis, ins.p.shell.hinge_side
     swing = np.radians(np.linspace(58, 20, 20))                     # of the door's far edge, on its way down
     leaf.arrow([shot.on_page((0, hy - side * 84 * math.cos(a), hz + 84 * math.sin(a))) for a in swing.tolist()])
-    shot = shown(3, [*kit.back(0), *kit.put([*insert, *caps])])
+    shot = shown(3, [*kit.back(0), *kit.sealed([*insert, *caps])])
     (tx, tz), face = L.takeup_c, L.knob_y0 - m.knob_t - m.knob_neck_t
     round_axis(leaf, shot, (tx, face, tz), m.knob_r + 5, 130, 290 * ADVANCE_TURN)
     _, clicks, _ = L.loading

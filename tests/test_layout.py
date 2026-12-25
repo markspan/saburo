@@ -31,7 +31,6 @@ from saburo import (
     profile_polygon,
     recorded,
     rounded_outline,
-    seal_report,
     spring_report,
     support_report,
 )
@@ -211,24 +210,6 @@ def test_every_rod_has_a_length_and_a_place_for_glue():
     rods = Insert(P).rods()
     assert {r.key: r.d for r in rods} == {"A": 2.0, "B": 2.0, "C": 2.0, "D": 4.0, "E": 4.0}
     assert all(r.length > 0 and r.glue for r in rods)
-
-
-def test_felt_strips_cover_the_recesses():
-    """The strips on the list for the end plates are together as large as
-    their two recesses, and hardly larger: nothing is missing."""
-    strips = {q.use: q for q in Insert(P).felt_strips()}
-    ring = [q for use, q in strips.items() if use.startswith("end plates")]
-    assert len(ring) == len(strips) - 1
-    assert 1.0 <= sum(q.count * q.width * q.length for q in ring) / (2 * L.seal_ring.area) <= 1.03
-
-
-def test_felt_check_needs_the_door_lip():
-    """The felt meets the door's end lip with its edge as far out as the
-    photo allows. With that edge a millimetre further out it would not, and
-    the check says so."""
-    ins, out = Insert(P), P.shell.cover_lip_out
-    assert seal_report(ins, ins.dummy_shell(out))["ok"]
-    assert not seal_report(ins, ins.dummy_shell(out + 1.0))["ok"]
 
 
 def corner_area(r: float) -> float:

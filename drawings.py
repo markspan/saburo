@@ -99,12 +99,13 @@ TITLE_H = 34.0                         # title block height, mm
 NOTE_CHARS = 80                        # note lines wrap at this width (fits the right-hand column)
 MAX_CYL_ROWS = 22                      # bore/boss table rows before "... more, see the STEP file"
 PARAM_ROW_H = 3.4                      # parameter list on a part sheet: row height, mm
-PARAM_SHEET_ROW_H = 4.4                # the parameter sheets: row height, mm
+PARAM_SHEET_ROW_H = 4.2                # the parameter sheets: row height, mm
 PARAM_SHEET_TOP = PAGE_H - MARGIN - 8  # ... their heading, page y in mm
 # ... rows per column: 8 mm stay free above the title block, 12 are for the column headers and the sheet index
 PARAM_SHEET_ROWS = int((PARAM_SHEET_TOP - (MARGIN + TITLE_H + 8) - 12) / PARAM_SHEET_ROW_H)
 TAG_COLOUR = "#1b7f3a"                 # parameter tags (bores and bosses are blue, the datum red)
 TAG_CHAR_W, TAG_LINE_H = 1.05, 2.0     # a character's width and a line's height in tags and bore labels, mm
+TAG_DOT = 1.0                          # the square round a tag's dot that all tags leave free, mm
 TITLE_CHAR_W = 1.7                     # a character's width in the title of a view, mm
 TAGS_MAX = 8                           # parameters on a part's sheet: those that change the part most
 TAG_SPREAD = 0.4                       # ... no tag for one that acts on more than this share of what a view shows
@@ -209,6 +210,8 @@ def part_meta(p: Params) -> dict[str, Meta]:
         "Print rear face down (as the STL). No support: the shallow pocket is bridged.",
         ("Rests on the step in the housing's opening. Its tongue goes under the door's end lip, so it goes on and "
          "comes off only with the door open."),
+        (f"The two arms carry the felt along the back's rear edge: one strip {m.seal_cap_w:g} wide, from tip to tip "
+         "(sheet \"Rods and felt\"). It stays on the cap."),
         (f"The shut door's leaf spring presses on the floor of the pocket, {m.lid_press:g} in: that holds the cap "
          "down."),
         "Edges and sides matt black: light gets in past shiny ones."]
@@ -224,7 +227,8 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
             "on the shell. Hinge side open along the door. Check on the real back first.",
             (f"The recess in each end plate's inner face, {L.seal_x - L.slot_x1:g} deep, takes 1 mm black "
-             "felt all round, against the back's end (sheet \"Rods and felt\")."),
+             "felt at the sides and the front (sheet \"Rods and felt\"). The caps bring the strip along the rear."),
+            "The grooves in the end plates' rear edges take the caps' arms: clean them out, or the caps stand up.",
             (f"The tab on each inner flange, beside the end wall, stops {m.door_gap:g} from the frame's hinge-side "
              "wall and places the insert across the film. If the insert does not drop in, file the tabs' tips, never "
              "the seats."),
@@ -739,18 +743,22 @@ def draw_tags(sh: Sheet, effects: list[Effect], views: list[tuple], part_areas: 
     place: a dot where it acts most (its first region), a leader and the
     tag, placed in the view that shows the region best (``views``: per VIEWS
     entry, its page mapping and cell box; ``part_areas``: the part's
-    projected area per view) and clear of the other tags and of ``labels``,
-    page boxes (x0, y0, x1, y1) that are written on already. Returns the tag
-    of each effect, "" for one that acts all over the part."""
-    taken, tags = list(labels), []
+    projected area per view) and clear of the other tags, of every dot and of
+    ``labels``, page boxes (x0, y0, x1, y1) that are written on already.
+    Returns the tag of each effect, "" for one that acts all over the part."""
+    places = []                                 # per effect: its dot, page mm, and the cell box of that view
     for effect in effects:
         centre, bbox = effect.regions[0]
         i = best_view(bbox, part_areas)
-        tags.append("" if i is None else f"P{sum(map(bool, tags)) + 1}")
-        if i is None:
+        places.append(None if i is None else (views[i][0](to_view(centre, VIEWS[i].eye, VIEWS[i].right)), views[i][1]))
+    r = TAG_DOT / 2
+    taken = [*labels, *((x - r, y - r, x + r, y + r) for (x, y), _ in filter(None, places))]
+    tags: list[str] = []
+    for place in places:
+        tags.append("" if place is None else f"P{sum(map(bool, tags)) + 1}")
+        if place is None:
             continue
-        P, cell = views[i]
-        ax, ay = P(to_view(centre, VIEWS[i].eye, VIEWS[i].right))
+        (ax, ay), cell = place
         box = free_spot(ax, ay, TAG_CHAR_W * len(tags[-1]) + 1.0, 2.6, taken, cell)
         taken.append(box)
         bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
@@ -928,9 +936,11 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.save(pdf, OUT / f"{name}.pdf")
 
 
-def draw_hardware(rods: list[Rod], felt: list[Felt], sheet_no: int, n_sheets: int, pdf: PdfPages) -> None:
+def draw_hardware(rods: list[Rod], felt: list[Felt], press: float, sheet_no: int, n_sheets: int,
+                  pdf: PdfPages) -> None:
     """The sheet with what is cut to length: the steel rods and the strips
-    of felt, each with its size and where it goes."""
+    of felt, each with its size and where it goes. ``press``: how far the
+    body's side strips stand out (``Mech.seal_press``)."""
     sh, s = Sheet(), HARDWARE_SCALE
     tx = PAGE_W - MARGIN - TABLE_W
     sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
@@ -960,9 +970,10 @@ def draw_hardware(rods: list[Rod], felt: list[Felt], sheet_no: int, n_sheets: in
              "Saw or grind to length and break the edges, 0.3 x 45°. No slots and no flats.",
              f"Roughen the Ø{d:g} rods with abrasive paper where the knob, the spool and the fork are glued on.",
              "Glue each rod only where the table says. Everywhere else it, or the part on it, turns.",
-             "Felt lengths are rounded up: trim each strip in place. The strips of a ring meet without a gap.",
-             "The rear strip goes on with the cap in place, over plate and cap in one piece. Then cut it through 1 mm "
-             "outside the cap, on both sides."]
+             (f"Cut the body's side strips to the length given: they stand out {press:g} at the rear, where the caps' "
+              "strips press on them. The other lengths are rounded up: trim those in place."),
+             "The strips across the back go on the caps, from tip to tip of their arms, and stay there. Never cut felt "
+             "to take a cap off."]
     sh.text(tx, y - 2, "Notes", weight="bold")
     y -= 3
     for note in notes:
@@ -1076,7 +1087,7 @@ def main() -> None:
     parts, used = {}, {}
     for name in names:
         parts[name], used[name] = recorded(p, part_builder(name))
-    hardware, used[HARDWARE] = recorded(p, lambda ins: (ins.rods(), ins.felt_strips()))
+    hardware, used[HARDWARE] = recorded(p, lambda ins: (ins.rods(), ins.felt_strips(), ins.p.mech.seal_press))
     sheets = [*names, HARDWARE]
     jobs = [(name, param) for name in names for param in sorted(used[name])]
     effects: dict[str, dict[str, Effect]] = {name: {} for name in names}

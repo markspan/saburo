@@ -40,10 +40,9 @@ import cadquery as cq
 from saburo import PRINT_UP, Insert, Layout, Params, print_overhangs, profile_polygon
 
 OUT = Path(__file__).with_name("out")
-DEFAULT_COLOUR = "#e08a2c"                      # printed mechanism parts
+DEFAULT_COLOUR, FELT_COLOUR = "#e08a2c", "#2ca02c"     # printed mechanism parts; every piece of felt
 COLOURS = {"body": "#5b6170", "pressure_plate": "#222222", "bow_spring": "#d35400", "bow_spring_2": "#d35400",
            "plate_carrier": "#888888", "cap_cassette": "#7f8c8d", "cap_takeup": "#7f8c8d",
-           **dict.fromkeys(("felt_cassette", "felt_takeup", "felt_cap_takeup"), "#2ca02c"),
            **dict.fromkeys(("rod_A", "rod_B", "rod_C", "rod_D", "rod_E"), "#b8c4ce"),
            "DUMMY_cassette": "#3a7bd5", "DUMMY_takeup_full": "#9fc5ff", "DUMMY_shell_cover": "#c0392b",
            "DUMMY_door_springs": "#e84393", "DUMMY_hinge_space": "#f1c40f", "DUMMY_dark_slide": "#16a085",
@@ -52,6 +51,11 @@ X_LIM = (-62, 62)                               # the spools stand out past the 
 TESSELLATION = (0.05, 0.3)                      # linear (mm) and angular (rad) tolerance
 PLATE_CUT_X = 40.0                              # through the +X outer plate, past the door's end
 SHOWN_SWING_DEG = 27.0                          # the opening door is drawn up to here
+
+
+def colour_of(name: str) -> str:
+    """The colour in the pictures of a part, a rod, a piece of felt or a dummy."""
+    return FELT_COLOUR if name.startswith("felt_") else COLOURS.get(name, DEFAULT_COLOUR)
 
 
 def tessellate(wp: cq.Workplane) -> trimesh.Trimesh:
@@ -70,7 +74,7 @@ def render_iso(meshes: dict[str, trimesh.Trimesh], path: Path) -> None:
     for name, m in meshes.items():
         if name in ("DUMMY_shell_cover", "DUMMY_takeup_full", "DUMMY_dark_slide", "DUMMY_door_springs"):
             continue
-        base = np.array(matplotlib.colors.to_rgb(COLOURS.get(name, DEFAULT_COLOUR)))
+        base = np.array(matplotlib.colors.to_rgb(colour_of(name)))
         shade = 0.45 + 0.55 * np.clip(m.face_normals @ light, 0, 1)      # Lambert, with ambient
         rgb = np.clip(base[None, :] * shade[:, None], 0, 1)
         alpha = {"body": 0.3, "DUMMY_hinge_space": 0.15, "DUMMY_latches": 0.3, "cap_cassette": 0.25,
@@ -109,7 +113,7 @@ def render_sections(meshes: dict[str, trimesh.Trimesh], layout: Layout, path: Pa
             alpha = {"DUMMY_shell_cover": 0.25, "DUMMY_takeup_full": 0.45, "DUMMY_hinge_space": 0.3,
                      "DUMMY_dark_slide": 0.3, "cap_cassette": 0.6, "cap_takeup": 0.6}.get(name, 0.9)
             for loop in sec.discrete:
-                ax.fill(loop[:, 0], loop[:, 2], color=COLOURS.get(name, DEFAULT_COLOUR), alpha=alpha, lw=0.3, ec="k")
+                ax.fill(loop[:, 0], loop[:, 2], color=colour_of(name), alpha=alpha, lw=0.3, ec="k")
         if y == 0.0:
             film, _ = layout.film_path()
             ax.plot([q[0] for q in film], [q[1] for q in film], c="lime", lw=1.4)

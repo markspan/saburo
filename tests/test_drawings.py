@@ -223,6 +223,19 @@ def test_tags_keep_clear_of_the_bore_labels():
     assert (x1 - x0, y1 - y0) == pytest.approx((3.0, 2.6))
 
 
+def test_a_tag_hides_no_dot():
+    """Two parameters act close together, the second just where the tag of
+    the first would go: that tag moves on, so that both dots show."""
+    effects = [Effect("regions", ((centre, (*centre, *centre)),), 1.0) for centre in ((0, 0, 0), (2.8, 0, 2.8))]
+    sheet, views = Sheet(), [(lambda q: q, (-100, -100, 100, 100))] * len(VIEWS)
+    assert draw_tags(sheet, effects, views, [400, 200, 200], []) == ["P1", "P2"]
+    dots = [line.get_xydata()[0] for line in sheet.ax.lines if line.get_marker() == "o"]
+    assert [tuple(dot) for dot in dots] == [(0, 0), (2.8, 2.8)]
+    for tag in sheet.ax.texts:
+        x, y = tag.get_position()
+        assert not any(abs(u - x) < 1.55 and abs(v - y) < 1.3 for u, v in dots)
+
+
 def test_what_acts_all_over_a_part_gets_no_tag():
     """On a 40 x 20 x 10 block: a parameter that changes all of it is only
     listed, one that acts at a corner or moves one end is tagged, in order."""

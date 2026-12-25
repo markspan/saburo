@@ -26,8 +26,10 @@ Usage: ``python assembly_manual.py`` -> manual/saburo_assembly_manual.pdf
 """
 from __future__ import annotations
 
+import itertools
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib
@@ -38,12 +40,13 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
 
 import cadquery as cq
-from shapely.geometry import LineString
+from shapely.geometry import LineString, MultiLineString, Point
+from shapely.ops import nearest_points
 
-from assembly import NUMBERS, REAR_UP, Assembly, Step, Vec, middle, part_of, plus, rod_of
+from assembly import NUMBERS, REAR_UP, SKIN_TOL, Assembly, Step, middle, part_of, rod_of
 from drawings import Lines, project, project_together
 from pictures import View
-from saburo import ADVANCE_TURN, PRINT_COPIES, Insert, Params, Rod
+from saburo import ADVANCE_TURN, PRINT_COPIES, Insert, Params, Rod, felt_on, triangles
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "manual"
@@ -51,9 +54,16 @@ W, H = 297.0, 210.0                       # A4 landscape, mm
 FONT = ["DejaVu Sans", "Noto Sans CJK JP"]
 GREY, BLACK, GREEN = "0.62", "0.05", "#1f9e4a"
 BADGE_R = 3.6                                     # the circle round a part's number, mm
+BADGE_END = 1.0                                   # the number points at the last so much of an end of its part, mm
+BADGE_OFF = (8.5, 11.0, 13.5, 16.0, 18.5)         # ... and stands this far from there, the nearest free place, mm
+BADGE_WAYS = (135, 180, 90, 225, 45, 0, 270, 315)     # ... in this direction, degrees, the best first: hardly an
+#                                                 # arrow runs up and to the left
+BADGE_GAP = 0.5                                   # ... at least this far from all else that it could cover, mm
 STEP_BOX = (40.0, 18.0, 230.0, H - 14)            # the picture of a step on its page, mm
 UNIT_BOX = (14.0, 24.0, 134.0, 172.0)             # ... that of a unit put together beforehand
 BESIDE_UNIT = (140.0, 24.0, 285.0, 124.0)         # ... and that of the unit going in
+
+Spot = tuple[float, float]                        # a place on the page, or in the plane of a view, mm
 
 
 # --------------------------------------------------------------------------- #
@@ -102,61 +112,105 @@ class Scene:
     """Collects groups of shapes, draws the lines that can be seen of them
     from one side and fits them into a box on the page."""
 
+    @dataclass(frozen=True)
+    class Group:
+        """Shapes that are drawn alike."""
+
+        shapes: list[cq.Shape]
+        color: str
+        lw: float                           # points
+        marked: bool                        # shows through all the others, and hides nothing
+        numbers: Sequence[int | str]        # one for each shape, to point at it; or none
+
     def __init__(self, view: View):
         """Empty scene, to be seen from ``view``."""
         self.view = view
-        self.groups: list[tuple[list[cq.Shape], str, float]] = []       # (shapes, colour, line width)
-        self.marked: list[tuple[list[cq.Shape], str, float]] = []       # ... of what shows through the rest
+        self.groups: list[Scene.Group] = []
 
-    def add(self, parts: Iterable[cq.Workplane], color: str = GREY, lw: float = 0.35, marked: bool = False) -> None:
+    def add(self, parts: Iterable[cq.Workplane], color: str = GREY, lw: float = 0.35, marked: bool = False,
+            numbers: Sequence[int | str] = ()) -> None:
         """Parts to be drawn alike. Together with all others in the scene they
         hide what lies behind them: an assembly picture reads better so.
-        What is ``marked`` shows through them all, and hides nothing."""
-        (self.marked if marked else self.groups).append(([part.val() for part in parts], color, lw))
+        What is ``marked`` shows through them all, and hides nothing. The
+        ``numbers``, one for each part, get a circle and point at it."""
+        self.groups.append(self.Group([part.val() for part in parts], color, lw, marked, numbers))
 
-    def lines(self) -> list[tuple[Lines, str, float]]:
-        """What can be seen of each group: its lines, colour and line width."""
-        seen = iter(project_together([s for shapes, *_ in self.groups for s in shapes], self.view.d, self.view.x))
-        out = [([line for _ in shapes for line in next(seen)], color, lw) for shapes, color, lw in self.groups]
-        for shapes, color, lw in self.marked:
-            out.append(([line for s in shapes for line in project(s, self.view.d, self.view.x)[0]], color, lw))
-        return out
+    def lines(self) -> list[tuple[Group, list[Lines]]]:
+        """What can be seen of each group, shape by shape. What is marked
+        comes last, to be drawn over the others."""
+        solid, marked = ([group for group in self.groups if group.marked == which] for which in (False, True))
+        seen = iter(project_together([s for group in solid for s in group.shapes], self.view.d, self.view.x))
+        return [*((group, [next(seen) for _ in group.shapes]) for group in solid),
+                *((group, [project(s, self.view.d, self.view.x)[0] for s in group.shapes]) for group in marked)]
 
-    def draw(self, page: Page, box, arrows=(), badges=()):
-        """Draw all groups fitted into ``box`` (x0, y0, x1, y1 page mm),
-        plus motion ``arrows`` (lines of model points, the head at the last)
-        and ``badges`` ((model point, label)). Returns the scale used (page
-        mm per mm)."""
+    def draw(self, page: Page, box, arrows=()) -> float:
+        """Draw all groups fitted into ``box`` (x0, y0, x1, y1 page mm), their
+        numbers, and motion ``arrows`` (lines of model points, the head at the
+        last). Returns the scale used (page mm per mm)."""
         x0, y0, x1, y1 = box
         groups = self.lines()
-        pts = [q for lines, *_ in groups for pl in lines for q in pl]
-        pts += [self.view.to2d(p) for a in arrows for p in a] + [self.view.to2d(p) for p, _ in badges]
+        pts = [q for _, shapes in groups for lines in shapes for pl in lines for q in pl]
+        pts += [self.view.to2d(p) for a in arrows for p in a]
         xs, ys = [q[0] for q in pts], [q[1] for q in pts]
         s = min((x1 - x0) / (max(xs) - min(xs)), (y1 - y0) / (max(ys) - min(ys))) * 0.92
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 
-        def P(q):
+        def P(q: Spot) -> Spot:
             """View-plane point -> page mm."""
             return (cx + (q[0] - mx) * s, cy + (q[1] - my) * s)
 
-        for lines, color, lw in groups:
-            for pl in lines:
+        for group, shapes in groups:
+            for pl in itertools.chain.from_iterable(shapes):
                 xy = [P(q) for q in pl]
-                page.ax.plot(*zip(*xy, strict=True), color=color, lw=lw, solid_capstyle="round")
-        for line in arrows:
-            *bends, back, tip = [P(self.view.to2d(p)) for p in line]
+                page.ax.plot(*zip(*xy, strict=True), color=group.color, lw=group.lw, solid_capstyle="round")
+        ways = [[P(self.view.to2d(p)) for p in line] for line in arrows]
+        for *bends, back, tip in ways:
             page.ax.plot(*zip(*bends, back, strict=True), color=BLACK, lw=0.8, ls=(0, (3, 2)), zorder=6)
             page.arrow(back, tip)
-        placed: list[tuple[float, float]] = []
-        for p, n in badges:                      # up and to the left, along X: hardly an arrow runs that way
-            (u, v), off = P(self.view.to2d(p)), 6.0
-            while any(math.dist((u - off, v + off), other) < 2 * BADGE_R + 0.5 for other in placed):
-                off += 0.5
-            page.ax.plot([u, u - off], [v, v + off], color="k", lw=0.4, zorder=4)
-            page.badge(u - off, v + off, n)
-            placed.append((u - off, v + off))
+        numbered = [(P(numbered_end(part, seen, self.view)), number) for group, shapes in groups if group.numbers
+                    for part, seen, number in zip(group.shapes, shapes, group.numbers, strict=True)]
+        spots = badge_spots([end for end, _ in numbered], ways)
+        for (end, number), spot in zip(numbered, spots, strict=True):
+            page.ax.plot(*zip(end, spot, strict=True), color="k", lw=0.4, zorder=4)
+            page.badge(*spot, number)
         return s
+
+
+def numbered_end(part: cq.Shape, seen: Lines, view: View) -> Spot:
+    """Where a part's number points, in the view's plane: on the lines that
+    can be ``seen`` of it, nearest to the middle of one end of the part, the
+    -X end or, if it is longer that way, the +Y end. Parts that come in one
+    above the other so get their numbers side by side."""
+    corners = triangles(part, SKIN_TOL).reshape(-1, 3)
+    long_x, long_y, _ = np.ptp(corners, axis=0)
+    outward = corners[:, 1] if long_y > long_x else -corners[:, 0]
+    end = middle(corners[outward > outward.max() - BADGE_END])
+    on_part, _ = nearest_points(MultiLineString(seen), Point(view.to2d(end)))
+    return (on_part.x, on_part.y)
+
+
+def badge_spots(ends: list[Spot], arrows: Iterable[list[Spot]] = ()) -> list[Spot]:
+    """Where to put the numbers that point at ``ends``, one for each (page
+    mm): near by, and if possible up and to the left. No number covers
+    another one, its pointer or the end of that, nor any of the ``arrows``
+    (lines of page points)."""
+    keep_free, placed = [LineString(line) for line in arrows], []
+    for i, end in enumerate(ends):
+        others = [Point(other) for j, other in enumerate(ends) if j != i]
+        spots = [Point(end[0] + off * math.cos(math.radians(way)), end[1] + off * math.sin(math.radians(way)))
+                 for off in BADGE_OFF for way in BADGE_WAYS]
+
+        def is_free(spot: Point, pointer: LineString, others=others) -> bool:
+            """Does a number here, with its pointer, cover nothing?"""
+            return (all(spot.distance(thing) > BADGE_R + BADGE_GAP for thing in (*keep_free, *others))
+                    and all(spot.distance(number) > 2 * BADGE_R + BADGE_GAP for number in placed)
+                    and all(pointer.distance(number) > BADGE_R + BADGE_GAP for number in placed))
+
+        spot = next((spot for spot in spots if is_free(spot, LineString([end, spot]))), spots[0])
+        keep_free.append(LineString([end, spot]))
+        placed.append(spot)
+    return [(spot.x, spot.y) for spot in placed]
 
 
 # --------------------------------------------------------------------------- #
@@ -237,26 +291,15 @@ def parts_page(pdf, ins, parts, rodlist):
     pg.save(pdf)
 
 
-def numbered_end(skin: np.ndarray) -> Vec:
-    """Where a part's number points: the middle of one end of the part, the
-    -X end or, if it is longer that way, the +Y end. Parts that come in one
-    above the other so get their numbers side by side."""
-    x, y, z = middle(skin)
-    corners = skin.reshape(-1, 3)
-    long_x, long_y, _ = (corners.max(axis=0) - corners.min(axis=0)).tolist()
-    return (x, y + long_y / 2, z) if long_y > long_x else (x - long_x / 2, y, z)
-
-
 def draw_step(pg: Page, assembly: Assembly, there: list[str], step: Step, box, numbered: bool = True) -> None:
     """The picture of a step in ``box`` (page mm): what is ``there`` already
     in grey, what is new in black where it comes from, with arrows along its
     way and, unless it is one unit, the numbers of its parts."""
-    sc = Scene(step.view)
+    sc, new = Scene(step.view), assembly.exploded(step)
     sc.add([assembly.parts[name] for name in there], color=GREY, lw=0.3)
-    sc.add(assembly.exploded(step).values(), color=BLACK, lw=0.55)
-    badges = [(plus(numbered_end(assembly.skins[name]), step.start(name)), rod_of(name) or NUMBERS[part_of(name)])
-              for name in step.new if numbered]
-    sc.draw(pg, box, arrows=assembly.arrows(step, there), badges=badges)
+    sc.add(new.values(), color=BLACK, lw=0.55,
+           numbers=[rod_of(name) or NUMBERS[part_of(name)] for name in new] if numbered else ())
+    sc.draw(pg, box, arrows=assembly.arrows(step, there))
 
 
 def step_page(pdf, assembly: Assembly, rods: dict[str, Rod], there: list[str], step: Step, n: int):
@@ -287,13 +330,15 @@ def step_page(pdf, assembly: Assembly, rods: dict[str, Rod], there: list[str], s
 
 
 def felt_page(pdf, ins, parts, n):
-    """The light seals: where the felt goes (green, on the body with its
-    caps) and the strips to cut, at 1:1."""
+    """The light seals: where the felt goes (green), on the body and on the
+    caps that hover over it, and the strips to cut, at 1:1."""
     pg = Page()
     pg.step_no(n)
-    sc = Scene(REAR_UP)
-    sc.add([parts[k] for k in ("body", "cap_cassette", "cap_takeup")], color=GREY, lw=0.3)
-    sc.add(ins.felt().values(), color=GREEN, lw=0.9, marked=True)
+    sc, felt, up = Scene(REAR_UP), ins.felt(), (0.0, 0.0, 22.0)
+    for name in ("body", "cap_cassette", "cap_takeup"):         # each with the felt that it carries
+        off = (0.0, 0.0, 0.0) if name == "body" else up
+        sc.add([parts[name].translate(off)], color=GREY, lw=0.3)
+        sc.add([piece.translate(off) for piece in felt_on(name, felt).values()], color=GREEN, lw=0.9, marked=True)
     sc.draw(pg, (14, 34, 200, H - 14))
     x, y = 212, H - 34
     pg.text(x, y + 14, "Black felt, 1 mm, self-adhesive  1:1", size=10, weight="bold")
@@ -301,10 +346,11 @@ def felt_page(pdf, ins, parts, n):
         draw_strip(pg, x, y - strip.width, strip.length, strip.width,
                    f"{strip.count}×   {strip.width:g} × {strip.length:g}", strip.use)
         y -= 22
-    pg.text(W / 2, 22, "Each end plate has a shallow recess all round, on the side that faces the back's end. Side and "
-            "front strips first: they meet without a gap.", size=9, ha="center", color="0.15")
-    pg.text(W / 2, 16, "Then put the cap in and stick the rear strip over plate and cap in one piece. Cut it through "
-            "1 mm outside the cap, on both sides.", size=9, ha="center", color="0.15")
+    m = ins.p.mech
+    pg.text(W / 2, 22, "Body: the recess on the side that faces the back's end. The front strip fits between the side "
+            f"strips; those stand out {m.seal_press:g} mm at the rear.", size=9, ha="center", color="0.15")
+    pg.text(W / 2, 16, "Caps: one strip right across, arms and all; trim it at the arms' ends. The cap presses it on "
+            "the side strips: never cut felt to take a cap off.", size=9, ha="center", color="0.15")
     pg.text(W / 2, 10, "The last strip goes in the groove round the take-up's cap. Paint every edge of the caps matt "
             "black: light creeps in along shiny ones.", size=9, ha="center", color="0.15")
     pg.save(pdf)

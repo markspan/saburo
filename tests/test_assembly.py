@@ -9,9 +9,12 @@ import math
 from collections import Counter
 
 import pytest
+from shapely.geometry import LineString, Point
 
-from assembly import NUMBERS, OFF, TOUCH, Assembly, Move, in_the_way, part_of, rod_of, run_in
-from saburo import PRINT_COPIES, Insert, Params, box, triangles
+from assembly import NUMBERS, OFF, REAR_UP, TOUCH, Assembly, Move, in_the_way, part_of, rod_of, run_in
+from assembly_manual import BADGE_R, badge_spots, numbered_end
+from drawings import project_together
+from saburo import PRINT_COPIES, Insert, Params, box, cyl_y, triangles
 
 ARROW_MIN = 8.0         # mm: a shorter arrow hardly shows which way it goes
 
@@ -81,6 +84,33 @@ def test_every_arrow_is_long_enough_to_read(assembly):
         assert len(arrows) == len(moves)
         for line in arrows:
             assert sum(map(math.dist, line, line[1:])) >= ARROW_MIN
+
+
+def test_a_number_points_at_what_can_be_seen_of_its_part():
+    """In the black and white manual: at the tip of the arm of a block, where
+    the middle of the box round it is thin air; and at a rod where it goes
+    into a hole, not at its end inside."""
+    armed = box(0, 10, 0, 10, 0, 5).union(box(0, 1, 10, 14, 4, 5)).val()
+    rod, holed = cyl_y(1, 0, 20, 30, 0).val(), box(20, 40, 12, 24, -6, 6).cut(cyl_y(1.1, 10, 30, 30, 0)).val()
+    seen = project_together([armed, rod, holed], REAR_UP.d, REAR_UP.x)
+    for part, lines, there in ((armed, seen[0], (0.5, 14, 4.5)), (rod, seen[1], (30, 12, 0))):
+        end = numbered_end(part, lines, REAR_UP)
+        assert min(LineString(line).distance(Point(end)) for line in lines) < 1e-6
+        assert math.dist(end, REAR_UP.to2d(there)) < 1.5
+
+
+def test_no_number_covers_what_another_points_at():
+    """Two parts whose ends lie so close that the second one's number would
+    cover the first's, a third with an arrow where its number would go, and
+    a fourth on its own: that one stands up and to the left, as they should."""
+    ends, arrow = [(0.0, 0.0), (6.0, -6.0), (40.0, 0.0), (80.0, 0.0)], [(30.0, 0.0), (36.0, 12.0)]
+    spots = badge_spots(ends, [arrow])
+    for i, spot in enumerate(spots):
+        number = Point(spot).buffer(BADGE_R)
+        assert not number.intersects(LineString(arrow))
+        for j, (end, other) in enumerate(zip(ends, spots, strict=True)):
+            assert i == j or not number.intersects(LineString([end, other]).union(Point(other).buffer(BADGE_R)))
+    assert spots[3] == pytest.approx((80 - 8.5 / math.sqrt(2), 8.5 / math.sqrt(2)))
 
 
 def test_a_peg_fits_its_hole_or_does_not():
