@@ -332,7 +332,8 @@ def step_page(pdf, assembly: Assembly, rods: dict[str, Rod], there: list[str], s
 
 def felt_page(pdf, ins, parts, n):
     """The light seals: where the felt goes (green), on the body and on the
-    caps that hover over it, and the strips to cut, at 1:1."""
+    caps that hover over it with their own pieces, and the strips to cut, at
+    1:1."""
     pg = Page()
     pg.step_no(n)
     sc, felt, up = Scene(REAR_UP), ins.felt(), (0.0, 0.0, 22.0)
@@ -348,16 +349,15 @@ def felt_page(pdf, ins, parts, n):
                    f"{strip.count}×   {strip.width:g} × {strip.length:g}", strip.use)
         y -= 21
     for k, line in enumerate((
-            "Body, in the recess that faces the back's end: first a pad on each of the four small steps, then the "
-            "side strips over the pads, then the front",
-            "strip, pressed in between those. The gears' end takes the longer side strips and the wide front one: they "
-            f"stand out {m.seal_press:g} mm at the front.",
-            f"At both ends the side strips stand out {m.seal_press:g} mm at the rear. Trim them level with the end "
-            "plate's edge: at its front corners the frame has no room for felt.",
-            "Caps: one strip right across, arms and all; trim it at the arms' ends. The cap presses it on the side "
-            "strips: never cut felt to take a cap off.",
-            "The last strip goes in the groove round the take-up's cap. Paint every edge of the caps matt black: "
-            "light creeps in along shiny ones.")):
+            "First paint the caps' edges and the sloping step under them matt black: light creeps in along shiny ones.",
+            "Put the caps in. A pad on each of the four small steps in the recess that faces the back's end; a strip "
+            "along the rear edge, in one piece over body and cap.",
+            "Cut that one straight down along both edges of the cap: from now on the cap takes its own piece along, "
+            "and nothing is cut again.",
+            "The side strips go from there down over the pads, the front strip in between them. Trim the side strips "
+            "level with the end plate's edge.",
+            "The gears' end takes the longer side strips and the wide front one: they stand out "
+            f"{m.seal_press:g} mm at the front, where the back's floor presses them in.")):
         pg.text(W / 2, 32 - 6 * k, line, size=9, ha="center", color="0.15")
     pg.save(pdf)
 

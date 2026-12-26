@@ -4,19 +4,31 @@ stays on the part that carries it when a cap comes off, and the checks of the
 model see what a gap in them would do. How much light gets in is traced by
 ``python saburo.py`` (``light_report``)."""
 import dataclasses
+import math
 
 import pytest
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 
 import cadquery as cq
-from saburo import LIGHT_JOINT, Insert, Params, open_joints, seal_report, step_assembly, yz_solid
+from saburo import (
+    CAPS,
+    LIGHT_JOINT,
+    LIGHT_LIFT,
+    Insert,
+    Params,
+    caps_lifted,
+    open_joints,
+    seal_report,
+    step_assembly,
+    yz_solid,
+)
 
 P = Params()
 INS = Insert(P)
 L = INS.L
 BOTH_ENDS = pytest.mark.parametrize("side", [1, -1], ids=["cassette", "take-up"])
-PADS = "body, pads under the side strips"
+PADS = "pads under the side strips"
 
 
 def with_shell(**shell) -> Params:
@@ -28,7 +40,7 @@ def test_strips_go_all_the_way_round():
     """At each end of the back the strips close a ring: nothing of the end
     plate shows between two that meet. And what the list says to cut is as
     large as those rings, or a little larger: nothing is missing."""
-    cut = sum(q.count * q.width * q.length for q in INS.felt_strips() if q.use not in (PADS, "round the take-up's cap"))
+    cut = sum(q.count * q.width * q.length for q in INS.felt_strips() if q.use != PADS)
     laid = 0.0
     for side in (1, -1):
         ring = unary_union([strip.buffer(1e-6) for strip in INS.seal_pieces(side).values()])
@@ -78,38 +90,65 @@ def test_a_pad_fills_its_opening():
 
 
 @BOTH_ENDS
-def test_a_cap_comes_off_without_cutting_felt(side):
-    """The felt along the back's rear edge is one piece. It lies on the ends
-    of both side strips, in level joints that the cap presses shut, and above
-    all other felt: nothing that stays on the body is in the cap's way out."""
+def test_a_cap_takes_its_own_piece_of_felt_along(side):
+    """The strip along the back's rear edge goes on in one piece over body and
+    cap, and is cut once, where the cap ends. So the cap's piece ends where
+    the cap does, there is nothing that sticks on both, and nothing on the body
+    is in the cap's way out."""
+    pieces, (lo, hi) = INS.seal_pieces(side), INS.cap_ends(side)
+    cap, rear = pieces["cap"], pieces["rear"].geoms
+    assert (cap.bounds[0], cap.bounds[2]) == (lo, hi)
+    assert len(rear) == 2
+    assert unary_union([cap, *rear]).geom_type == "Polygon"
+    for strip in (*rear, *pieces["sides"].geoms, pieces["front"]):
+        assert strip.bounds[2] <= lo or strip.bounds[0] >= hi or strip.bounds[3] <= cap.bounds[1]
+
+
+@BOTH_ENDS
+def test_a_strip_is_cut_at_the_edge_of_the_cap(side):
+    """Behind its piece of felt the cap is solid, but for the room at its sides
+    (``Mech.cap_gap``): the knife goes down along the cap, into that room."""
+    lo, hi = INS.cap_ends(side)
+    behind = yz_solid(INS.seal_pieces(side)["cap"], side * L.seal_x, side * (L.seal_x + 0.01))
+    backed = INS.cap(side).intersect(behind).val().BoundingBox()
+    room = P.mech.cap_gap
+    assert lo + 0.9 * room < backed.ymin < lo + 1.5 * room
+    assert hi - 1.5 * room < backed.ymax < hi - 0.9 * room
+
+
+@BOTH_ENDS
+def test_a_side_strip_ends_under_the_one_at_the_rear(side):
+    """The strip at the rear runs on over the ends of both side strips: a
+    joint there is as long as those are wide, and lies level."""
     pieces = INS.seal_pieces(side)
-    cap, sides = pieces["cap"], pieces["sides"].geoms
-    assert cap.geom_type == "Polygon"
-    assert len(sides) == 2
-    for strip in sides:
-        joint = cap.intersection(strip)
+    for strip in pieces["sides"].geoms:
+        joint = strip.intersection(pieces["rear"])
         assert joint.length > 0.8 * P.mech.seal_wide_w
-        assert joint.bounds[1] == joint.bounds[3] == L.seal_cap_z
-    assert all(strip.bounds[3] <= cap.bounds[1] for strip in (*sides, pieces["front"]))
+        assert joint.bounds[1] == joint.bounds[3] == L.seal_rear_z
 
 
 @BOTH_ENDS
-def test_a_cap_backs_its_strip_from_end_to_end(side):
-    """Behind that strip the cap is solid all the way, from the tip of one
-    arm to the tip of the other."""
-    behind = yz_solid(INS.seal_pieces(side)["cap"], side * L.seal_x, side * (L.seal_x + 0.5))
-    assert INS.cap(side).intersect(behind).val().Volume() == pytest.approx(behind.val().Volume())
+def test_a_cap_rests_on_its_step_alone(side):
+    """Level with the rear plane a cap touches the body, and does not cut into
+    it. A hair higher it is clear of it all round, so nothing but the sloping
+    step holds it up, and there is as much room at its sides as it says."""
+    cap, body = INS.cap(side).val(), INS.body().val()
+    assert cap.BoundingBox().zmax == pytest.approx(L.rear_z)
+    assert cap.distance(body) == pytest.approx(0, abs=1e-6)
+    assert cap.intersect(body).Volume() == pytest.approx(0, abs=1e-3)
+    lift = P.mech.cap_gap / 2
+    assert cap.translate(cq.Vector(0, 0, lift)).distance(body) == pytest.approx(lift / math.sqrt(2), abs=0.01)
 
 
 @BOTH_ENDS
-def test_a_cap_never_rests_on_its_arms(side):
-    """The arms stay clear of the groove they lie in when the cap shifts any
-    way, or down, by almost the room that they have there."""
-    arms, room = INS.cap_arms(side), P.mech.cap_arm_gap
-    groove, shift = INS.cap_arms(side, gap=room), 0.95 * room
-    assert room > P.mech.cap_gap
-    for way in ((shift, 0, 0), (-shift, 0, 0), (0, shift, 0), (0, -shift, 0), (0, 0, -shift)):
-        assert arms.translate(way).cut(groove).val().Volume() == pytest.approx(0, abs=1e-6)
+def test_a_cap_slides_to_the_middle_of_its_opening(side):
+    """A cap that is put in to one side stands on its step there, and nowhere
+    else, higher by as much as it is out of the middle: so it slides back."""
+    cap, body, off = INS.cap(side).val(), INS.body().val(), 0.8 * P.mech.cap_gap
+    for way in ((off, 0), (-off, 0), (0, off), (0, -off)):
+        aside = cap.translate(cq.Vector(*way, 0))
+        assert aside.intersect(body).Volume() > 0.1
+        assert aside.translate(cq.Vector(0, 0, off + 0.01)).intersect(body).Volume() == pytest.approx(0, abs=1e-3)
 
 
 def test_hiding_a_part_hides_its_felt():
@@ -120,7 +159,7 @@ def test_hiding_a_part_hides_its_felt():
     assert {name for name in whole.objects if "/" in name} == {
         "body/felt_body_pads_cassette", "body/felt_body_pads_takeup",
         "body/felt_body_cassette", "body/felt_body_takeup", "cap_cassette/felt_cap_cassette",
-        "cap_takeup/felt_cap_takeup", "cap_takeup/felt_cap_takeup_round"}
+        "cap_takeup/felt_cap_takeup"}
 
 
 def test_seal_check_needs_the_door_lip():
@@ -156,12 +195,26 @@ def test_seal_check_needs_the_pads():
 
 @BOTH_ENDS
 def test_light_check_opens_every_joint(side):
-    """Four strips make each ring, so it has four joints: two at the ends of
-    the cap's strip, two at those of the front one. In the light check each of
-    them stands open, with a way in for the light across all of it."""
+    """The felt at each end has six joints: two at the ends of the front strip,
+    and at the rear two over the side ones and two where it is cut beside the
+    cap. In the light check each of them stands open, with a way in for the
+    light across all of it."""
     joints = [LineString(line) for line in open_joints(INS, side)]
-    assert len(joints) == 4
+    assert len(joints) == 6
     assert all(line.length > LIGHT_JOINT for line in joints)
     heights = [line.centroid.y for line in joints]
-    assert sum(abs(z - L.seal_cap_z) < LIGHT_JOINT for z in heights) == 2
     assert sum(z == pytest.approx(L.seal_front_z(side)[0]) for z in heights) == 2
+    assert sum(abs(z - L.seal_rear_z) < LIGHT_JOINT for z in heights) == 2
+    cuts = sorted(line.centroid.x for line in joints if line.centroid.y == pytest.approx(L.rear_z))
+    assert cuts == pytest.approx(INS.cap_ends(side), abs=LIGHT_JOINT)
+
+
+def test_light_check_lifts_both_caps_with_their_felt():
+    """In the light check both caps stand a little off their steps, as on a
+    rough print, and the felt on them goes along. All else stays in place."""
+    pieces = {**{name: INS.cap(side) for name, side in zip(CAPS, (1, -1), strict=True)}, **INS.felt()}
+    before, after = ({name: wp.val().BoundingBox() for name, wp in group.items()}
+                     for group in (pieces, caps_lifted(pieces)))
+    risen = {name for name in pieces if after[name].zmin - before[name].zmin == pytest.approx(LIGHT_LIFT)}
+    assert risen == {*CAPS, "felt_cap_cassette", "felt_cap_takeup"}
+    assert all(after[name].zmin == before[name].zmin for name in pieces if name not in risen)

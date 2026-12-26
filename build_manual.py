@@ -795,18 +795,17 @@ def step_pages(kit: Kit, n: int, step: Step, there: list[str], turned: bool) -> 
 # --------------------------------------------------------------------------- #
 
 
-def no_knife(leaf: Leaf, x: float, y: float) -> None:
-    """A knife crossed out, in a disc round (x, y): nothing is cut here."""
+def knife(leaf: Leaf, x: float, y: float) -> None:
+    """A knife with its point at (x, y)."""
     def turned(shape: Polygon) -> Polygon:
-        """From lying along +X, its middle at the origin, to its place."""
+        """From lying along +X with its point at the origin to its place."""
         return affinity.translate(affinity.rotate(shape, 62, origin=(0, 0)), x, y)
 
-    blade = Polygon([(-9, 0), (-3.5, 1.9), (-1, 1.9), (-1, -0.8), (-7.5, -0.8)])
-    grip = rectangle(-1, -1.6, 9, 2.6).buffer(-0.8).buffer(0.8)
-    leaf.area(Point(x, y).buffer(11.0), "white", ARROW, 2.2, z=6.4)
-    leaf.area(turned(blade), "#c9d2d9", INK, 0.6, z=6.5)
-    leaf.area(turned(grip), FAINT, INK, 0.6, z=6.5)
-    leaf.cross(x, y, 5.6)
+    blade = Polygon([(0, 0), (6.0, 1.7), (7.5, 1.7), (7.5, -0.5), (1.3, -0.5)])
+    grip = rectangle(7.5, -1.3, 19, 2.1).buffer(-0.7).buffer(0.7)
+    leaf.area(turned(unary_union([blade, grip])).buffer(0.7), "white", z=6.4)
+    leaf.area(turned(blade), "#dfe5ea", INK, 0.6, z=6.5)
+    leaf.area(turned(grip), ARROW, INK, 0.6, z=6.5)
 
 
 def brush(leaf: Leaf, x: float, y: float) -> None:
@@ -823,14 +822,15 @@ def brush(leaf: Leaf, x: float, y: float) -> None:
 
 
 def felt_page(kit: Kit, n: int) -> Leaf:
-    """The light seals: a picture for every line of the cutting list, in the
-    order in which they go on, with the size of its pieces and how often it
-    is to be done; what goes on at both ends is shown at the take-up's. Then
-    the paint, and a cap on its way in. Nothing is cut in place: the cap
-    brings its own strip, and presses it on the body's."""
+    """The light seals. First the caps' edges get their paint. Then there is a
+    picture for every line of the cutting list, in the order in which the
+    pieces go on, with their size and how often it is to be done; what goes on
+    at both ends is shown at the take-up's. The strip at the rear goes over
+    body and cap in one piece and is cut once, along the cap: from then on the
+    cap takes its own piece along."""
     leaf = Leaf()
     step_number(leaf, n)
-    ins, L, strips = kit.ins, kit.ins.L, kit.ins.felt_strips()
+    ins, L, m, strips = kit.ins, kit.ins.L, kit.ins.p.mech, kit.ins.felt_strips()
     leaf.panel((EDGE, 55.0, EDGE + COLUMN, H - 36))
     strip_list(leaf, (EDGE + 5, 55.0, EDGE + COLUMN, H - 41), strips)
     boxes = grid(RIGHT, 3, 3)
@@ -839,63 +839,74 @@ def felt_page(kit: Kit, n: int) -> Leaf:
         """Strips in their place, or new ``by`` beside it."""
         return Piece(mesh(solid).moved(by), FELT, new=any(by))
 
-    def times(k: int, words: str) -> None:
+    def times(k: int, count: int) -> None:
         """How often the k-th picture is to be done."""
-        leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, words, size=16, weight="bold", ha="right", path_effects=HALO)
+        leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, f"{count}x", size=16, weight="bold", ha="right", path_effects=HALO)
 
-    def shown(k: int, pieces: list[Piece], view: View, focus: Iterable[Vec], places: Sequence[Vec] = (),
-              off: Vec = (0.0, 0.0, 0.0), **how) -> Shot:
-        """The k-th picture, an arrow to each of ``places`` from ``off``."""
+    def words(k: int, text: str, up: float = 3.5, right: bool = False) -> None:
+        """A few words at the bottom of the k-th picture, ``up`` from its edge."""
+        leaf.text(boxes[k][2] - 4 if right else boxes[k][0] + 5, boxes[k][1] + up, text, size=9, weight="bold",
+                  ha="right" if right else "left", path_effects=HALO)
+
+    def shown(k: int, pieces: list[Piece], view: View, focus: Iterable[Vec] = (), places: Sequence[Vec] = (),
+              off: Vec = (0.0, 0.0, 0.0), felt: Felt | None = None, **how) -> Shot:
+        """The k-th picture, an arrow to each of ``places`` from ``off``, where
+        a piece of ``felt`` goes."""
         shot = leaf.window(pieces, view, boxes[k], focus=focus, **how)
         small_number(leaf, boxes[k], k + 1)
         for place in places:
             leaf.arrow([shot.on_page(plus(place, off, share)) for share in (0.9, 0.1)])
-        if k < len(strips):
-            times(k, f"{strips[k].count // len(places)}x")
-            leaf.text(boxes[k][2] - 4, boxes[k][1] + 3.5, f"{strips[k].width:g} × {strips[k].length:g}", size=9,
-                      weight="bold", ha="right", path_effects=HALO)
+        if felt:
+            times(k, felt.count // len(places))
+            words(k, f"{felt.width:g} × {felt.length:g}", right=True)
         return shot
 
-    # on the body, at the inner side of its end plates: the pads, the strips over them and the ones in between
-    end, x, top = kit.without("cap_cassette", "cap_takeup"), L.seal_x, L.rear_z
-    y_mid, half = sum(L.seal_y) / 2, kit.ins.p.mech.seal_wide_w / 2
-    side_y = (L.seal_y[0] - half, L.seal_y[1] + half)
+    end, caps, up = kit.without("cap_cassette", "cap_takeup"), ["cap_cassette", "cap_takeup"], (0.0, 0.0, 16.0)
+    x, top, y_mid, half = L.seal_x, L.rear_z, sum(L.seal_y) / 2, m.seal_wide_w / 2
+    # the paint: a cap lies on its rear face, as it was printed
+    lid, z0 = kit.assembly.parts["cap_cassette"], ins.cap_step_z(1)
+    edge, rim = lid.val().BoundingBox(), box(L.slot_x1, 90, -90, 90, z0, top - 0.05)
+    shot = shown(0, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
+                 View((0.75, -0.6, -0.6), up=(0, 0, -1)), margin=8.0)
+    brush(leaf, *shot.on_page((edge.xmax - m.cap_step / 2, edge.ymin + 14, z0 + m.cap_step / 2)))
+    times(0, len(caps))
+    words(0, "edge and step\nmatt black")
+    # the pads, on the inner side of the end plates
+    pads, rear, sides_gears, sides_slide, front_gears, front_slide = strips
     away, forward = 17.0, (0.0, 0.0, -14.0)
-    plate, pads = kit.cut(end, box(-90, 5 - x, -90, 90, -90, 90)), [q.centroid for q in L.seal_pads().geoms]
-    shown(0, [*plate, strip(ins.felt_pieces(-1)["pads"], (away, 0.0, 0.0))], View((0.8, -0.5, 0.45)),
-          corners(-x, away - x, -36, 38, -2, 20), [(-x, q.x, q.y) for q in pads], (away, 0.0, 0.0), margin=5.0)
-    for k, side in ((1, -1), (2, +1)):
+    plate, steps = kit.cut(end, box(-90, 5 - x, -90, 90, -90, 90)), [q.centroid for q in L.seal_pads().geoms]
+    shown(1, [*plate, strip(ins.felt_pieces(-1)["pads"], (away, 0.0, 0.0))], View((0.8, -0.5, 0.45)),
+          corners(-x, away - x, -36, 38, -2, 20), [(-x, q.x, q.y) for q in steps], (away, 0.0, 0.0), pads, margin=5.0)
+    # across the rear of body and cap, and the cuts along the cap
+    pieces, seen = ins.felt_pieces(-1), View((0.62, -0.5, 0.8))
+    closed, whole = [*kit.put([*end, *caps]), strip(pieces["pads"])], pieces["rear"].union(pieces["cap"])
+    shown(2, [*closed, strip(whole, up)], seen, corners(-x - 12, 20 - x, -36, 38, 16, top + 22),
+          [(-x, y_mid, top)], up, rear)
+    words(2, "level with\nthe rear")
+    shot = shown(3, [*closed, strip(pieces["rear"]), strip(pieces["cap"])], seen,
+                 corners(-x - 6, 12 - x, *ins.cap_ends(-1), top - 10, top + 31))
+    for y in ins.cap_ends(-1):
+        knife(leaf, *shot.on_page((-x, y, top)))
+    times(3, 2 * len(caps))
+    words(3, "straight down,\nalong the cap")
+    # down the sides and across the front
+    for k, side, down, front in ((4, -1, sides_gears, front_gears), (5, +1, sides_slide, front_slide)):
         pieces, inward = ins.felt_pieces(side), (-side * away, 0.0, 0.0)
         near = sorted((side * (x + 12), side * (x - 20)))
-        pieces = {name: strip(solid) for name, solid in pieces.items()} | {
-            f"new {name}": strip(pieces[name], by) for name, by in (("sides", inward), ("front", forward))}
-        shown(k, [*kit.put(end), pieces["pads"], pieces["new sides"]], View((-side * 0.62, -0.5, 0.8)),
-              corners(*near, -36, 38, 4, top), [(side * x, y, 20.0) for y in side_y], inward)
+        there = [*kit.put([*end, *caps]), *(strip(pieces[name]) for name in ("pads", "rear", "cap"))]
+        shown(k, [*there, strip(pieces["sides"], inward)], View((-side * 0.62, -0.5, 0.8)),
+              corners(*near, -36, 38, 4, top), [(side * x, y, 20.0) for y in (L.seal_y[0] - half, L.seal_y[1] + half)],
+              inward, down)
         # beside the lower end of the strip in front, which is what they are about
-        margin, ha = (boxes[k][2] - 4, "right") if side < 0 else (boxes[k][0] + 5, "left")
-        leaf.text(margin, boxes[k][1] + 10, "trim level with\nthe body's edge", size=9, weight="bold", ha=ha,
-                  path_effects=HALO)
-        shown(k + 2, [*kit.put(end), pieces["pads"], pieces["sides"], pieces["new front"]],
+        words(k, "trim level with\nthe body's edge", up=10, right=side < 0)
+        shown(k + 2, [*there, strip(pieces["sides"]), strip(pieces["front"], forward)],
               View((-side * 0.62, 0.5, -0.8), up=(0, 0, -1)), corners(*near, -36, 38, -10, 10),
-              [(side * x, y_mid, sum(L.seal_front_z(side)) / 2)], forward)
-    # on the caps
-    up, out, across, round_cap = (0.0, 0.0, 16.0), (-9.0, 0.0, 0.0), ins.felt_pieces(-1)["cap"], ins.takeup_cap_felt()
-    cap, turn = kit.assembly.parts["cap_takeup"].val().BoundingBox(), round_cap.val().BoundingBox().center
-    shown(5, [*kit.put(["cap_takeup"]), strip(across, up)], View((0.62, -0.5, 0.62)), (),
-          [(-x, y_mid, top)], up, margin=7.0)
-    shown(6, [*kit.put(["cap_takeup"]), strip(across), strip(round_cap, out)],
-          View((-0.75, -0.6, 0.45)), (), [(cap.xmin, y_mid, turn.z)], out, margin=9.0)
-    lid = kit.assembly.parts["cap_cassette"]
-    edge = lid.val().BoundingBox()
-    rim = box(L.slot_x1, 90, -90, 90, ins.cap_step_z(1) + ins.p.mech.cap_step, edge.zmax - 0.05)
-    shot = shown(7, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
-                 View((0.75, -0.6, 0.45)), (), margin=8.0)
-    brush(leaf, *shot.on_page((edge.xmax, edge.ymin + 14, edge.zmax - 1)))
-    leaf.text(boxes[7][0] + 5, boxes[7][1] + 4.5, "edges matt black,\non both caps", size=9, weight="bold")
-    shown(8, [*kit.sealed(end), *kit.sealed(["cap_takeup"], up, new=True)], View((0.62, -0.5, 0.8)),
-          corners(-x - 12, 20 - x, -36, 38, 16, top + 18), [(-x, y, top) for y in side_y], up)
-    no_knife(leaf, boxes[8][2] - 14, boxes[8][1] + 14)
-    times(8, "2x")
+              [(side * x, y_mid, sum(L.seal_front_z(side)) / 2)], forward, front)
+    # a cap comes off with its own piece
+    shot = shown(8, [*kit.sealed(end), *kit.sealed(caps[1:], up, new=True)], seen,
+                 corners(-x - 12, 20 - x, -36, 38, 16, top + 18))
+    leaf.arrow([shot.on_page(plus((-x, y_mid, top), up, share)) for share in (0.1, 0.9)])
+    times(8, len(caps))
     return leaf
 
 

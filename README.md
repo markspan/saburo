@@ -29,6 +29,29 @@ handful of values are still assumptions (see "Still to check").**
 colour, from the print plate to the first picture. The short version, in black
 and white, is `manual/saburo_assembly_manual.pdf`.
 
+## Plain caps, 2026-12-26
+
+The arms that both caps had got a day earlier looked convoluted and fragile to
+Mark. So each thing that keeps light out round the caps was taken away in turn,
+and the light traced again. The arms turned out to bring nothing. Each cap is a
+plain plug again, which rests on a step.
+
+| Found | Fixed by | Checked by |
+|---|---|---|
+| The arms, 2 to 2.5 mm thin and up to 16 mm long, were there to carry the felt along the back's rear edge, so that it never had to be cut. A cut beside a cap does no harm: the cap's step lies right behind it. The weakest joint of all was one under the arms. | No arms, and no grooves for them in the body. The strip goes over body and cap in one piece and is cut once, along the cap. From then on the cap takes its own piece along (`Insert.seal_pieces`). | `light_report`, `tests/test_felt.py` |
+| It is the step that keeps light out beside a cap, and only while the cap lies on it. | It is 1.5 mm wide instead of 1.0, and all of it carries: the cap lies on the slope and slides to the middle by itself. So there can be 0.2 mm of room at its sides instead of 0.1, and it needs less trimming (`Insert.drop_opening`). | `light_report`, with both caps 0.1 mm off their steps; `tests/test_felt.py` |
+| On that step the take-up's cap is dark enough without felt round it. | Left out, and its groove with it. | `light_report` |
+| Without its arms the take-up's cap could slide along the film, towards the gate. | A shoulder on both sides of its lid, as the cassette's cap had (`Layout.lid_shoulder_x`). | `hold_report` |
+
+Can the felt beside the caps go too, so that the groove for the door's lip does
+the work alone? No. Beside the take-up's cap only a thin rim of the door reaches
+into that groove. Without the felt there the film shows light within a second
+between glossy walls, and within half a minute even between matt ones. So that
+felt stays, on the body, for good.
+
+Changed: the body, both caps and the felt's cutting list (see "Hardware"). The
+fit gauge and all other parts stayed as they were.
+
 ## Thin walls and loose parts, 2026-12-26
 
 The question whether the edge that the insert stands on could be wider (yes)
@@ -70,6 +93,10 @@ angle, which makes no difference. The other parts are those of 2026-12-24. The
 felt has a new cutting list (see "Hardware").
 
 ## Stepped caps, 2026-12-25
+
+The arms described here are gone again (see "Plain caps"). Traced with the light
+check of today, the cut that they were made to avoid is no worse than any other
+joint in the felt.
 
 | Found | Fixed by | Checked by |
 |---|---|---|
@@ -159,8 +186,8 @@ Forces are calculated for PETG (E 2100 N/mm²), not measured: read them as
 | Advance | Knob straight on the take-up spool's axis, above the back's -Y side. Both are glued on one 4 mm steel shaft, which runs in a reamed boss on the housing's -Y wall and, past the spool, in the +Y wall. About 0.9 to 1.2 knob turns per frame. |
 | Rewind | Knob straight on the cassette's axis: its 4 mm steel shaft runs in a reamed boss on the housing's -Y wall and carries a printed fork, whose slot drops over the bar in the spool's flat end. Pull the knob out 9.2 mm and the fork leaves the spool: the cassette lifts out. |
 | Knobs | Both Ø17 x 7 mm, on the back's -Y side, behind its two latches. The rim has 30 round flutes for grip; a ring and an arrow are cut into the outer face. Seen from outside, the advance knob's arrow points anticlockwise (winds the film on) and the rewind knob's clockwise (winds it back). A neck as wide as the bearing's boss holds the rim 1.8 mm off the door, clear of its leather; beyond the door's end a fingertip fits behind the rim, to pull the rewind knob out. The advance knob's rim stays 3.2 mm behind the push pad of the latch beside it, the rewind knob's 6.8 mm, so both latches can still be pressed; that limits `Mech.knob_r` to 9.2. |
-| Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap fills the opening above the spool and rests on a 45 deg chamfered step halfway up (light has to turn twice to get past it). Its lid reaches in under the door and carries the leaf spring that stands on the door's floor there: the shut door holds the cap down, and it comes off only with the door open. Two arms go on from the cap along the end plate's rear edge, to both sides of the back: they carry the felt there. The groove they lie in leaves them 0.2 mm all round, twice the gap round the cap, so the cap rests on its step and not on its arms. |
-| Light seals | Strips of 1 mm black felt in a shallow recess round each end plate and its cap, in a closed ring against the end of the back: the frame's end wall at the front, the frame's walls and the door at the sides, the door's end lip at the rear. Those at the sides and the front stick on the body, the front one in between the side ones: light in a joint there has to go round a corner to get out of it. (With the front strip under the side ones a joint would look straight at the film.) The one at the rear sticks on the cap, from tip to tip of its arms, so no felt is cut to take a cap off; the cap presses it 0.3 mm into the ends of the side strips. In its four corners, just outside the door's ends, the back is open. It shuts them with black foam of its own, up to 1 mm deeper than its end face: a pad under each side strip lifts the felt into that foam. So the back's foam is part of the seal, as it is with the original insert. Under each arm runs a rib, beside the slot: light that gets in behind the arm has to turn three times on its way past both. A groove round the take-up's cap takes one more strip. Everywhere else light has to bounce through a narrow gap. Followed in through the built parts, with every joint in the felt 0.2 mm open, daylight in open shade does not reach the film between dull black walls. Between walls as smooth as glass it shows on ISO 400 film after about 40 minutes: first through a joint under the take-up's cap, which that cap presses shut in earnest, and after three hours along the edge of the cassette's cap. Hence the matt black paint there. With the felt forgotten it takes less than a second. |
+| Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap closes the opening above the spool: a plain plug that rests all round on a step, 1.5 mm wide and sloping at 45 deg. On that slope it slides to the middle by itself, with 0.2 mm of room at its sides, and light has to turn twice to get past it. Its lid reaches in under the door and carries the leaf spring that stands on the door's floor there: the shut door holds the cap down, and it comes off only with the door open. A shoulder on both sides of the lid keeps the cap in its place along the film. |
+| Light seals | Strips of 1 mm black felt in a shallow recess round each end plate and its cap, in a closed ring against the end of the back: the frame's end wall at the front, the frame's walls and the door at the sides, the door's end lip at the rear. Those at the sides and the front stick on the body, the front one in between the side ones: light in a joint there has to go round a corner to get out of it. (With the front strip under the side ones a joint would look straight at the film.) The strip at the rear goes on before those, over body and cap in one piece, and is cut once, straight down along the cap's edges. From then on the cap takes its own piece along, and no felt is cut to load a film. Behind that cut lies the cap's step. In its four corners, just outside the door's ends, the back is open. It shuts them with black foam of its own, up to 1 mm deeper than its end face: a pad under each side strip lifts the felt into that foam. So the back's foam is part of the seal, as it is with the original insert. Everywhere else light has to bounce through a narrow gap. Followed in through the built parts, with every joint in the felt 0.2 mm open and both caps 0.1 mm off their steps, daylight in open shade takes weeks to show on ISO 400 film between dull black walls. Between walls as smooth as glass it takes about half an hour, and most of the light comes through the joints in the felt at the dark slide's end and along the edge of the cassette's cap. Hence the matt black paint on the caps' edges and steps: with that, even a cap that stands 0.2 mm up keeps the light out for more than an hour, and without it for two minutes (traced once, with the rest as smooth as glass). With the felt forgotten it takes less than a second. |
 | Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 2.5 mm behind rail A (5 in its corners), the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the frame's floor outside the wall (M2, 2.0 mm in front of rail A) on a seat along the wall, 1.5 mm wide at the gears' end and 1.1 at the dark slide's, and is clear of all else there: at the dark slide's end of the leaf spring that holds the pin of the slide's holder and of a rim, at the gears' end of a post and, on the latches' side, of a sloping wall. Beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the thicker ends of the frame's long walls place it, 58.0 mm apart: a tab at each end comes to 0.25 mm of the hinge-side one, the side wall to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot locates the insert along X. On the hinge side (+Y) nothing passes the inner edge of the original's hinge-side roller for \|x\| < 29.5, and nothing y = 28.5 nearer the ends, where the wall round the cassette needs the room (checked against no-go blocks). The photo of the door's open end shows nothing there before y = 31.8. In the first print the end plates came 0.31 mm from the door near the hinge and stopped it (2026-12-17). The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
@@ -182,7 +209,8 @@ than 8 deg (advance) and 5 deg (rewind) before they are stopped, the lip 0.7 mm
 or more off the sprocket's teeth (`cassette_report`); the felt lies at least
 0.7 mm wide against the back all
 round (`seal_report`), and daylight does not get to the film, not even with
-every joint in the felt 0.2 mm open (`light_report`); the gears mesh; every part
+every joint in the felt 0.2 mm open and both caps 0.1 mm off their steps
+(`light_report`); the gears mesh; every part
 is held where it is, whichever way it is pushed, but for those that come out to
 load a film (`hold_report`); no wall is thinner than two printed lines
 (`wall_report`); every part prints without support except where listed.
@@ -267,7 +295,7 @@ tried on the faults that they once found.
   the largest cassette, a full take-up roll, shell/cover obstacle, the door's
   springs, and the room for the hinge, the dark-slide handle and the latches.
   The body and the caps are groups, each with its own felt: `cap_takeup` holds
-  the cap and the two strips that it carries.
+  the cap and the piece of the rear strip that it takes along.
 * `saburo_body.step`: the body alone, for CAD.
 * `out/stl/*.stl`: printable parts, each already turned to its print pose and
   set on the bed (lowest point z = 0, centred on x = y = 0): load and slice.
@@ -278,7 +306,7 @@ tried on the faults that they once found.
   look at in any STL viewer, not to print. The back, the cassette and the
   film are left out so that the parts stay visible; the STEP assembly has them.
 * `out/saburo_plate.stl`: all parts in one file, laid out on one 220 x 220 mm
-  bed, packed as small as the packer finds (now 185 x 122 mm; parts may be
+  bed, packed as small as the packer finds (now 129 x 168 mm; parts may be
   turned 90 degrees on the bed), 6 mm apart for a brim and centred. The two
   bow springs lie just above the pressure plate, 3 mm apart. Load it as one
   object and slice. Most slicers can split it into
@@ -308,7 +336,7 @@ the model, so its output can never disagree with it.
 | `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembled.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~3 min |
 | `python -m pytest tests` | nothing: checks the numbers, single parts, the steps of the manuals and how the drawings and pictures are made | ~3 min |
 | `python render.py` | `out/preview_*.png` | ~40 s |
-| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (539 builds) on all cores | 11 to 19 min on 4 cores |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (534 builds) on all cores | 11 to 19 min on 4 cores |
 | `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~2 min |
 | `python build_manual.py` | `manual/saburo_build_manual.pdf`; takes its 83 pictures on all cores. `python build_manual.py 60` makes a quick draft | ~5 min on 4 cores |
 
@@ -349,10 +377,10 @@ report say "not on a part".
 |---|---|---|
 | 2 mm steel rod | A 45.5, B 40.5, C 7.5 mm | A idler roller, B capstan sprocket, C click wheel (lengths from the model, drawn 1:1 in the manuals) |
 | 4 mm steel rod | D 63.5, E 26.5 mm | D advance knob and take-up spool, E rewind knob and fork. Plain round rod, cut square, its ends deburred |
-| Black felt, 1 mm, self-adhesive | 4 pads of 5 x 5, strips of 5 x 40 (2), 5 x 36 (2), 5 x 59, 2 x 59, 2 x 69 (2) and 2 x 64 mm | The light seals. On the body: the pads on the four small steps; the side strips over them, the longer two at the gears' end, trimmed level with the end plate's edge (at its front corners the frame has no room for felt); between those the front strips, the wide one at the gears' end. On the caps: across the back, 2 x 69; round the take-up's cap, 2 x 64 (drawn 1:1 in the manuals) |
+| Black felt, 1 mm, self-adhesive | 4 pads of 5 x 5, strips of 2 x 69 (2), 5 x 39 (2), 5 x 36 (2), 5 x 59 and 2 x 59 mm | The light seals, in the order they go on (drawn 1:1 in the manuals). The pads on the four small steps. The 2 x 69 along the rear edge, over body and cap, cut once along the cap's edges. The side strips from there down over the pads, the longer two at the gears' end, trimmed level with the end plate's edge (at its front corners the frame has no room for felt). Between those the front strips, the wide one at the gears' end |
 | 2 mm and 4.1 mm drill | | 2 mm: clean the axles' holes. 4.1 mm: ream both knob-shaft bearings, the spool, the fork and both knobs |
 | Thin superglue | | Rod D in the advance knob and the spool, rod E in the rewind knob and the fork, capstan gear on its hub (flat on flat), rails and springs on the pressure plate, retainer bar on its posts. Rods A, B and C at one end only: A in one bracket, B in the bracket without the hub, C in the yoke arm on the film side. Never where a part turns. |
-| Matt black paint | | The inside of the body round the gate, and every edge of both caps: light creeps in along shiny ones |
+| Matt black paint | | The inside of the body round the gate, and the edges and steps of both caps: light creeps in along shiny ones |
 | White paint or wax crayon | | Optional: rub it into the knobs' arrows and wipe the face clean, so that they show up on the black |
 
 ## Printing
@@ -364,16 +392,16 @@ report say "not on a part".
 * Body: matte black, **rear down**: the end plates', housings' and side
   walls' backs share one flat rear plane (z 37.7) that goes on the bed, and
   everything grows up from it towards the film side. The housings' rooms
-  have 90 deg V bottoms, the caps' steps 45 deg chamfers and the grooves for
-  the caps' arms roofs that slope as much, so they print as they are; over the
-  two windows for the carrier go short bridges. Support is needed only under the
-  detent yoke arms and pawl beam and the tips of the four roller brackets.
-  `out/preview_print.png` shows where: 283 mm² with
+  have 90 deg V bottoms and the steps for the caps slope at 45 deg, so they print
+  as they are; over the two windows for the carrier go short bridges. Support is
+  needed only under the detent yoke arms and pawl beam and the tips of the four
+  roller brackets. `out/preview_print.png` shows where: 316 mm² with
   every small ledge and bridge counted in; `python saburo.py` fails if a
   change makes that more than 350 mm².
-* The first layers spread a little on the bed: at the rear edges of the caps,
-  their arms and the grooves these lie in. Trim those edges until each cap,
-  still without its felt, drops in by its own weight and lies flush.
+* The first layers spread a little on the bed, at the rear edges of the caps and
+  of the openings they go in. If a cap does not drop in by its own weight and lie
+  flush, trim those edges, or clean the step under it. Do that before the felt
+  goes on.
 * Every STL comes in its print pose (`PRINT_POSE` in `saburo.py`; `python
   saburo.py` lists each with its flat area on the bed and what overhangs):
   flat parts flat, round parts standing on an end, the pressure plate's
@@ -417,8 +445,8 @@ report say "not on a part".
      turn (4 teeth). Backwards is fine: the V-notch lets the bump out
      either way.
   4. Seat both perforation rows on the teeth without turning the sprocket.
-     Put both caps on, each with its felt, and close the door: it holds them
-     down.
+     Put both caps on, each with its piece of felt, and close the door: it holds
+     them down.
   5. Wind 2 clicks (the first after 4 perforations, the second 13 later).
      The next frame is the first clean one.
 
@@ -432,8 +460,8 @@ report say "not on a part".
   `Layout.loading`). If the first frame of a test roll shows fog at its
   edge, turn the sprocket back two turns instead of one.
 * Unloading: rewind with the rewind knob until the leader leaves the take-up,
-  open the door, take the cassette's cap off by the inner edge of its lid (not
-  by an arm), pull the rewind knob out and lift the cassette out.
+  open the door, take the cassette's cap off by the inner edge of its lid, pull
+  the rewind knob out and lift the cassette out.
 * After that, one click = one frame: stop at the click (it is a detent, not
   a stop; you can wind past it).
 
@@ -524,17 +552,18 @@ report say "not on a part".
   uneven spacing, a guide that presses the film onto the sprocket is the fix.
 * **Light.** The felt does the work: without it film would show the light within
   a second. It has to meet itself at every corner, and the back's end all round.
-  Leave out any one piece and between glossy walls the film shows it within
-  seconds. Only the front strip at the gears' end just makes sure (the trace finds
-  no more light without it), and without the one round the take-up's cap it takes
-  some ten minutes instead of 40. A joint that stands open 0.2 mm does no harm, if
-  the front strips lie in between the side ones. The rest is up
-  to dull walls: print matt black, and paint the caps' edges. The trace knows
-  the shapes of the model, not the warp and the seams of a print: put a test roll
-  in the sun before you trust it.
+  Leave out a side strip, the front one at the dark slide's end or the ends beside
+  the take-up's cap, and between glossy walls the film shows it within a second;
+  without the piece on the cassette's cap within a minute. The others just make
+  sure: the trace finds little or no more light without them. A joint that stands
+  open 0.2 mm does no harm, if the front strips lie in between the side ones; nor
+  does a cap that stands 0.1 mm up. The rest is up to dull walls: print matt
+  black, and paint the caps' edges and steps. The trace knows the shapes of the
+  model, not the warp and the seams of a print: put a test roll in the sun before
+  you trust it.
 * **Caps held by the door.** Each cap is held down by the door's leaf spring on
-  its lid; its outer end and the tips of its arms only by their fit. If one
-  stands up there, trim its edges or its groove until it lies flush.
+  its lid; its outer end only by its fit. If that stands up, trim the cap's edges
+  or clean its step until it lies flush.
 * **Rewind knob.** Nothing but friction keeps it pushed in. If it slides out the
   fork leaves the spool: push it back in, turning, before you rewind.
 * **Size.** 115.5 mm long against the original's 91.4: the spools stand out

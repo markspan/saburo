@@ -69,17 +69,18 @@ Design (all manual, no camera coupling)
   a second such shaft carries the knob and a printed fork, whose tines take
   the bar in the cassette's spool; pull the knob out (``Layout.crank_pull``)
   to free the cassette.
-* Housings: a cradle under each spool, closed by a cap. The cap fills the
-  drop-in opening above the spool and rests on a step in it; inside the door
-  its lid carries the door's leaf spring, so the shut door holds it down. Its
-  two arms lie in the end plate's rear edge, right across the back.
+* Housings: a cradle under each spool, closed by a cap. The cap is a plain
+  plug in the drop-in opening above the spool, and rests all round on a
+  sloping step in it; inside the door its lid carries the door's leaf spring,
+  so the shut door holds it down.
 * Light: black felt between the end plates with their caps and the back's
-  ends, and round the take-up's cap (``Insert.felt``). In the back's four open
-  corners a pad under it lifts it against the back's own foam. Along the rear
-  edge it is one piece on the cap's arms, so no felt is cut to take a cap off,
-  and the cap presses it on the body's felt as it goes in. Everywhere else
-  light has to bounce its way through a narrow gap. ``light_report`` follows
-  it in, ``seal_report`` checks that the felt meets the back all round.
+  ends (``Insert.felt``). In the back's four open corners a pad under it lifts
+  it against the back's own foam. The strip along the rear edge goes on over
+  body and cap in one piece, and is cut once, at the cap's edges: from then on
+  the cap takes its own piece along. Light that comes through such a cut finds
+  the cap's step behind it. Everywhere else it has to bounce its way through a
+  narrow gap. ``light_report`` follows it in, ``seal_report`` checks that the
+  felt meets the back all round.
 * Supports: every turning part has two radial supports and an axial stop
   each way; rods are glued at one end only; the plate has two posts so it
   cannot turn, in a bar that clicks into both side walls and takes the
@@ -354,6 +355,7 @@ class Mech:
     carrier_sill: float = 1.3          # ... past a strip of that wall, this high, which keeps the bar in
     # spools (through the door's open ends) -------------------------------------
     cassette_z: float = 22.5           # cassette axis height behind the film plane
+    spindle_wall: float = 0.9          # wall between the slot and the pocket for its long spool end: keeps light out
     lip_deg: float = 183.0             # cassette held with its lip on this side (deg from +X towards +Z, seen from -Y)
     takeup_z: float = 19.2             # take-up axis height: clears the sprocket (a full roll) and the dark slide
     takeup_core_r: float = 8.0         # take-up core radius: the film wraps the sprocket ~100 deg from the first turn
@@ -398,31 +400,27 @@ class Mech:
     wall_top_gap: float = 0.45         # side walls and plate backs stop this far below the door's floor
     root_r: float = 0.6                # rounds the inside corners where small arms stand on a wall
     # caps ---------------------------------------------------------------------------
-    cap_step: float = 1.0              # cap's light-trap step: ledge width round the drop-in opening
-    cap_gap: float = 0.1               # cap to housing on the opening's sides
+    cap_step: float = 1.5              # width of the 45 degree step all round a cap: its seat, and its light trap
+    cap_rim: float = 1.1               # what a housing's wall leaves standing round a cap, outside that step
+    cap_gap: float = 0.2               # room at a cap's sides: it rests on its step alone, and that centres it
     cap_edge: float = 0.35             # least height of a cap's side above its step: no knife edge
     cap_leg: float = 0.8               # a cap's sides end where the round room leaves them this thin: no knife edge
     cap_corner_r: float = 0.6          # rounds the drop-in opening's corners, so that the cap does not jam
-    cap_arm_t: float = 2.0             # a cap's arms, along the end plate's rear edge: thickness behind the felt
-    cap_rib_t: float = 1.7             # ... and of the rib under them, at the slot
-    cap_rib_h: float = 4.0             # ... how far that reaches down from the rear plane
-    cap_arm_gap: float = 0.2           # ... room round both in their groove: ample, since light has to turn three times
     lid_t: float = 4.5                 # cap's lid over the room inside the door: thickness under the door's spring
     lid_press: float = 1.2             # ... presses the door's spring in this far
     lid_rim_t: float = 1.0             # walls beside the lid's pocket for that spring
+    lid_shoulder: float = 3.0          # ... each lid is this much narrower, at both sides, than the take-up's room
     # light seals: black self-adhesive felt ------------------------------------------
     felt_t: float = 1.0                # the felt as it comes: thickness
     seal_room: float = 0.8             # ... the room left for it, which presses it
     seal_wide_w: float = 5.0           # wide strips: at the sides of both ends, and across the gears' end from M2 up
-    seal_slim_w: float = 2.0           # narrow strips: across the dark slide's end, on the caps and round the take-up's
+    seal_slim_w: float = 2.0           # narrow strips: across the front of the dark slide's end, and the rear of both
     seal_in: float = 0.2               # the side strips keep this far outside the frame's opening
     seal_pad_in: float = 0.1           # pads under the side strips end this far inside the openings beside the door.
                                        # So do their steps. The strip over a pad then meets the back's own foam right
                                        # up to the opening's edges; a pad cut longer only fills more
     seal_pad_step: float = 0.2         # ... each lies on a step this high, which shows its place
-    seal_press: float = 0.3            # the body's strips stand out this far, where something presses them in.
-                                       # At the rear the caps' strips press on the side ones, which shuts the joints
-                                       # there; at the gears' end the floor, M2, presses on all of them
+    seal_press: float = 0.3            # at the gears' end the strips stand out this far in front: M2 presses them in
     # supports (README "Supports") -------------------------------------------
     # Every turning part has two radial supports and a stop in both axial
     # directions; support_report() checks the numbers below.
@@ -822,11 +820,10 @@ class Layout:
         allow that must stay outside the slot, i.e. outside the door's end:
         the crank shaft's bearing (``boss_r``), and the room for the
         cassette's long spool end with a wall beside it that keeps the
-        slot's light out. That wall is a little less than ``cap_step``, so
-        that the cap's step cuts through it and leaves no thin fin."""
+        slot's light out (``spindle_wall``). The cap's step is wider than that
+        wall is thick: it cuts right through it and leaves no thin fin."""
         f, m = self.p.film, self.p.mech
-        wall = m.cap_step - m.cap_gap
-        return (self.slot_x1 + max(self.boss_r, wall + m.clearance + f.spindle_r), m.cassette_z)
+        return (self.slot_x1 + max(self.boss_r, m.spindle_wall + m.clearance + f.spindle_r), m.cassette_z)
 
     @property
     def takeup_c(self) -> tuple[float, float]:
@@ -1083,15 +1080,20 @@ class Layout:
         return self.fork_y[0] - self.crank_pull - self.p.mech.axial_gap
 
     @property
+    def cap_wall(self) -> float:
+        """Thickness of a housing's wall that a cap rests in: its step, and
+        the rim outside that."""
+        return self.p.mech.cap_step + self.p.mech.cap_rim
+
+    @property
     def wall_out_neg(self) -> float:
         """Outer face of both housings' -Y wall: behind the fork's bore."""
         return self.fork_room_y - self.p.mech.wall
 
     @property
     def wall_out_pos(self) -> float:
-        """Outer face of both housings' +Y wall (the cap's step is inside it)."""
-        m = self.p.mech
-        return self.spindle_room_y + m.cap_step + m.wall
+        """Outer face of both housings' +Y wall."""
+        return self.spindle_room_y + self.cap_wall
 
     @property
     def door_out_y(self) -> float:
@@ -1190,6 +1192,19 @@ class Layout:
         return self.lid_pocket_x[0] - self.p.mech.lid_rim_t
 
     @property
+    def lid_half_y(self) -> float:
+        """Half the width of both lids, below their step."""
+        return self.takeup_wall_y - self.p.mech.lid_shoulder
+
+    @property
+    def lid_shoulder_x(self) -> float:
+        """|x| of the shoulders in which both lids end: up to there an opening
+        is as wide as the lid, from there on as its spool's room. They place
+        the cap along the film. The cassette's room begins there; the take-up's
+        a little further in, but its spool drops in clear of them."""
+        return self.cassette_c[0] - self.cavity_r(+1)
+
+    @property
     def lid_pad_z(self) -> float:
         """Bottom of the lid's pocket: the door's spring stands on it, pressed
         in by ``lid_press``."""
@@ -1197,8 +1212,8 @@ class Layout:
 
     # Felt fills the gap between each end plate and the end of the back, in a
     # closed ring: at the front it lies against the frame's end wall, at the
-    # sides against the frame's walls and the door, and at the rear, on the cap's
-    # arms, against the door's end lip. The closing door slides over it.
+    # sides against the frame's walls and the door, and at the rear, on end plate
+    # and cap, against the door's end lip. The closing door slides over it.
     @property
     def seal_x(self) -> float:
         """|x| of the felt's back, in a recess in the end plate's inner face:
@@ -1232,7 +1247,7 @@ class Layout:
         strips would be thinner than a printed line. The strips' inner edges
         show where they go."""
         (y0, y1), (z0, z1) = self.seal_y, self.seal_front_z(side)
-        return rect(-60, z0, 60, self.rear_z).difference(rect(y0, z1, y1, self.seal_cap_z))
+        return rect(-60, z0, 60, self.rear_z).difference(rect(y0, z1, y1, self.seal_rear_z))
 
     @property
     def side_openings(self) -> tuple[Polygon, Polygon]:
@@ -1255,15 +1270,9 @@ class Layout:
                              for y0, z0, y1, z1 in (q.bounds for q in self.side_openings)])
 
     @property
-    def seal_cap_z(self) -> float:
-        """Lower edge of the felt on the caps, across the back: from there on
-        a cap carries the felt, up to there the body."""
+    def seal_rear_z(self) -> float:
+        """Lower edge of the strips of felt along the rear edge."""
         return self.rear_z - self.p.mech.seal_slim_w
-
-    @property
-    def cap_arm_x(self) -> float:
-        """|x| of the outer side of the caps' arms."""
-        return self.seal_x + self.p.mech.cap_arm_t
 
     @property
     def end_outer_x(self) -> float:
@@ -1393,8 +1402,7 @@ class Layout:
     def end_y1(self, side: int) -> float:
         """How far towards the hinge (+Y) everything inside the door goes at
         the end ``side`` (+1 cassette, -1 take-up)."""
-        m = self.p.mech
-        return self.drum_room_y[1] + m.cap_step + m.wall if side > 0 else self.hinge_line_y
+        return self.drum_room_y[1] + self.cap_wall if side > 0 else self.hinge_line_y
 
     def wall_outer_y(self, side: int, z: float) -> float:
         """Outer face (y) of the side wall on ``side`` at height z: on the
@@ -2124,7 +2132,7 @@ class Insert:
           cut back like the original's: only the step between them goes down
           into the frame's end (``Layout.end_room``).
         * core: Mark's core, and round the spool's room and its cap
-          (``wall`` thick) up to the door's end lip: without that, light
+          (``Layout.cap_wall``) up to the door's end lip: without that, light
           that has come past the door's end shines in beside the spool. All
           inside the end opening: what the swinging door's lip and sheet
           never reach (``swing_clear_inside``) and, below the door's rim, the
@@ -2160,7 +2168,8 @@ class Insert:
         (y0, y1), (w0, w1) = ([b[1], b[3]] for b in (
             Polygon(self.drop_outline(side, grow)).intersection(LineString([(x_mid, -60), (x_mid, 60)])).bounds
             for grow in (0.0, m.cap_step)))
-        core = drawn["core"].union(rect(w0 - m.wall, drawn["core"].bounds[1], w1 + m.wall, 60)).intersection(opening)
+        core = drawn["core"].union(rect(w0 - m.cap_rim, drawn["core"].bounds[1], w1 + m.cap_rim, 60))
+        core = core.intersection(opening)
         thin = m.cap_leg / 2
         core = core.difference(rect(y0, cz, y1, 90)).buffer(-thin, join_style="mitre").buffer(thin, join_style="mitre")
         behind = Polygon(self.swing_clear_behind(g)).union(
@@ -2392,34 +2401,29 @@ class Insert:
     def drop_outline(self, side: int, grow: float = 0.0) -> list[tuple[float, float]]:
         """(x, y) outline, anticlockwise, of the opening through which the
         spool drops in, moved out by ``grow``: its room seen from the rear,
-        and inwards from the axis the strip under the cap's lid, as wide as
-        the take-up's room at both ends.
+        and further inwards the narrower strip under the cap's lid
+        (``Layout.lid_half_y``), with a shoulder on both sides between the two
+        (``Layout.lid_shoulder_x``).
 
         The corners are rounded, or the cap would jam in them:
         ``cap_corner_r`` here where the outline sticks out, and as much one
         ``cap_step`` further out where it turns in."""
         L, m = self.L, self.p.mech
-        cx, half = L.spool_c(side)[0], L.takeup_wall_y
-        seen = [rect(cx - r, y0, cx + r, y1) for y0, y1, r in self.spool_room(side)[:2]]   # not the fork's bore
+        cx, half = L.spool_c(side)[0], L.lid_half_y
+        room = unary_union([rect(cx - r, y0, cx + r, y1) for y0, y1, r in self.spool_room(side)[:2]])  # no fork's bore
         past_lid = side * (L.lid_in_x - 3.0)                # the opening ends in the open there: anywhere past the lid
         lid = rect(min(cx, past_lid), -half, max(cx, past_lid), half)
-        outline = rounded_outline(unary_union([*seen, lid]), m.cap_corner_r, m.cap_corner_r + m.cap_step)
+        outline = room.intersection(beyond(side, L.lid_shoulder_x)).union(lid)
+        outline = rounded_outline(outline, m.cap_corner_r, m.cap_corner_r + m.cap_step)
         return offset_outline(outline, grow) if grow else outline
 
-    def cap_side_h(self, side: int) -> float:
-        """Height of a cap's straight sides above its step: at the take-up a
-        groove for felt and four layers behind it. The cassette's cap is too
-        thin for a groove; ``cap_edge`` keeps its rim from being a knife's."""
-        m = self.p.mech
-        return m.cap_edge if side > 0 else m.seal_slim_w + 0.8
-
     def cap_step_z(self, side: int) -> float:
-        """Height at which the cap's light-trap step begins: halfway between
-        the room's top and the rear plane, or lower if the cap's sides need
-        that (``cap_side_h``)."""
-        L = self.L
+        """Height at which the cap's step begins: halfway between the room's
+        top and the rear plane, or lower where the cap is so thin that nothing
+        but a knife's edge would be left above the step (``cap_edge``)."""
+        L, m = self.L, self.p.mech
         cz = L.spool_c(side)[1]
-        return min((cz + L.cavity_r(side) + L.rear_z) / 2, L.rear_z - self.p.mech.cap_step - self.cap_side_h(side))
+        return min((cz + L.cavity_r(side) + L.rear_z) / 2, L.rear_z - m.cap_step - m.cap_edge)
 
     def cap_low_z(self, side: int) -> float:
         """Height of the cap's lower ends: beside the room its sides get
@@ -2430,13 +2434,14 @@ class Insert:
 
     def drop_opening(self, side: int, shrink: float = 0.0) -> cq.Workplane:
         """The opening above the spool through which it drops in, and the cap
-        fills: ``drop_outline`` from the axis up, widening by ``cap_step`` on
-        a 45 degree chamfer at the step (a flat ledge would overhang when the
-        body prints rear-down). ``shrink`` narrows it on every side (the
-        cap's fit)."""
+        fills: ``drop_outline`` from the axis up, widening by ``cap_step`` at
+        45 degrees at the step (a level ledge would overhang when the body
+        prints rear-down). ``shrink`` moves its sides in, for the cap's play
+        there. The slope stays where it is: on it the cap rests, level with
+        the rear plane, and it slides to the middle."""
         L, m = self.L, self.p.mech
         cz = L.spool_c(side)[1]
-        zs = self.cap_step_z(side)
+        zs = self.cap_step_z(side) - shrink                      # as much down as in: along the slope
         low, wide = (self.drop_outline(side, grow - shrink) for grow in (0.0, m.cap_step))
         return skin([[(x, y, z) for x, y in outline]
                      for outline, z in ((low, cz), (low, zs), (wide, zs + m.cap_step), (wide, 60.0))])
@@ -2456,7 +2461,7 @@ class Insert:
         circ = Point(sx, cz).buffer(r_out, CIRCLE_SEGS)
         v = Polygon([(sx - r_out * math.sqrt(0.5), cz - r_out * math.sqrt(0.5)), (sx, cz - r_out * math.sqrt(2)),
                      (sx + r_out * math.sqrt(0.5), cz - r_out * math.sqrt(0.5))])
-        top = rect(L.slot_x1, cz, sx + L.cavity_r(side) + m.cap_step + m.wall, L.rear_z)
+        top = rect(L.slot_x1, cz, sx + L.cavity_r(side) + L.cap_wall, L.rear_z)
         xz = unary_union([circ, v, top]).intersection(rect(L.slot_x1, -60, 90, L.rear_z))
         h = self._xz_prism(xz, L.wall_out_neg, L.wall_out_pos)
         h = h.intersect(yz_prism(ring_points(L.end_room), 0, 90)).cut(self.frame_end_room(side))
@@ -2498,80 +2503,29 @@ class Insert:
             blank = blank.union(yz_prism(ring_points(room), side * x0, side * x1))
         return blank.cut(self.spring_room(side))
 
-    def cap_arms(self, side: int, gap: float = 0.0) -> cq.Workplane:
-        """A bar along the end plate's rear edge at ``side``, as long as the
-        plate is wide: what of it lies beside the drop-in opening are the
-        cap's two arms. They carry the felt along that edge, so it is one
-        piece from side to side and never cut. ``gap`` gives the groove in the
-        body that they lie in: that much larger all round, open to the rear.
-
-        An arm is as high as its strip of felt, which lies on the end of the
-        side strip at the back's corner. Up to there it has a rib below it, at
-        the slot: that makes it stiff, and light that comes in behind the arm
-        has to turn three times on its way under both. The rib is the thinner
-        of the two, so its end gives no straight way in either. That leaves
-        room for ``cap_arm_gap``, wider than the gap round the cap itself: the
-        cap rests on its step, never on its arms.
-
-        Every underside drops towards the felt at 45 degrees, so the groove
-        prints rear-down without support. The lower edges are cut off where
-        they get thinner than ``cap_leg``; the groove runs on past that to the
-        plate's face, so that no bit of its roof hangs level."""
-        L, m = self.L, self.p.mech
-        plate = self.end_plate_sections(side)["plate"].intersection(rect(-60, L.seal_cap_z, 60, 60))
-        inner = L.seal_y
-        top, leg = L.rear_z + (5.0 if gap else 0.0), m.cap_leg
-
-        def bar(x0: float, x1: float, z: float, ends: tuple[float, float]) -> cq.Workplane:
-            """From |x| = ``x0`` to ``x1``, up from ``z``, between two ``ends`` along Y."""
-            edge = [(x0, z - leg)] if gap else [(x0, z), (x0 + leg, z)]
-            section = Polygon([*edge, (x1, z + x1 - x0 - leg), (x1, top), (x0, top)]).buffer(gap, join_style="mitre")
-            return self._xz_prism(affinity.scale(section, side, 1, origin=(0, 0)), *ends)
-
-        arm = bar(L.seal_x, L.cap_arm_x, L.seal_cap_z, (plate.bounds[0] - gap, plate.bounds[2] + gap))
-        rib = bar(L.slot_x1, L.slot_x1 + m.cap_rib_t, L.rear_z - m.cap_rib_h,
-                  (inner[0] + m.cap_arm_gap - gap, inner[1] - m.cap_arm_gap + gap))
-        return rib.union(arm if gap else arm.intersect(yz_solid(plate, side * L.seal_x, side * L.cap_arm_x)))
-
     def cap(self, side: int) -> cq.Workplane:
-        """Cap over the spool at ``side`` (+1 cassette, -1 take-up): it fills
-        the drop-in opening above the spool down to the room, with
-        ``cap_gap`` round its sides, and rests on the step halfway up, so
-        light from outside has to turn twice (``cap_blank``). Its arms go on
-        along the end plate's rear edge to both sides of the back
-        (``cap_arms``), with the felt against the door's end lip on them.
+        """Cap over the spool at ``side`` (+1 cassette, -1 take-up): a plug
+        that fills the drop-in opening above the spool down to the room. All
+        round it rests on the opening's step, with ``cap_gap`` left at its
+        sides (``drop_opening``), so light from outside has to turn twice
+        (``cap_blank``).
 
         With the door shut, the door's leaf spring presses on the lid and the
         end lip stands over the tongue, so the cap comes off only with the
         door open. It prints rear face down."""
-        fills = self.drop_opening(side, shrink=self.p.mech.cap_gap).union(self.cap_arms(side))
+        fills = self.drop_opening(side, shrink=self.p.mech.cap_gap)
         c = self.cap_blank(side).intersect(fills).cut(self.room_solid(side)).cut(self.seal_recess(side))
-        if side < 0:
-            c = c.cut(self.takeup_cap_groove())
         return without_voids(c)
 
-    def _takeup_cap_ring(self, out: float) -> Polygon:
-        """(x, y) outline of the groove round the take-up's cap, from arm to
-        arm, from its floor out to ``out`` past the opening's step."""
-        L, m = self.L, self.p.mech
-        floor, rim = (Polygon(self.drop_outline(-1, m.cap_step + grow)) for grow in (-m.seal_room, out))
-        return rim.difference(floor).intersection(beyond(-1, L.cap_arm_x))
-
-    def takeup_cap_groove(self) -> cq.Workplane:
-        """The groove for felt round the take-up's cap, from one arm round
-        its outer end to the other: in its straight sides, ``seal_slim_w`` high
-        from the step up. Its lower edge runs out in the step's chamfer, so
-        the cap still prints without support."""
-        m = self.p.mech
-        z0 = self.cap_step_z(-1) + m.cap_step
-        return self._xy_prism(self._takeup_cap_ring(1.0), z0 + m.cap_gap - m.seal_room, z0 + m.seal_slim_w)
+    def cap_ends(self, side: int) -> tuple[float, float]:
+        """(lo, hi) y of the edges of the cap at ``side`` where the felt along
+        the back's rear edge lies across them. There that is cut."""
+        outline = Polygon(self.drop_outline(side, self.p.mech.cap_step))
+        x = side * self.L.seal_x
+        _, lo, _, hi = outline.intersection(LineString([(x, -60), (x, 60)])).bounds
+        return lo, hi
 
     # ---- light seals ----------------------------------------------------------------
-    def takeup_cap_felt(self) -> cq.Workplane:
-        """The strip of felt in ``takeup_cap_groove``, in place."""
-        z0 = self.cap_step_z(-1) + self.p.mech.cap_step
-        return self._xy_prism(self._takeup_cap_ring(0.0), z0, z0 + self.p.mech.seal_slim_w)
-
     def seal_recess(self, side: int) -> cq.Workplane:
         """The recess for felt in the end plate at ``side`` and its cap, from
         the back's end outwards (``Layout.seal_ring``), but for the steps that
@@ -2594,24 +2548,28 @@ class Insert:
         its cap and the back's end, as far as the end plate reaches. Together
         the strips go all the way round:
 
-        * sides: two on the body, down past the ends of the front one. Where
-          the back is open beside the door, pads lift them (``_over_pads``);
-        * front: one on the body, in between those (``Layout.seal_front_z``);
-        * cap: one on the cap's arms, from side to side of the back, which lies
-          on the ends of the side strips.
+        * rear and cap: one strip along the rear edge, from side to side of
+          the back. It goes on with the cap in place, over both, and is cut at
+          the cap's edges (``cap_ends``): its ends stay on the body, its
+          middle on the cap;
+        * sides: two on the body, from there down past the ends of the front
+          one. Where the back is open beside the door, pads lift them
+          (``_over_pads``);
+        * front: one on the body, in between those (``Layout.seal_front_z``).
 
-        So nothing is cut where the cap comes off. The cap presses its joints
-        shut; the side strips are cut a little too long for that
-        (``seal_press``). Those at the front run from the insert's foot up
-        between the strips: light that gets into one has to go round a corner
-        to get out of it. A front strip that went on under the side ones would
-        leave a straight way in to the film. ``short`` is how far every joint
-        stands open, as if the strips on the body had been cut too short."""
+        At its corners the felt has joints that run along the back's end, not
+        across it: light that gets into one has a long way to go, or a corner
+        to go round. A front strip that went on under the side ones would
+        leave a straight way in to the film. Where the rear strip is cut the
+        way is short, but the cap's step lies behind it. ``short`` is how far
+        every joint stands open, as if the strips had been cut badly."""
         L, w = self.L, self.p.mech.seal_wide_w
-        (y0, y1), (z0, z1), z2 = L.seal_y, L.seal_front_z(side), L.seal_cap_z
-        strips = {"sides": MultiPolygon([rect(a, z0, a + w, z2 - short) for a in (y0 - w, y1)]),
-                  "front": rect(y0 + short, z0, y1 - short, z1),
-                  "cap": rect(y0 - w, z2, y1 + w, L.rear_z)}
+        (y0, y1), (z0, z1), z2, (c0, c1) = L.seal_y, L.seal_front_z(side), L.seal_rear_z, self.cap_ends(side)
+        strips = {"rear": MultiPolygon([rect(y0 - w, z2, c0 - short, L.rear_z),
+                                        rect(c1 + short, z2, y1 + w, L.rear_z)]),
+                  "cap": rect(c0, z2, c1, L.rear_z),
+                  "sides": MultiPolygon([rect(a, z0, a + w, z2 - short) for a in (y0 - w, y1)]),
+                  "front": rect(y0 + short, z0, y1 - short, z1)}
         plate = self.end_plate_sections(side)["plate"]
         return {name: strip.intersection(plate) for name, strip in strips.items()}
 
@@ -2639,11 +2597,11 @@ class Insert:
 
     def felt_pieces(self, side: int, short: float = 0.0) -> dict[str, cq.Workplane]:
         """The felt between the end plate at ``side`` with its cap and the
-        back's end, in its place and pressed to ``seal_room``, in the order it
-        goes on: ``pads`` (``Layout.seal_pads``), ``sides`` over the pads,
-        ``front`` in between, and ``cap`` (``seal_pieces``, also for ``short``).
-        At -X the strips on the body stand out of their recess at the front,
-        by ``seal_press``: M2 presses that in."""
+        back's end, in its place and pressed to ``seal_room``: the strips of
+        ``seal_pieces``, also for ``short``, and the ``pads`` that the side ones
+        go over (``Layout.seal_pads``). At -X the ``sides`` and the ``front``
+        stand out of their recess at the front, by ``seal_press``: M2 presses
+        that in."""
         L, m = self.L, self.p.mech
         flat, on_step = self.seal_pieces(side, short), L.seal_x - m.seal_pad_step
         if side < 0:
@@ -2653,44 +2611,39 @@ class Insert:
         sides = self.felt_solid(flat["sides"], side).union(self._over_pads(side, short))
         return {"pads": pads,
                 "sides": sides.cut(pads).cut(self._pad_steps(side)),
-                "front": self.felt_solid(flat["front"], side),
-                "cap": self.felt_solid(flat["cap"], side)}
+                **{name: self.felt_solid(flat[name], side) for name in ("rear", "cap", "front")}}
 
     def felt(self, short: float = 0.0) -> dict[str, cq.Workplane]:
         """The light seals in place: at both ends a closed ring with pads
-        under its side strips (``felt_pieces``, also for ``short``), and a
-        strip round the take-up's cap. Each name begins with ``felt_`` and the
-        printed part that carries the felt (``felt_on``). ``felt_strips``
-        lists the pieces to cut."""
+        under its side strips (``felt_pieces``, also for ``short``). Each name
+        begins with ``felt_`` and the printed part that carries the felt
+        (``felt_on``). ``felt_strips`` lists the pieces to cut."""
         out = {}
         for side, spool in ((1, "cassette"), (-1, "takeup")):
             piece = self.felt_pieces(side, short)
             out[f"felt_body_pads_{spool}"] = piece["pads"]
-            out[f"felt_body_{spool}"] = piece["sides"].union(piece["front"])
+            out[f"felt_body_{spool}"] = piece["sides"].union(piece["front"]).union(piece["rear"])
             out[f"felt_cap_{spool}"] = piece["cap"]
-        return {**out, "felt_cap_takeup_round": self.takeup_cap_felt()}
+        return out
 
     def felt_strips(self) -> list[Felt]:
         """The pieces to cut for ``felt``, in the order they go on, their
-        lengths rounded up to whole mm. The side strips are longer than their
-        place by their climb over the pads and by ``seal_press`` at each end
-        that something presses on: the cap's strip and, at -X, M2."""
+        lengths rounded up to whole mm. The side strips start at the rear one.
+        They are longer than their place by their climb over the pads and, at
+        -X, by ``seal_press``."""
         L, m, (y0, y1) = self.L, self.p.mech, self.L.seal_y
-        middle = Polygon(self.drop_outline(-1, m.cap_step - m.seal_room / 2)).exterior    # of the felt round the cap
         climb = 2 * (math.sqrt(2) - 1) * (m.seal_pad_step + m.felt_t)
         pad = max(z1 - z0 for _, z0, _, z1 in (q.bounds for q in L.seal_pads().geoms))
-        by_gears, by_slide = (L.seal_cap_z - L.seal_front_z(side)[0] + climb + ends * m.seal_press
-                              for side, ends in ((-1, 2), (+1, 1)))
-        lengths = (pad, by_gears, by_slide, y1 - y0, y1 - y0 + 2 * m.seal_wide_w,
-                   middle.intersection(beyond(-1, L.cap_arm_x)).length)
-        pad, by_gears, by_slide, front, across, round_cap = (math.ceil(round(length, 3)) for length in lengths)
-        return [Felt("body, pads under the side strips", 4, m.seal_wide_w, pad),
-                Felt("body, sides of the gears' end", 2, m.seal_wide_w, by_gears),
-                Felt("body, sides of the dark slide's end", 2, m.seal_wide_w, by_slide),
-                Felt("body, front of the gears' end", 1, m.seal_wide_w, front),
-                Felt("body, front of the dark slide's end", 1, m.seal_slim_w, front),
-                Felt("caps, across the back", 2, m.seal_slim_w, across),
-                Felt("round the take-up's cap", 1, m.seal_slim_w, round_cap)]
+        by_gears, by_slide = (L.seal_rear_z - L.seal_front_z(side)[0] + climb + press
+                              for side, press in ((-1, m.seal_press), (+1, 0.0)))
+        lengths = (pad, y1 - y0 + 2 * m.seal_wide_w, by_gears, by_slide, y1 - y0)
+        pad, across, by_gears, by_slide, between = (math.ceil(round(length, 3)) for length in lengths)
+        return [Felt("pads under the side strips", 4, m.seal_wide_w, pad),
+                Felt("rear of both ends, over body and cap", 2, m.seal_slim_w, across),
+                Felt("sides of the gears' end", 2, m.seal_wide_w, by_gears),
+                Felt("sides of the dark slide's end", 2, m.seal_wide_w, by_slide),
+                Felt("front of the gears' end", 1, m.seal_wide_w, between),
+                Felt("front of the dark slide's end", 1, m.seal_slim_w, between)]
 
     def spring_room(self, side: int) -> cq.Workplane:
         """Room for the door's leaf spring at ``side`` with the door shut: a
@@ -2706,7 +2659,7 @@ class Insert:
         made as thick as the opening leaves them, from the rear plane to a
         little below the cap's step."""
         L, m = self.L, self.p.mech
-        half, z0 = L.takeup_wall_y, self.cap_step_z(side) - 2 * m.wall
+        half, z0 = L.lid_half_y, self.cap_step_z(side) - 2 * m.wall
         y1 = L.wall_outer_y(+1, L.rear_z)
         return box(side * L.lid_in_x, side * (L.end_inner_x + 0.1), -60, -half, z0, L.rear_z).union(
             box(side * L.lid_in_x, side * (L.end_inner_x + 0.1), half, y1, z0, L.rear_z))
@@ -2730,8 +2683,8 @@ class Insert:
         frame's wall (``frame_stops``). Inside the door everything is trimmed
         to where the swinging door never passes (``swing_clear_behind``) and
         kept out of the frame's thicker wall ends (``Layout.frame_end_walls``).
-        Each housing's room and drop-in opening (with the cap's step) and the
-        groove for the cap's arms are cut through all of it."""
+        Each housing's room and drop-in opening, with the step for its cap,
+        are cut through all of it."""
         L, m, x_face = self.L, self.p.mech, self.L.slot_x0
         b = self.end_plate(-1).union(self.end_plate(+1)).union(self.side_walls(L.end_inner_x + 0.1))
         for side in (-1, 1):  # where the caps' lids rest
@@ -2750,7 +2703,7 @@ class Insert:
             b = b.union(self.housing(side))
         for side in (-1, 1):
             b = b.cut(self.room_solid(side)).cut(self.drop_opening(side)).cut(self.housing_bores(side))
-            b = b.cut(self.cap_arms(side, gap=m.cap_arm_gap)).cut(self.seal_recess(side))
+            b = b.cut(self.seal_recess(side))
         # beside the cassette the door leaves no room for the cap's step on the
         # -Y side: the wall there ends level at its foot, not in a knife's edge
         b = b.cut(box(L.spool_c(+1)[0] - L.cavity_r(+1) - m.cap_step, (L.slot_x0 + L.slot_x1) / 2, -60,
@@ -3746,7 +3699,8 @@ UNITS: dict[str, tuple[str, ...]] = {
     "cap_takeup": (),
 }
 WAYS = {"+X": (1, 0, 0), "-X": (-1, 0, 0), "+Y": (0, 1, 0), "-Y": (0, -1, 0), "+Z": (0, 0, 1), "-Z": (0, 0, -1)}
-COMES_OUT = {("knob_rewind", "-Y"), ("cap_cassette", "+Z"), ("cap_takeup", "+Z")}   # by hand, to load the film
+CAPS = ("cap_cassette", "cap_takeup")
+COMES_OUT = {("knob_rewind", "-Y"), *((cap, "+Z") for cap in CAPS)}   # by hand, to load the film
 HOLD_LOOK = 1.0            # mm: a unit moved this far any other way ...
 HOLD_MIN = 0.2             # mm3: ... cuts at least this much into what holds it
 NOSE_BEARING_MIN = 2.0     # mm2: each of the carrier's noses lies on its side wall with at least this
@@ -4296,6 +4250,7 @@ LIGHT_CELL = 9.0           # mm: size of the film's cells, which count the light
                            # glossy walls let through land anywhere, so smaller cells only make their count unsure
 LIGHT_LAP = 0.02           # mm: mouths run this far into the parts beside them: no light slips past their edges
 LIGHT_JOINT = 0.2          # mm: every joint in the felt stands open this far in the check, as if badly cut
+LIGHT_LIFT = 0.1           # mm: ... and both caps stand this far off their steps, as if on a rough print or on dust
 SEAL_LAP_MIN = 0.7         # mm: the felt lies at least this wide against the back's end, all round
 
 
@@ -4422,20 +4377,18 @@ def light_mouths(ins: Insert, parts: dict[str, cq.Workplane]) -> dict[str, np.nd
     outline where the two face each other; where that end face has an opening
     at both sides, between the end wall's corner and the door, across that,
     in as far as the back's own foam (``Insert._frame_corners``); at the
-    joints in the felt there, as far open as ``LIGHT_JOINT``; round the cap
-    and its arms, in the rear plane outside the door; at the arms' ends; and
-    round the knob's shaft, at the end of its bearing. (Light can come under
-    the seats too: the mouth round the door's end lies inside them.)"""
+    joints in the felt there, as far open as ``LIGHT_JOINT``; round the cap,
+    in the rear plane outside the door; and round the knob's shaft, at the end
+    of its bearing. (Light can come under the seats too: the mouth round the
+    door's end lies inside them.)"""
     L, s, m = ins.L, ins.p.shell, ins.p.mech
-    insert = [parts[name].val() for name in ("body", "cap_cassette", "cap_takeup")]
+    insert = [parts[name].val() for name in ("body", *CAPS)]
     back = ins.dummy_shell(s.cover_lip_out)                               # its end faces, with no openings in them
     beside_door = rect(-60, s.end_wall_corner_z - LIGHT_LAP, 60, s.cover_end_hinge_z + LIGHT_LAP)
-    slit = max(m.cap_gap, m.cap_arm_gap)
 
     def without_slits(poly: Polygon) -> Polygon:
-        """Closed where a slit is narrower than two of the widest gap round
-        the caps and their arms."""
-        return poly.buffer(slit, join_style="mitre").buffer(-slit, join_style="mitre")
+        """Closed where a slit is narrower than two of the gap round the caps."""
+        return poly.buffer(m.cap_gap, join_style="mitre").buffer(-m.cap_gap, join_style="mitre")
 
     def in_plane(gap: Polygon, axis: str, at: float, sign: int) -> np.ndarray:
         """A gap that a cut ``axis`` = ``at`` shows, facing ``sign``."""
@@ -4466,15 +4419,17 @@ def light_mouths(ins: Insert, parts: dict[str, cq.Workplane]) -> dict[str, np.nd
         rear = cut_through(insert, "Z", z)
         out[f"cap's edge, {spool}"] = in_plane(
             without_slits(rear).difference(rear).intersection(beyond(side, L.slot_x1)), "Z", z, -1)
-        groove = [ins.cap_arms(side, gap=m.cap_arm_gap).val()]
-        y0, _, y1, _ = ins.end_plate_sections(side)["plate"].intersection(rect(-60, z, 60, 60)).bounds
-        out[f"arms' ends, {spool}"] = np.concatenate([
-            in_plane(cut_through(groove, "Y", y).intersection(rect(-60, -60, 60, z)).difference(
-                cut_through(insert, "Y", y)), "Y", y, sign) for y, sign in ((y0, 1), (y1, -1))])
         shaft, bore = (Point(L.spool_c(side)).buffer(r, CIRCLE_SEGS)
                        for r in (m.shaft_d / 2 - LIGHT_LAP, m.shaft_ream_d / 2 + LIGHT_LAP))
         out[f"knob's shaft, {spool}"] = flat_triangles(bore.difference(shaft), "Y", L.boss_y1 + LIGHT_LAP / 2, 1)
     return out
+
+
+def caps_lifted(pieces: dict[str, cq.Workplane]) -> dict[str, cq.Workplane]:
+    """Parts or felt, by name, with the caps and what sticks on them
+    ``LIGHT_LIFT`` to the rear; the rest as it is."""
+    on_caps = {name for cap in CAPS for name in (cap, *felt_on(cap, pieces))}
+    return {name: wp.translate((0, 0, LIGHT_LIFT)) if name in on_caps else wp for name, wp in pieces.items()}
 
 
 def light_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
@@ -4484,20 +4439,23 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
     once with shiny ones; None is longer than the trace can tell. The back is
     as leaky as it may be: its frame as small, the edge of the door's lips as
     far out (``Insert.dummy_shell``). Every joint in the felt stands open by
-    ``LIGHT_JOINT``, though a cap presses its own shut: neither a knife nor a
-    cap that has shifted may let light in. The camera or the dark slide closes
-    the front. The cassette in it is the smallest: beside that one the most
-    light gets past. ``without_felt_s`` is what is left of the time, with dull
-    walls, if the felt is forgotten.
+    ``LIGHT_JOINT``, and both caps stand ``LIGHT_LIFT`` off their steps, though
+    the door's springs press them down: neither a blunt knife nor a bit of dust
+    may let light in. The camera or the dark slide closes the front. The
+    cassette in it is the smallest: beside that one the most light gets past.
+    ``without_felt_s`` is what is left of the time, with dull walls, if the
+    felt is forgotten.
 
     ``strays`` counts light that got out of the box, from the film, other
     than through a mouth: a way in that ``light_mouths`` does not know."""
     front = box(-46, 46, -45, 45, -6.0, -4.9)
     cassette, springs = ins.dummy_cassette("smallest"), ins.dummy_door_springs()
     back = ins.dummy_shell(ins.p.shell.cover_lip_out, least=True)
+    parts = caps_lifted(parts)
     solid = (*parts.values(), back, front, cassette, springs)
     walls = np.concatenate([triangles(q) for wp in solid for q in wp.vals()])
-    seals = np.concatenate([triangles(q) for wp in ins.felt(short=LIGHT_JOINT).values() for q in wp.vals()])
+    felt = caps_lifted(ins.felt(short=LIGHT_JOINT))
+    seals = np.concatenate([triangles(q) for wp in felt.values() for q in wp.vals()])
     mouths = light_mouths(ins, parts)
     film = film_cells(ins.L, ins.L.takeup_full_r, "smallest")
 
@@ -4515,7 +4473,7 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
                        "by_opening_s": {name: told(fog.seconds(LIGHT_ISO, i)) for i, name in enumerate(mouths)}}
     dark = all(r["seconds"] is None or r["seconds"] >= LIGHT_MIN_S for r in shown.values())
     return {"ok": dark and not len(strays), "iso": LIGHT_ISO, "limit_s": LIGHT_MIN_S, "strays": len(strays),
-            "stray_mm": strays[:5].round(1).tolist(), "joints_open_mm": LIGHT_JOINT, **shown,
+            "stray_mm": strays[:5].round(1).tolist(), "joints_open_mm": LIGHT_JOINT, "caps_off_mm": LIGHT_LIFT, **shown,
             "without_felt_s": told(bare.fog(light.DULL, LIGHT_RAYS).seconds(LIGHT_ISO))}
 
 
@@ -4718,7 +4676,8 @@ def main() -> int:
     print(f"Felt against the back's ends: {c['seals']}")
     lit = c["light"]
     print(f"Light, ISO {lit['iso']} film in open shade shows it after (None: longer than can be told; "
-          f"limit {lit['limit_s']:g} s; the felt's joints {lit['joints_open_mm']:g} mm open):")
+          f"limit {lit['limit_s']:g} s; the felt's joints {lit['joints_open_mm']:g} mm open, "
+          f"the caps {lit['caps_off_mm']:g} mm off their steps):")
     for look in LIGHT_FINISHES:
         print(f"  {look:<5} walls {lit[look]['seconds']} s; by opening: {lit[look]['by_opening_s']}")
     print(f"  without the felt, dull walls: {lit['without_felt_s']} s")
