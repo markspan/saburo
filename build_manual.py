@@ -447,6 +447,14 @@ def cover_page(kit: Kit) -> Leaf:
     return leaf
 
 
+def strip_list(leaf: Leaf, at: Box, strips: Sequence[Felt]) -> None:
+    """The strips of felt to cut, at life size, spread evenly over a box from
+    its top down."""
+    apart = (at[3] - at[1]) / len(strips)
+    for k, felt in enumerate(strips):
+        leaf.strip(at[0], at[3] - 5.0 - apart * k - felt.width, felt)
+
+
 def print_page(kit: Kit) -> Leaf:
     """Every printed part, as it comes off the printer, with its number, its
     file and how many."""
@@ -484,8 +492,7 @@ def cut_page(kit: Kit) -> Leaf:
         leaf.label(left[0] + 10, y, rod.key, STEEL, r=3.4)
         leaf.rod(left[0] + 20, y, rod)
         leaf.text(left[0] + 92, y, f"Ø{rod.d:g} steel", size=10, va="center")
-    for k, felt in enumerate(kit.ins.felt_strips()):
-        leaf.strip(right[0] + 12, right[3] - 18 - 20 * k, felt)
+    strip_list(leaf, (right[0] + 12, right[1] + 12, right[2], right[3] - 6), kit.ins.felt_strips())
     leaf.text(right[0] + 12, right[1] + 7, f"felt, {kit.ins.p.mech.felt_t:g} mm, black, self-adhesive", size=10)
     # the tools, and a line to check the printer with
     tools = (EDGE, 14, W - EDGE, 59)
@@ -565,7 +572,7 @@ def drill_page(kit: Kit) -> Leaf:
                                                  Hole(small, kx, kz, L.bracket_y1, L.bracket_y0)], lens_up, off=16)
     aside = (-dx, 0.0, 0.0)                                                 # the wheel, clear of the sprocket
     drilling(leaf, boxes[5], [*kit.put(["idler_roller", "capstan_roller"]), *kit.put(["detent_wheel"], by=aside)],
-             [Hole(small, rx, rz, L.bracket_y0, -L.bracket_y0), Hole(small, kx, kz, L.bracket_y0, -L.gear_y0),
+             [Hole(small, rx, rz, L.bracket_y0, -L.bracket_y0), Hole(small, kx, kz, L.bracket_y0, -L.capstan_bore_y),
               Hole(small, 0.0, dz, -L.gear_y0, -L.wheel_y1)], lens_up)
     return leaf
 
@@ -705,15 +712,47 @@ def fork_glued(leaf: Leaf, kit: Kit, at: Box) -> None:
     leaf.bottle(*shot.on_page((x, L.fork_y[1], z)), 48)
 
 
-STILL_TO_DO: dict[str, Callable[[Leaf, Kit, Box], None]] = {      # by the part that a step brings
-    "takeup_spool": spool_glued, "rewind_fork": fork_glued}
+def between_walls(leaf: Leaf, kit: Kit, at: Box, unit: dict[str, cq.Workplane]) -> Shot:
+    """The ``unit`` that hangs on the carrier, in its place or on its way
+    there, between the side walls: a slice across the insert, half the carrier
+    and as much beside it, seen from the cassette's end with the lens side
+    up. So the hinge side is at the left."""
+    ins, m, x = kit.ins, kit.ins.p.mech, kit.ins.p.shell.rails_x
+    slab = box(x - 2 * m.carrier_half_x, x, -90, 90, -90, 90)
+    walls = [ins.carrier_wall_y(side) + side * 2 * m.wall for side in (-1, 1)]
+    new = [kit.paint(name, mesh(part.intersect(slab)), new=True) for name, part in unit.items()]
+    return leaf.window([*kit.cut(["body"], slab), *new], View((1.0, 0.0, -0.1), up=(0, 0, -1)), at,
+                       focus=corners(x, x, *walls, -10, ins.carrier_z1 + 11), margin=2.0)
+
+
+def carrier_hooked(leaf: Leaf, kit: Kit, at: Box) -> None:
+    """The carrier's nose on the hinge side is in the window there; now a
+    push on its other end, beside the plate."""
+    [move] = [move for step in kit.assembly.steps for move in step.moves if "plate_carrier" in move.names]
+    held = {name: move.tilted(kit.assembly.parts[name]).translate(move.way[-1]) for name in move.names}
+    shot = between_walls(leaf, kit, at, held)
+    y, z = kit.ins.carrier_wall_y(kit.ins.L.gear_side) + 3.5, held["plate_carrier"].val().BoundingBox().zmin
+    leaf.arrow([shot.on_page((kit.ins.p.shell.rails_x, y, z - off)) for off in (8.5, 0.5)])
+
+
+def carrier_clicked(leaf: Leaf, kit: Kit, at: Box) -> None:
+    """Both noses are in their windows: that other one clicked in."""
+    [names] = [move.names for step in kit.assembly.steps for move in step.moves if "plate_carrier" in move.names]
+    shot = between_walls(leaf, kit, at, {name: kit.assembly.parts[name] for name in names})
+    x, y = shot.on_page((kit.ins.p.shell.rails_x, kit.ins.carrier_wall_y(kit.ins.L.gear_side), kit.ins.carrier_z1))
+    leaf.click(x - 15, y - 8.5)
+
+
+STILL_TO_DO: dict[str, tuple[Callable[[Leaf, Kit, Box], None], ...]] = {      # by the part that a step brings
+    "plate_carrier": (carrier_hooked, carrier_clicked), "takeup_spool": (spool_glued,), "rewind_fork": (fork_glued,)}
 
 
 def step_pages(kit: Kit, n: int, step: Step, there: list[str], turned: bool) -> list[Leaf]:
     """Step ``n``: at the left its number, what it needs, what is put
     together beforehand and what is still to do afterwards; at the right the
     insert with what is new. A unit of many parts gets a page of its own
-    first. ``turned``: the insert has been turned over since the last step."""
+    first. The pictures of a step that takes more than one are numbered.
+    ``turned``: the insert has been turned over since the last step."""
     leaves = [Leaf()]
     step_number(leaves[0], n)
     if turned:
@@ -725,7 +764,7 @@ def step_pages(kit: Kit, n: int, step: Step, there: list[str], turned: bool) -> 
         boxes = grid(RIGHT, 2, 2)
         leaves.append(Leaf())
         step_number(leaves[1], n)
-        left = EDGE
+        left, low = EDGE, H - 36                                # nothing in that one's left column yet
     elif step.first:
         left, low = RIGHT[0], low - AFTER - 3
     on_table: list[str] = []
@@ -733,15 +772,18 @@ def step_pages(kit: Kit, n: int, step: Step, there: list[str], turned: bool) -> 
         scene(leaves[0], kit, sub, on_table, REAR_UP, at, TABLE, TABLE_EDGE, margin=4.0)
         small_number(leaves[0], at, k)
         on_table += sub.new
-    leaf, below = leaves[-1], (EDGE, low - AFTER, EDGE + COLUMN, low)
-    after = next((STILL_TO_DO[name] for name in step.new if name in STILL_TO_DO), None)
+    leaf = leaves[-1]
+    after = next((STILL_TO_DO[name] for name in step.new if name in STILL_TO_DO), ())
     if after:
-        after(leaf, kit, below)
-        small_number(leaf, below, 3)
-        leaf.text(left, H - 17, "2", size=20, weight="bold")
+        left, k = RIGHT[0], len(step.first) + 1
+        leaf.text(left, H - 17, str(k), size=20, weight="bold")
+        for draw in after:
+            k, at, low = k + 1, (EDGE, low - AFTER, EDGE + COLUMN, low), low - AFTER - 3
+            draw(leaf, kit, at)
+            small_number(leaf, at, k)
     if len(near := close_up(kit, step.whole)):
         shot = scene(leaf, kit, step.whole, there, step.view, RIGHT, PANEL, PANEL_EDGE, focus=near, margin=CLOSE_ROUND)
-        whole = leaf.picture(kit.put(there), step.view, below)
+        whole = leaf.picture(kit.put(there), step.view, (EDGE, low - AFTER, EDGE + COLUMN, low))
         leaf.frame(whole.window(shot), ARROW, 1.6)              # where in the insert that is
     else:
         scene(leaf, kit, step.whole, there, step.view, (left, *RIGHT[1:]), PAGE, glue=not after)
@@ -781,65 +823,79 @@ def brush(leaf: Leaf, x: float, y: float) -> None:
 
 
 def felt_page(kit: Kit, n: int) -> Leaf:
-    """The light seals, shown at the take-up's end: pads and strips of felt on
-    the body, round the back's end, and on the cap. Nothing is cut in place:
-    the cap brings its own strip, and presses it on the body's."""
+    """The light seals: a picture for every line of the cutting list, in the
+    order in which they go on, with the size of its pieces and how often it
+    is to be done; what goes on at both ends is shown at the take-up's. Then
+    the paint, and a cap on its way in. Nothing is cut in place: the cap
+    brings its own strip, and presses it on the body's."""
     leaf = Leaf()
     step_number(leaf, n)
-    ins, L, m = kit.ins, kit.ins.L, kit.ins.p.mech
-    leaf.panel((EDGE, H - 36 - 92, EDGE + COLUMN, H - 36))
-    for k, felt in enumerate(ins.felt_strips()):
-        leaf.strip(EDGE + 5, H - 36 - 14 - 17 * k, felt)
-    pieces = ins.felt_pieces(-1)
-    hole = L.seal_ring.interiors[0].bounds
-    x, y_mid, top = -L.seal_x, (hole[0] + hole[2]) / 2, L.rear_z
-    side_y = [hole[0] - m.seal_side_w / 2, hole[2] + m.seal_side_w / 2]
-    end, cap = kit.without("cap_cassette", "cap_takeup"), kit.assembly.parts["cap_takeup"].val().BoundingBox()
+    ins, L, strips = kit.ins, kit.ins.L, kit.ins.felt_strips()
+    leaf.panel((EDGE, 55.0, EDGE + COLUMN, H - 36))
+    strip_list(leaf, (EDGE + 5, 55.0, EDGE + COLUMN, H - 41), strips)
+    boxes = grid(RIGHT, 3, 3)
 
     def strip(solid: cq.Workplane, by: Vec = (0.0, 0.0, 0.0)) -> Piece:
         """Strips in their place, or new ``by`` beside it."""
         return Piece(mesh(solid).moved(by), FELT, new=any(by))
 
-    def shown(k: int, pieces: list[Piece], view: View, focus: Iterable[Vec], places: Iterable[Vec] = (),
+    def times(k: int, words: str) -> None:
+        """How often the k-th picture is to be done."""
+        leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, words, size=16, weight="bold", ha="right", path_effects=HALO)
+
+    def shown(k: int, pieces: list[Piece], view: View, focus: Iterable[Vec], places: Sequence[Vec] = (),
               off: Vec = (0.0, 0.0, 0.0), **how) -> Shot:
         """The k-th picture, an arrow to each of ``places`` from ``off``."""
         shot = leaf.window(pieces, view, boxes[k], focus=focus, **how)
         small_number(leaf, boxes[k], k + 1)
         for place in places:
             leaf.arrow([shot.on_page(plus(place, off, share)) for share in (0.9, 0.1)])
+        if k < len(strips):
+            times(k, f"{strips[k].count // len(places)}x")
+            leaf.text(boxes[k][2] - 4, boxes[k][1] + 3.5, f"{strips[k].width:g} × {strips[k].length:g}", size=9,
+                      weight="bold", ha="right", path_effects=HALO)
         return shot
 
-    cells = grid(RIGHT, 3, 3)                                   # the first and the last picture take two
-    boxes = [(*cells[0][:2], *cells[1][2:]), *cells[2:7], (*cells[7][:2], *cells[8][2:])]
-    inward, up = (17.0, 0.0, 0.0), (0.0, 0.0, 16.0)
-    seen, lens = View((0.62, -0.5, 0.8)), View((0.62, 0.5, -0.8), up=(0, 0, -1))
-    # at the end plate's inner side, the rest of the insert cut away
-    plate, pads = kit.cut(end, box(-90, x + 5, -90, 90, -90, 90)), [q.centroid for q in L.seal_pads().geoms]
-    shown(0, [*plate, strip(pieces["pads"], inward)], View((0.8, -0.5, 0.45)),
-          corners(x, x + inward[0], -36, 38, -2, 20), [(x, q.x, q.y) for q in pads], inward)
-    shown(1, [*kit.put(end), strip(pieces["pads"]), strip(pieces["sides"], inward)], seen,
-          corners(x - 12, x + 20, -36, 38, 4, top), [(x, y, 20.0) for y in side_y], inward)
-    on_body = [strip(pieces["pads"]), strip(pieces["sides"])]
-    shown(2, [*kit.put(end), *on_body, strip(pieces["front"], (0.0, 0.0, -14.0))], lens,
-          corners(x - 12, x + 20, -36, 38, -10, 10), [(x, y_mid, hole[1])], (0.0, 0.0, -14.0))
-    shown(3, [*kit.put(["cap_takeup"]), strip(pieces["cap"], up)], View((0.62, -0.5, 0.62)), (),
-          [(x, y, top) for y in side_y], up, margin=7.0)
-    round_cap = ins.takeup_cap_felt()
-    shown(4, [*kit.put(["cap_takeup"]), strip(pieces["cap"]), strip(round_cap, (-9.0, 0.0, 0.0))],
-          View((-0.75, -0.6, 0.45)), (), [(cap.xmin, y_mid, round_cap.val().BoundingBox().center.z)],
-          (-9.0, 0.0, 0.0), margin=9.0)
+    # on the body, at the inner side of its end plates: the pads, the strips over them and the ones in between
+    end, x, top = kit.without("cap_cassette", "cap_takeup"), L.seal_x, L.rear_z
+    y_mid, half = sum(L.seal_y) / 2, kit.ins.p.mech.seal_wide_w / 2
+    side_y = (L.seal_y[0] - half, L.seal_y[1] + half)
+    away, forward = 17.0, (0.0, 0.0, -14.0)
+    plate, pads = kit.cut(end, box(-90, 5 - x, -90, 90, -90, 90)), [q.centroid for q in L.seal_pads().geoms]
+    shown(0, [*plate, strip(ins.felt_pieces(-1)["pads"], (away, 0.0, 0.0))], View((0.8, -0.5, 0.45)),
+          corners(-x, away - x, -36, 38, -2, 20), [(-x, q.x, q.y) for q in pads], (away, 0.0, 0.0), margin=5.0)
+    for k, side in ((1, -1), (2, +1)):
+        pieces, inward = ins.felt_pieces(side), (-side * away, 0.0, 0.0)
+        near = sorted((side * (x + 12), side * (x - 20)))
+        pieces = {name: strip(solid) for name, solid in pieces.items()} | {
+            f"new {name}": strip(pieces[name], by) for name, by in (("sides", inward), ("front", forward))}
+        shown(k, [*kit.put(end), pieces["pads"], pieces["new sides"]], View((-side * 0.62, -0.5, 0.8)),
+              corners(*near, -36, 38, 4, top), [(side * x, y, 20.0) for y in side_y], inward)
+        # beside the lower end of the strip in front, which is what they are about
+        margin, ha = (boxes[k][2] - 4, "right") if side < 0 else (boxes[k][0] + 5, "left")
+        leaf.text(margin, boxes[k][1] + 10, "trim level with\nthe body's edge", size=9, weight="bold", ha=ha,
+                  path_effects=HALO)
+        shown(k + 2, [*kit.put(end), pieces["pads"], pieces["sides"], pieces["new front"]],
+              View((-side * 0.62, 0.5, -0.8), up=(0, 0, -1)), corners(*near, -36, 38, -10, 10),
+              [(side * x, y_mid, sum(L.seal_front_z(side)) / 2)], forward)
+    # on the caps
+    up, out, across, round_cap = (0.0, 0.0, 16.0), (-9.0, 0.0, 0.0), ins.felt_pieces(-1)["cap"], ins.takeup_cap_felt()
+    cap, turn = kit.assembly.parts["cap_takeup"].val().BoundingBox(), round_cap.val().BoundingBox().center
+    shown(5, [*kit.put(["cap_takeup"]), strip(across, up)], View((0.62, -0.5, 0.62)), (),
+          [(-x, y_mid, top)], up, margin=7.0)
+    shown(6, [*kit.put(["cap_takeup"]), strip(across), strip(round_cap, out)],
+          View((-0.75, -0.6, 0.45)), (), [(cap.xmin, y_mid, turn.z)], out, margin=9.0)
     lid = kit.assembly.parts["cap_cassette"]
     edge = lid.val().BoundingBox()
-    rim = box(L.slot_x1, 90, -90, 90, ins.cap_step_z(1) + m.cap_step, edge.zmax - 0.05)
-    shot = shown(5, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
+    rim = box(L.slot_x1, 90, -90, 90, ins.cap_step_z(1) + ins.p.mech.cap_step, edge.zmax - 0.05)
+    shot = shown(7, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
                  View((0.75, -0.6, 0.45)), (), margin=8.0)
     brush(leaf, *shot.on_page((edge.xmax, edge.ymin + 14, edge.zmax - 1)))
-    leaf.text(boxes[5][0] + 5, boxes[5][1] + 4.5, "edges matt black,\non both caps", size=9, weight="bold")
-    shown(6, [*kit.sealed(end), *kit.sealed(["cap_takeup"], up, new=True)], seen,
-          corners(x - 12, x + 20, -36, 38, 16, top + 12), [(x, y, top) for y in side_y], up)
-    no_knife(leaf, boxes[6][2] - 15, boxes[6][1] + 15)
-    for k in (0, 1, 2, 3, 6):                                   # at both ends of the insert
-        leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, "2x", size=16, weight="bold", ha="right", path_effects=HALO)
+    leaf.text(boxes[7][0] + 5, boxes[7][1] + 4.5, "edges matt black,\non both caps", size=9, weight="bold")
+    shown(8, [*kit.sealed(end), *kit.sealed(["cap_takeup"], up, new=True)], View((0.62, -0.5, 0.8)),
+          corners(-x - 12, 20 - x, -36, 38, 16, top + 18), [(-x, y, top) for y in side_y], up)
+    no_knife(leaf, boxes[8][2] - 14, boxes[8][1] + 14)
+    times(8, "2x")
     return leaf
 
 

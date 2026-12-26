@@ -6,11 +6,14 @@ import pytest
 
 from mechanics import (
     BowLoad,
+    bar_give,
     bow_spring_load,
     cantilever,
+    clamped_strip,
     cosine_length,
     plate_bow,
     section,
+    settled,
 )
 
 
@@ -69,3 +72,33 @@ def test_plate_bows_away_under_the_feet_and_back_under_the_rail():
     force_only = plate_bow(2, BowLoad(5.0, 0.0, 0.0, 0.0), plate, 0.6, 3.0, 24.0)
     assert moment_only == pytest.approx(10.0 * 48.0 ** 2 / (8 * 2100.0 * plate.inertia))
     assert force_only < 0 < moment_only
+
+
+def test_a_bar_gives_way_in_its_middle_and_under_two_loads():
+    """One load in the middle: L^3 / (48 E I) per N. Two, each ``a`` from an
+    end: a^2 (3 L - 4 a) / (6 E I). Where the bar lies makes no difference."""
+    ei = 2000.0 * 3.0
+    assert bar_give((0.0, 40.0), (20.0,), 3.0, modulus=2000.0) == pytest.approx(40.0 ** 3 / (48 * ei))
+    two = 12.0 ** 2 * (3 * 40.0 - 4 * 12.0) / (6 * ei)
+    assert bar_give((0.0, 40.0), (12.0, 28.0), 3.0, modulus=2000.0) == pytest.approx(two)
+    assert bar_give((-27.0, 13.0), (-15.0, 1.0), 3.0, modulus=2000.0) == pytest.approx(two)
+
+
+def test_a_spring_under_a_soft_bar_is_pushed_less():
+    """A spring of 4 N/mm under a bar that gives way 0.25 mm per N: each takes
+    half of the push. Under a stiff bar the spring takes all of it."""
+    def spring(push: float) -> BowLoad:
+        return BowLoad(4.0 * push, 0.0, 0.0, 0.0)
+
+    assert settled(spring, 0.6, 0.25).force == pytest.approx(1.2, abs=1e-3)
+    assert settled(spring, 0.6, 0.0).force == pytest.approx(2.4, abs=1e-3)
+
+
+def test_a_strip_held_at_both_ends():
+    """F = 192 E I d / L^3 and strain = 12 t d / L^2, as for a beam clamped at
+    both ends with a load in its middle; half of it is two cantilevers in a
+    row, each a quarter of the length and half of the deflection."""
+    force, strain = clamped_strip(40.0, 5.0, 2.0, 0.8, modulus=2000.0)
+    assert force == pytest.approx(192 * 2000 * (5 * 2 ** 3 / 12) * 0.8 / 40 ** 3)
+    quarter, same = cantilever(10.0, 5.0, 2.0, 0.4, modulus=2000.0)
+    assert (force, strain) == pytest.approx((2 * quarter, same))

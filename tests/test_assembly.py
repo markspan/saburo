@@ -67,6 +67,17 @@ def test_a_wrong_way_is_found(assembly):
     assert "detent_wheel" in where and area > 5 * TOUCH
 
 
+def test_the_carrier_goes_in_one_end_first(assembly):
+    """Tilted, one end first, the plate with its carrier meets nothing on its
+    way. Straight in, the noses on both ends would land on the side walls."""
+    [step] = [step for step in assembly.steps if "plate_carrier" in step.new]
+    [move], m = step.moves, assembly.ins.p.mech
+    assert move.tilt_deg
+    straight = dataclasses.replace(step, moves=(Move(move.names, ((0, 0, -34),)),), first=())
+    [area] = with_steps(assembly, [straight]).blocked_ways().values()
+    assert area == pytest.approx(2 * m.carrier_nose * 2 * m.carrier_half_x, rel=0.1)
+
+
 def test_a_unit_is_shown_whole(assembly):
     """What a step puts together beforehand is one picture on the table: all
     its parts, an arrow for each that comes in, the first one lying ready."""

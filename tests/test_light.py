@@ -55,6 +55,20 @@ def test_a_slit_passes_what_its_shape_lets_through():
     assert fog.lux[0, 0] == pytest.approx(math.pi * SKY * (math.sqrt(1 + deep ** 2) - deep), rel=0.02)
 
 
+def test_a_mouth_behind_another_changes_nothing():
+    """Light counts at the first mouth that it crosses. A second one further
+    down the same slit neither stops it nor counts it again."""
+    g, deep, along = 1.0, 6.0, 1200.0
+    walls = np.concatenate([quads_to_triangles(q) for q in box_inside(along, g, deep, lids=False).values()])
+    film = quad((0, 0, 0), (along, 0, 0), (along, g, 0), (0, g, 0))
+    outer, inner = (quads_to_triangles(quad((0, 0, z), (0, g, z), (along, g, z), (along, 0, z)))
+                    for z in (deep, deep - 0.02))
+    alone = DarkBox(walls, film, [outer]).fog(BLACK, rays=200_000, sky=SKY).lux[0, 0]
+    first, second = DarkBox(walls, film, [outer, inner]).fog(BLACK, rays=200_000, sky=SKY).lux[:, 0]
+    assert first == pytest.approx(alone, rel=0.02)
+    assert second < 0.02 * alone
+
+
 def test_light_that_bounces_in_a_sphere_ends_up_even():
     """In a dull sphere all light spreads evenly however often it bounces: each
     place gets the light that comes in, over the sphere's area, times

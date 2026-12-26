@@ -210,7 +210,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
         "Print rear face down (as the STL). No support: the shallow pocket is bridged.",
         ("Rests on the step in the housing's opening. Its tongue goes under the door's end lip, so it goes on and "
          "comes off only with the door open."),
-        (f"The two arms carry the felt along the back's rear edge: one strip {m.seal_cap_w:g} wide, from tip to tip "
+        (f"The two arms carry the felt along the back's rear edge: one strip {m.seal_slim_w:g} wide, from tip to tip "
          "(sheet \"Rods and felt\"). It stays on the cap."),
         (f"The shut door's leaf spring presses on the floor of the pocket, {m.lid_press:g} in: that holds the cap "
          "down."),
@@ -231,6 +231,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
             (f"Each of the four small steps in it, {m.seal_pad_step:g} high, takes a pad of felt under the side strip: "
              "there the back's ends are open beside the door, but for a bit of foam of their own."),
             "The grooves in the end plates' rear edges take the caps' arms: clean them out, or the caps stand up.",
+            "The window in each side wall takes a nose of the pressure plate's carrier: clean both out.",
             (f"The tab low on the hinge side at each end stops {m.door_gap:g} from the frame's wall and places the "
              "insert across the film. If the insert does not drop in, file the tabs' tips, never the seats."),
             "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
@@ -258,18 +259,23 @@ def part_meta(p: Params) -> dict[str, Meta]:
             (f"Bent in place it rises {m.carrier_z0 + m.bow_preload - L.plate_z1:.2f} above the plate's back: "
              f"{m.bow_preload:g} more than the carrier, so the plate stays pressed.")]),
         "plate_carrier": Meta("Pressure plate carrier", notes=[
-            "End tabs push into the side-wall pockets.",
+            "The nose on each end clicks into the window in the body's side wall there. Its flat top bears on the "
+            "window's edge and takes the springs' force: do not round it off.",
+            "To take it out, pull firmly on one end.",
             "The plate's posts slide in the two holes."]),
         "capstan_roller": Meta("Capstan sprocket (metering, +X end)", material="resin (or PETG, 0.2 mm nozzle)",
                                notes=[(f"{m.sprocket_teeth} teeth per perforation row, {m.tooth_h:g} high, "
                                        f"{m.tooth_w:g} x {m.tooth_wy:g} at the base."),
                                       (f"Tooth rows centred {f.perf_row_y:g} either side of the roller's middle "
                                        f"({2 * f.perf_row_y:g} apart)."),
-                                      f"Runs on Ø{m.axle_d:g} steel rod B; its hub runs in the -Y bracket.",
+                                      (f"Runs on Ø{m.axle_d:g} steel rod B, which ends inside it; its solid hub "
+                                       "runs in the -Y bracket."),
+                                      "The end of the hub has a flat, for the gear.",
                                       "Tooth spacing sets the frame pitch: print accurately."]),
         "capstan_gear": Meta("Capstan gear", material="PETG or resin",
-                             notes=["Glued onto the capstan hub after the hub is through the bracket.",
-                                    "Keep glue off the rod."], gears=[spur_cap]),
+                             notes=[("Glued onto the end of the capstan's hub, once that is through the bracket: its "
+                                     "bore has the same flat, so it cannot slip."),
+                                    "Keep glue off the bracket."], gears=[spur_cap]),
         "plate_retainer": Meta("Pressure plate retainer bar", notes=[
             "Glued onto both post tops, above the carrier. Keep glue off the carrier.",
             "Keeps the sprung plate captive when the insert is out of the back."]),
@@ -313,7 +319,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
         "cap_cassette": Meta("Cassette housing cap", notes=cap_notes),
         "cap_takeup": Meta("Take-up housing cap", notes=[
             *cap_notes,
-            (f"The groove round its sides takes a strip of felt {m.seal_cap_w:g} wide: the light seal towards the "
+            (f"The groove round its sides takes a strip of felt {m.seal_slim_w:g} wide: the light seal towards the "
              "outside.")]),
     }
 
@@ -953,8 +959,9 @@ def draw_hardware(rods: list[Rod], felt: list[Felt], thick: float, press: float,
     for x, title, pieces in columns:
         y = PAGE_H - MARGIN - 14
         sh.text(x, y, title, size=TXT + 2, weight="bold")
+        room = y - (MARGIN + TITLE_H + 12) - sum(height * s for *_, height in pieces)
         for label, use, length, height in pieces:
-            y -= 32 + height * s / 2
+            y -= min(32, room / len(pieces)) + height * s / 2
             sh.rect(x, y, x + length * s, y + height * s)
             sh.text(x, y + height * s + 2.5, label, size=TXT + 1, weight="bold")
             sh.text(x + 34, y + height * s + 2.5, use)
@@ -972,9 +979,11 @@ def draw_hardware(rods: list[Rod], felt: list[Felt], thick: float, press: float,
              "Saw or grind to length and break the edges, 0.3 x 45°. No slots and no flats.",
              f"Roughen the Ø{d:g} rods with abrasive paper where the knob, the spool and the fork are glued on.",
              "Glue each rod only where the table says. Everywhere else it, or the part on it, turns.",
-             (f"The pads go on first, each on its step; the side strips go over them, and stand out {press:g} at both "
-              "ends: at the rear the caps' strips press on them, at the front the back's floor. The front strip stands "
-              "out as much there. Lengths are rounded up: trim what is more."),
+             ("The pads go on first, each on its step, then the side strips over them, then the front ones, pressed in "
+              f"between those. At the gears' end all three stand out {press:g} at the front, where the back's floor "
+              f"presses on them. At both ends the side strips stand out {press:g} at the rear, where the caps' strips "
+              "press on them. Lengths are rounded up: trim what is more, and the side strips level with the end "
+              "plate's edge. At its front corners the frame has no room for felt."),
              "The strips across the back go on the caps, from tip to tip of their arms, and stay there. Never cut felt "
              "to take a cap off."]
     sh.text(tx, y - 2, "Notes", weight="bold")

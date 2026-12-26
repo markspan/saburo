@@ -22,9 +22,11 @@ from saburo import (
     _load_profile,
     box,
     corner_fill,
+    cyl_y,
     gauge_report,
     mesh_report,
     offset_outline,
+    overlap,
     parameter_docs,
     parameter_effect,
     play_report,
@@ -88,8 +90,46 @@ def test_spring_check_catches_the_first_v2_springs():
     were strained past 2 % and could bow the plate by 0.3 mm; the 0.8 x 1.2
     pawl clicked with 0.14 N. The check must reject all three."""
     old = by_part(spring_report(variant(bow_t=0.8, plate_rib_h=1e-6, pawl_t=0.8, pawl_w=1.2)))
-    assert not any(r["ok"] for r in old.values())
+    assert not any(old[part]["ok"] for part in ("bow springs", "pressure plate", "pawl"))
     assert max(map(abs, old["pressure plate"]["bow_mm"])) > 0.2
+
+
+def test_spring_check_counts_what_the_carrier_gives_way():
+    """The first carrier was 2.5 thick. The bows bent it, which took a third
+    off their force, and the check did not know. The one of now stays
+    straight."""
+    now, thin = (by_part(spring_report(p))["bow springs"] for p in (P, variant(carrier_t=2.5)))
+    assert now["carrier_bends_mm"] <= 0.05 < 0.2 < thin["carrier_bends_mm"]
+    assert max(thin["force_both_N"]) < 0.75 * max(now["force_both_N"])
+
+
+def test_rod_b_ends_inside_the_sprocket():
+    """Rod B carries the sprocket over almost its whole length and stops short
+    of the bottom of its bore: what is beyond, the hub through the bracket and
+    the seat for the gear, is solid."""
+    ins, [rod] = Insert(P), [rod for rod in Insert(P).rods() if rod.key == "B"]
+    sprocket = ins.roller(-1)
+    end, bottom = sorted((rod.y0, rod.y1))[0], L.gear_side * L.capstan_bore_y
+    assert bottom < end < bottom + 1.5
+    assert rod.length > 0.9 * (2 * L.bracket_y0)
+    (x, z), m = L.capstan_c, P.mech
+    hub = cyl_y(m.capstan_seat_r * 0.6, L.gear_side * (L.gear_y0 + GEAR_FACE), bottom, x, z)
+    assert sprocket.intersect(hub).val().Volume() == pytest.approx(hub.val().Volume())
+
+
+def test_the_capstan_gear_cannot_slip():
+    """The gear goes on the end of the hub with a little room for the glue. A
+    flat on both keeps it from turning there: as loose as it is, it stops
+    within 5 degrees."""
+    ins, (x, z) = Insert(P), L.capstan_c
+    hub, gear = ins.roller(-1), ins.capstan_gear()
+
+    def cut(deg: float) -> float:
+        """mm3 in which the two meet with the gear turned."""
+        return overlap(gear.rotate((x, 0, z), (x, 1, z), deg).val(), hub.val())
+
+    assert cut(0) == pytest.approx(0, abs=1e-6)
+    assert min(cut(-10), cut(10)) > 0.005
 
 
 def test_sprocket_goes_in_between_its_brackets():
@@ -186,9 +226,9 @@ def test_cassette_passes_the_door_end_opening():
     inner face), its section lies in what the swinging door leaves free."""
     ins = Insert(P)
     s, m, c = P.shell, P.mech, L.cassette()
-    lo, hi = L.low_y
+    lo, hi = L.frame_end_y
     free = Polygon(ins.swing_clear_inside(m.door_gap)).union(
-        rect(lo + m.door_gap, s.end_wall_top_z + m.door_gap, hi - m.door_gap, s.cover_rim_z + 1.0))
+        rect(lo + m.door_gap, L.core_z0, hi - m.door_gap, s.cover_rim_z + 1.0))
     cx, cz = L.cassette_c
     half = math.sqrt(c.r ** 2 - (cx - L.slot_x0) ** 2)
     assert rect(c.flat_end_y, cz - half, c.long_end_y, cz + half).within(free)

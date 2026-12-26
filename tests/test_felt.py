@@ -7,6 +7,7 @@ import dataclasses
 
 import pytest
 from shapely.geometry import LineString
+from shapely.ops import unary_union
 
 import cadquery as cq
 from saburo import LIGHT_JOINT, Insert, Params, open_joints, seal_report, step_assembly, yz_solid
@@ -23,17 +24,43 @@ def with_shell(**shell) -> Params:
     return dataclasses.replace(P, shell=dataclasses.replace(P.shell, **shell))
 
 
-def test_strips_cover_the_recesses():
-    """The strips on the list for the two ends of the back are together as
-    large as the recesses there with all that stands out of them, at the
-    front and at the rear ends of the side strips, and hardly larger: nothing
-    is missing."""
-    strips = INS.felt_strips()
-    ring = [q for q in strips if q.use not in (PADS, "round the take-up's cap")]
-    assert len(ring) == len(strips) - 2
-    m, (y0, _, y1, _) = P.mech, L.seal_ring.bounds
-    filled = L.seal_ring.area + m.seal_press * (y1 - y0 + 2 * m.seal_side_w)
-    assert 1.0 <= sum(q.count * q.width * q.length for q in ring) / (2 * filled) <= 1.03
+def test_strips_go_all_the_way_round():
+    """At each end of the back the strips close a ring: nothing of the end
+    plate shows between two that meet. And what the list says to cut is as
+    large as those rings, or a little larger: nothing is missing."""
+    cut = sum(q.count * q.width * q.length for q in INS.felt_strips() if q.use not in (PADS, "round the take-up's cap"))
+    laid = 0.0
+    for side in (1, -1):
+        ring = unary_union([strip.buffer(1e-6) for strip in INS.seal_pieces(side).values()])
+        assert ring.geom_type == "Polygon" and len(ring.interiors) == 1
+        laid += ring.area
+    assert 1.0 <= cut / laid <= 1.1
+
+
+@BOTH_ENDS
+def test_a_strip_lies_in_its_recess(side):
+    """All strips lie in the recess for the felt, and the front one against the
+    frame's end wall: at the gears' end from the floor up, at the dark slide's
+    end higher, because the foot below it is too narrow for a recess."""
+    recess, pieces = L.seal_ring(side), INS.seal_pieces(side)
+    assert all(strip.buffer(-1e-6).within(recess) for strip in pieces.values())
+    low, high = pieces["front"].bounds[1::2]
+    assert high <= P.shell.end_wall_top_z + P.mech.door_gap + 1e-9
+    assert (low == P.shell.end_rest_z) == (side < 0)
+
+
+@BOTH_ENDS
+def test_a_joint_at_the_front_comes_out_round_a_corner(side):
+    """The front strip lies in between the side ones, which go down as far as
+    it does. So a joint there runs along the back's end, up from the foot, and
+    not across it to where the film can be seen: the first drawing of the
+    narrow strip had it so, and the light check found light on the film
+    within a second."""
+    pieces = INS.seal_pieces(side)
+    y0, low, y1, _ = pieces["front"].bounds
+    for strip, y in zip(sorted(pieces["sides"].geoms, key=lambda q: q.centroid.x), (y0, y1), strict=True):
+        joint = strip.intersection(LineString([(y, -10), (y, 10)]).buffer(1e-6))
+        assert joint.bounds[1] == pytest.approx(low) and joint.area > 0
 
 
 def test_a_pad_fills_its_opening():
@@ -61,7 +88,7 @@ def test_a_cap_comes_off_without_cutting_felt(side):
     assert len(sides) == 2
     for strip in sides:
         joint = cap.intersection(strip)
-        assert joint.length > 0.8 * P.mech.seal_side_w
+        assert joint.length > 0.8 * P.mech.seal_wide_w
         assert joint.bounds[1] == joint.bounds[3] == L.seal_cap_z
     assert all(strip.bounds[3] <= cap.bounds[1] for strip in (*sides, pieces["front"]))
 
@@ -129,10 +156,12 @@ def test_seal_check_needs_the_pads():
 
 @BOTH_ENDS
 def test_light_check_opens_every_joint(side):
-    """Four strips make each ring, so it has four joints. In the light check
-    each of them stands open, with a way in for the light across all of it:
-    two are at the ends of the cap's strip."""
+    """Four strips make each ring, so it has four joints: two at the ends of
+    the cap's strip, two at those of the front one. In the light check each of
+    them stands open, with a way in for the light across all of it."""
     joints = [LineString(line) for line in open_joints(INS, side)]
     assert len(joints) == 4
     assert all(line.length > LIGHT_JOINT for line in joints)
-    assert sum(abs(line.centroid.y - L.seal_cap_z) < LIGHT_JOINT for line in joints) == 2
+    heights = [line.centroid.y for line in joints]
+    assert sum(abs(z - L.seal_cap_z) < LIGHT_JOINT for z in heights) == 2
+    assert sum(z == pytest.approx(L.seal_front_z(side)[0]) for z in heights) == 2

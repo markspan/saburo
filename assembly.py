@@ -94,7 +94,8 @@ class Move:
 
     names: tuple[str, ...]              # as in ``solids``
     way: tuple[Vec, ...] = ()           # the stops on the way, as offsets from their place: the start first
-    tilt_deg: float = 0.0               # up to the last stop their +Y end is tilted this much towards the lens
+    tilt_deg: float = 0.0               # up to the last stop their +Y end is tilted this much towards the lens, or
+                                        # away from it (below 0); from there they swing home
     pivot: Vec = (0.0, 0.0, 0.0)        # ... about a line along X through this point
     presses: tuple[str, ...] = ()       # springs that they push down on the way
 
@@ -171,6 +172,10 @@ def steps(ins: Insert) -> list[Step]:
     bracket = L.bracket_y1
     ream = f"the {m.shaft_ream_d:g} drill"
     tilt = L.hub_tilt_deg[0] + 1.0
+    # The carrier's end on the hinge side goes in first: tilted, as far from its window as its nose is long, and then
+    # across into it. Straight in, both noses would have to spread the side walls at once.
+    hook, hook_deg = (0.0, ins.carrier_wall_y(+1), ins.carrier_sill_z), -10.0
+    off_window, in_window = -(m.carrier_nose + m.carrier_play + 0.2), -0.1
     # where the plate and what goes on it are glued: everything there counts from the rails' middle
     middle_x, edge_z = ins.p.shell.rails_x, (L.plate_z0 + L.plate_z1) / 2
     guides_x, feet_x = L.off_rails(15.0), L.off_rails(m.bow_half_x + m.bow_foot_len / 2)
@@ -190,7 +195,8 @@ def steps(ins: Insert) -> list[Step]:
                    (kx, -(L.bracket_y0 + bracket) / 2, kz)),
               Move(("rod_B",), ((0, 68, 0),))),
              "Tilt the sprocket: its hub into the bracket on the knobs' side first, then swing the other end in past "
-             "its bracket.\nRod B in from the hinge side. Glue it in the bracket there, nowhere else.",
+             "its bracket.\nRod B in from the hinge side, until it is level with the bracket there. Glue it in that "
+             "bracket, nowhere else.",
              lens_up=True, glue={"body": ((kx, bracket, kz),)}, dry={"body": ((kx, -bracket, kz),)}),
         Step((Move(("detent_wheel",), ((-20, 0, -24),)),
               Move(("rod_C",), ((0, 24, 0),))),
@@ -198,15 +204,18 @@ def steps(ins: Insert) -> list[Step]:
              "push it home until it stops.\nGlue it in the near arm only.",
              lens_up=True, glue={"body": ((pin.x, max(pin.y0, pin.y1), pin.z),)}),
         Step((Move(("capstan_gear",), ((0, -28, 0),)),),
-             "Gear on the end of the sprocket's hub, its teeth between those of the wheel. Glue it on the hub;\n"
-             "keep the glue off the rod and the bracket. Turn the sprocket: the wheel clicks once a turn.",
+             "Gear on the end of the sprocket's hub: both have a flat, so it cannot turn there. Its teeth go between "
+             "those of the wheel.\nGlue it on, and keep the glue off the bracket. Turn the sprocket: the wheel clicks "
+             "once a turn.",
              lens_up=True, glue={"capstan_roller": ((kx, L.gear_side * (L.gear_y0 + GEAR_FACE / 2),
-                                                     kz - m.capstan_hub_r),)}),
+                                                     kz - m.capstan_seat_r),)}),
         Step((Move(("pressure_plate", "pano_rail", "pano_rail_2", "bow_spring", "bow_spring_2", "plate_carrier",
-                    "plate_retainer"), ((0, 0, -34),)),),
+                    "plate_retainer"),
+                   ((0, off_window, -34), (0, off_window, -0.1), (0, in_window, -0.1)), hook_deg, hook),),
              "Glue a guide rail on each long edge of the plate, its hook on the plate's back. Bend each spring strip "
-             "up, glue its ends in two grooves.\nPosts through the carrier, glue the bar on the posts. Push the "
-             "carrier's tabs into the pockets in the side walls.",
+             "up, glue its ends in two grooves.\nPosts through the carrier, glue the bar on the posts. Hook the "
+             "carrier's end on the hinge side into the window in the side wall. Press its other end in until it "
+             "clicks.",
              lens_up=True, first=(
                  Step((Move(("pressure_plate",)), Move(("pano_rail",), ((0, 14, 0),)),
                        Move(("pano_rail_2",), ((0, -14, 0),))),
@@ -370,8 +379,9 @@ class Assembly:
         """Every leg of a way on which a part would run into what is there by
         then, with how much of it (mm2, ``in_the_way``): empty if the
         manuals keep their promise. The last leg of a tilted part is a
-        swing, which is not followed: the bearing it turns in allows that
-        (``Layout.hub_tilt_deg``)."""
+        swing, which is not followed. For the sprocket the bearing it turns
+        in allows that (``Layout.hub_tilt_deg``); the carrier's other end
+        clicks in past a wall that gives way (``spring_report``)."""
 
         def follow(n: str, step: Step, there: list[str]) -> Iterator[tuple[str, float]]:
             """One step's legs, with what it adds to ``there``."""

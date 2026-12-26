@@ -29,6 +29,25 @@ handful of values are still assumptions (see "Still to check").**
 colour, from the print plate to the first picture. The short version, in black
 and white, is `manual/saburo_assembly_manual.pdf`.
 
+## Thin walls and loose parts, 2026-12-26
+
+The question whether the edge that the insert stands on could be wider (yes)
+led to two new checks, for walls too thin to print and for parts that nothing
+holds. They found more, most of it there since the first v2.
+
+| Found | Fixed by | Checked by |
+|---|---|---|
+| At the dark slide's end the insert stood on an edge only 0.6 mm wide: the recess for the felt took off the rest. | The felt lies higher there: a strip 2 mm wide, right under the end plate's core (`Layout.seal_front_z`). The foot below it keeps its full 1.1 mm, all the room there is beside the leaf spring, and stands on 68 mm² instead of 37. | `wall_report`: no wall is less than two printed lines wide |
+| The bow springs push the pressure plate's carrier to the rear, and next to nothing held it there. Its ends stopped level with the side walls, short of the pockets in them; only at one end did it meet a sliver of the wall, which leans in. And 2.5 mm thick it bent, which took a third off the springs' force. | It is 5.5 mm thick, and at each end a nose clicks into a window in the side wall (`Insert.plate_carrier`, `Insert.carrier_windows`). | `hold_report`: moved 1 mm any way, every part meets another. `spring_report` counts what the carrier gives way |
+| The end of the sprocket that carries its gear was a tube with a wall of 0.43 mm round rod B, and only glue kept the gear from turning on it. | Rod B ends inside the sprocket. What is beyond, in the bracket and the gear, is solid, with a flat for the gear (`Layout.capstan_bore_y`). | `wall_report`, `tests/test_layout.py` |
+| The arms that hold the click wheel's pin were 0.4 mm thin round it. | They are 1.0 mm there. | `wall_report` |
+| Where light on its way in crossed a second opening behind the first, the light check stopped it there. So it saw too little of what comes through the joints in the felt. | It goes on through (`DarkBox`). The felt of 2026-12-25 still passes, with 40 minutes between glossy walls instead of an hour or more. (The times in the older tables below are from before this.) | `tests/test_light.py` |
+
+Changed: the body, the carrier, the pressure plate (its posts are 3 mm longer),
+the sprocket and its small gear. Rod B is 40.5 mm long, not 47, and the felt has
+a new cutting list (see "Hardware"). The fit gauge, both caps and all other
+parts stayed as they were.
+
 ## The back's two ends, 2026-12-26
 
 A caliper reading, answers and photos of the empty back (`measurements.md`,
@@ -75,8 +94,8 @@ strips of felt have new lengths (see "Hardware").
 | Two arrows in the assembly manual pointed the wrong way: from the rear, the body is in the way of the idler roller and the click wheel. | Both manuals now take their steps from `assembly.py`, which follows every part along its way past the parts that are there by then. | `Assembly.blocked_ways`: neither manual gets made if a part would meet something |
 
 **Print the whole plate again** (`out/saburo_plate.stl`). Of an earlier v2 print
-only the carrier, the retainer bar, the capstan gear and the click wheel would
-still fit. New in "Hardware": a 4 mm steel rod and the felt.
+only the retainer bar and the click wheel would still fit. New in "Hardware": a
+4 mm steel rod and the felt.
 
 ## Fit in the back, 2026-12-23
 
@@ -119,7 +138,7 @@ are fixed, and each now has a check that fails on the old design.
 |---|---|---|
 | With the take-up empty, the film scraped along the -X end plate's flange, emulsion side, over its full width (0.14 mm into it). | The flange leaves the film's width open until the film has come 0.3 mm inside it (`Layout.film_past_flange_z`). | `film_report`: the film itself, take-up empty to full, against every part |
 | The film was creased over the pressure plate's square ends where it turns off rails A to the rollers. | 0.5 mm chamfers (`Mech.plate_lead`), which also lead the leader in. | `film_report` |
-| The 0.8 mm bow springs pressed the film with 11 to 16 N (about 14 N at the advance knob's rim), were strained past 2 %, where PETG creeps, and could bow the plate by 0.1 to 0.3 mm. | 0.5 mm strips: 2.7 to 3.9 N, 1.4 %. Two ribs on the plate's back: bow under 0.03 mm. | `spring_report` |
+| The 0.8 mm bow springs pressed the film with 11 to 16 N (about 14 N at the advance knob's rim), were strained past 2 %, where PETG creeps, and could bow the plate by 0.1 to 0.3 mm. | 0.5 mm strips: 2.5 to 3.7 N, 1.4 %. Two ribs on the plate's back: bow under 0.03 mm. | `spring_report` |
 | The sprocket could not be put in: it has to tilt 8 degrees to pass the second bracket, and its hub's bore stopped it at 6.6. | The bore bears over 1.2 mm in the middle and opens in cones to both faces: 11 degrees. | `support_report` |
 | The pawl beam touched the side of the detent wheel's gear (no gap), and clicked with only 0.14 N, lost in the film's drag. | Beam 0.3 mm clear of the gear, 1.3 x 1.5 mm: 0.8 N. | `turning_report`, `spring_report` |
 | The two sprocket brackets hung from the flange by their top 1.6 mm. | The flange comes down behind them over their whole height, 6 times the section. | `tests/` |
@@ -132,16 +151,16 @@ Forces are calculated for PETG (E 2100 N/mm²), not measured: read them as
 | Function | Implementation |
 |---|---|
 | Frame | Panoramic 55.8 x 25 mm: across, the shell's whole opening (rail A to rail A); up and down, two guide rails glued to the pressure plate's long edges. Each rail is an L round the film's edge: its flange guides the edge (0.15 mm play), its lip runs 0.3 mm in front of the film and masks the perforations (0.2 mm inside their inner edges). The plate is behind the film, so it cannot mask by itself; the rails reach round. Without the rails: full gate 55.8 x 35, perforations exposed. |
-| Film plane | Set by the shell's inner rails A. The pressure plate (59.1 x 35.3 mm, about the rails' middle, 1.65 mm from the insert's towards the take-up) presses the film onto rails A only, sprung by two printed bow springs (0.5 mm thick, 2.7 to 3.9 N together) from a carrier bar and located by two posts, so it cannot turn. Two ribs along its back, through the posts, keep the springs from bowing it; its ends are chamfered where the film turns off rails A to the rollers. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.6 mm past the carrier bar. |
+| Film plane | Set by the shell's inner rails A. The pressure plate (59.1 x 35.3 mm, about the rails' middle, 1.65 mm from the insert's towards the take-up) presses the film onto rails A only, sprung by two printed bow springs (0.5 mm thick, 2.5 to 3.7 N together) from a carrier bar and located by two posts, so it cannot turn. The carrier goes across the insert from side wall to side wall and has a nose at each end that clicks into a window there: hook in the end at the hinge first, then press the other. Two ribs along its back, through the posts, keep the springs from bowing it; its ends are chamfered where the film turns off rails A to the rollers. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.6 mm past the carrier bar. |
 | Film path | Cassette (+X) -> down off its lip -> capstan sprocket (+X, behind the film) -> across the gate -> idler roller (-X, r 3, behind the film) -> up onto the take-up core (-X). Rollers touch the film base only. 135 film is wound emulsion-in, so it leaves the lip with its emulsion towards the cassette's axis; with the cassette behind the film plane that means it comes off the cassette's inner side, downwards, and turns 5 to 13 deg at the lip towards the sprocket (22 at most, with the lip against its stop). |
 | Cassette | Any 135 cassette within ISO 1007:1979: 24.9 to 25.3 mm over its end caps, its long spool end up to 26.6 mm from the middle and 11.4 mm thick. That end points to the hinge, the flat end to the knob. |
 | Spools | Both outside the door: the door is a tunnel open at both ends, and a cassette passes through its end opening, clear of the door as it swings either way. Each spool sits in a housing on its end plate, as far in as fits outside the slot, i.e. outside the door's end: the take-up's axis at \|x\| = 41.25, 19.2 behind rail A, because of the bearing round its shaft; the cassette's at 44.4 and 22.5, because of the pocket for its long spool end. The cassette's housing sticks out 14.3 mm past the original back's end, the take-up's 9.9 mm; 115.5 mm overall against the original's 91.4. Past the back's ends the housings stay above the dark-slide handle (4.5 behind rail A). |
-| Metering | The +X roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised 1.4 mm so a tooth at the bottom of the turn clears rail B. The film comes down to it from the lip, wraps it 83 to 90 deg and drives it. Its teeth hold the film over 134 deg (125 at least), more than the 90 deg from one to the next: there is always one in each row. A 12:39 spur pair (m0.4) on the -Y side turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate ends 2 mm short of the teeth. |
+| Metering | The +X roller is a 4-tooth sprocket, teeth in both perforation rows (0.8 mm high), raised 1.4 mm so a tooth at the bottom of the turn clears rail B. The film comes down to it from the lip, wraps it 83 to 90 deg and drives it. Its teeth hold the film over 134 deg (125 at least), more than the 90 deg from one to the next: there is always one in each row. A 12:39 spur pair (m0.4) on the -Y side, the small gear on a flat on the sprocket's end, turns the detent wheel once per 13 perforations: one click per frame, exactly 61.75 mm (55.8 frame + 5.95 gap), slip-free. The pressure plate ends 2 mm short of the teeth. |
 | Advance | Knob straight on the take-up spool's axis, above the back's -Y side. Both are glued on one 4 mm steel shaft, which runs in a reamed boss on the housing's -Y wall and, past the spool, in the +Y wall. About 0.9 to 1.2 knob turns per frame. |
 | Rewind | Knob straight on the cassette's axis: its 4 mm steel shaft runs in a reamed boss on the housing's -Y wall and carries a printed fork, whose slot drops over the bar in the spool's flat end. Pull the knob out 9.2 mm and the fork leaves the spool: the cassette lifts out. |
 | Knobs | Both Ø17 x 7 mm, on the back's -Y side, behind its two latches. The rim has 30 round flutes for grip; a ring and an arrow are cut into the outer face. Seen from outside, the advance knob's arrow points anticlockwise (winds the film on) and the rewind knob's clockwise (winds it back). A neck as wide as the bearing's boss holds the rim 1.8 mm off the door, clear of its leather; beyond the door's end a fingertip fits behind the rim, to pull the rewind knob out. The advance knob's rim stays 3.2 mm behind the push pad of the latch beside it, the rewind knob's 6.8 mm, so both latches can still be pressed; that limits `Mech.knob_r` to 9.2. |
 | Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap fills the opening above the spool and rests on a 45 deg chamfered step halfway up (light has to turn twice to get past it). Its lid reaches in under the door and carries the leaf spring that stands on the door's floor there: the shut door holds the cap down, and it comes off only with the door open. Two arms go on from the cap along the end plate's rear edge, to both sides of the back: they carry the felt there. The groove they lie in leaves them 0.2 mm all round, twice the gap round the cap, so the cap rests on its step and not on its arms. |
-| Light seals | Strips of 1 mm black felt in a shallow recess round each end plate and its cap, in a closed ring against the end of the back: the frame's end wall at the front, the frame's walls and the door at the sides, the door's end lip at the rear. Those at the sides and the front stick on the body. The one at the rear sticks on the cap, from tip to tip of its arms, so no felt is cut to take a cap off; the cap presses it 0.3 mm into the ends of the side strips. In its four corners, just outside the door's ends, the back is open. It shuts them with black foam of its own, up to 1 mm deeper than its end face: a pad under each side strip lifts the felt into that foam. So the back's foam is part of the seal, as it is with the original insert. Under each arm runs a rib, beside the slot: light that gets in behind the arm has to turn three times on its way past both. A groove round the take-up's cap takes one more strip. Everywhere else light has to bounce through a narrow gap. Followed in through the built parts, with every joint in the felt 0.2 mm open, daylight in open shade does not reach the film between dull black walls. Between walls as smooth as glass it shows on ISO 400 film after an hour or more, first along the edge of the cassette's cap: hence the matt black paint there. With the felt forgotten it takes less than a second. |
+| Light seals | Strips of 1 mm black felt in a shallow recess round each end plate and its cap, in a closed ring against the end of the back: the frame's end wall at the front, the frame's walls and the door at the sides, the door's end lip at the rear. Those at the sides and the front stick on the body, the front one in between the side ones: light in a joint there has to go round a corner to get out of it. (With the front strip under the side ones a joint would look straight at the film.) The one at the rear sticks on the cap, from tip to tip of its arms, so no felt is cut to take a cap off; the cap presses it 0.3 mm into the ends of the side strips. In its four corners, just outside the door's ends, the back is open. It shuts them with black foam of its own, up to 1 mm deeper than its end face: a pad under each side strip lifts the felt into that foam. So the back's foam is part of the seal, as it is with the original insert. Under each arm runs a rib, beside the slot: light that gets in behind the arm has to turn three times on its way past both. A groove round the take-up's cap takes one more strip. Everywhere else light has to bounce through a narrow gap. Followed in through the built parts, with every joint in the felt 0.2 mm open, daylight in open shade does not reach the film between dull black walls. Between walls as smooth as glass it shows on ISO 400 film after about 40 minutes: first through a joint under the take-up's cap, which that cap presses shut in earnest, and after three hours along the edge of the cassette's cap. Hence the matt black paint there. With the felt forgotten it takes less than a second. |
 | Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 2.5 mm behind rail A (5 in its corners), the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the frame's floor outside the wall (M2, 2.0 mm in front of rail A) on a seat along the wall, 1.5 mm wide at the gears' end and 1.1 at the dark slide's, and is clear of all else there: at the dark slide's end of the leaf spring that holds the pin of the slide's holder and of a rim, at the gears' end of a post and, on the latches' side, of a sloping wall. Beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the thicker ends of the frame's long walls place it, 58.0 mm apart: a tab at each end comes to 0.25 mm of the hinge-side one, the side wall to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot locates the insert along X. On the hinge side (+Y) nothing passes the inner edge of the original's hinge-side roller for \|x\| < 29.5, and nothing y = 28.5 nearer the ends, where the wall round the cassette needs the room (checked against no-go blocks). The photo of the door's open end shows nothing there before y = 31.8. In the first print the end plates came 0.31 mm from the door near the hinge and stopped it (2026-12-17). The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
@@ -155,7 +174,7 @@ hinge's room, the dark-slide handle or the latches and the fingers on them; the
 whole door (traced outside, tunnel and end lips) swings open 45 deg about its
 hinge past every part, the rods, the cassette and a full take-up roll
 (`door_report`); the insert stands on the back's frame only by its end plates'
-seats, 56 and 37 mm² on M2, with the pressure plate a film's thickness off rails
+seats, 56 and 68 mm² on M2, with the pressure plate a film's thickness off rails
 A (`front_report`), and the frame's walls stop it across the film, with the
 door open and shut (`play_report`); the largest and the smallest cassette drop
 in from above with the cap off and the rewind knob pulled out, and turn no more
@@ -164,7 +183,9 @@ or more off the sprocket's teeth (`cassette_report`); the felt lies at least
 0.7 mm wide against the back all
 round (`seal_report`), and daylight does not get to the film, not even with
 every joint in the felt 0.2 mm open (`light_report`); the gears mesh; every part
-prints without support except where listed.
+is held where it is, whichever way it is pushed, but for those that come out to
+load a film (`hold_report`); no wall is thinner than two printed lines
+(`wall_report`); every part prints without support except where listed.
 
 The door is hinged near its front edge, so as it opens its far wall swings
 in over the insert's top corners, up to 5 mm at the rear plane. The side
@@ -179,10 +200,11 @@ ways. `python saburo.py` checks the numbers (`checks` in `out/report.json`).
 | Part | Radial | Axial |
 |---|---|---|
 | Knob shafts (rods D, E) | Ø4.1 reamed bore through a boss on each housing's -Y wall, 7.4 mm long (no gears ride on them: it only keeps the knob square). The advance shaft's end also runs 3 mm deep in the housing's +Y wall. | Advance: the spool against the +Y wall, the knob on the boss. Rewind: the knob on the boss; pulled out, the fork on the end of its bore. 0.2 mm play each. |
-| Idler, sprocket | Rods A and B in both brackets; the sprocket hub runs in the -Y bracket, on a 1.2 mm land that leaves it room to tilt in. | Bracket faces; the sprocket gear sits outside its bracket. |
+| Idler | Rod A in both brackets. | Bracket faces. |
+| Sprocket | At +Y on rod B, which is glued in the bracket there and ends inside the sprocket; at -Y its own solid hub runs in the bracket, on a 1.2 mm land that leaves it room to tilt in. | Bracket faces; the sprocket gear sits outside its bracket. |
 | Take-up spool | Glued on the advance shaft. | +Y wall; the knob on the boss. |
 | Detent wheel | Pin C in both arms of a yoke. | Yoke arms. |
-| Pressure plate | Two posts in the carrier: it slides but cannot turn. Its guide rails go in between the film rails A, and the carrier gives way 0.35 mm along the film: the plate lies 0.8 mm or more on each rail. | Bows; retainer bar. |
+| Pressure plate | Two posts in the carrier: it slides but cannot turn. Its guide rails go in between the film rails A, and the carrier gives way 0.35 mm along the film: the plate lies 0.8 mm or more on each rail. The carrier's ends lie in windows in both side walls. | Bows; retainer bar. The carrier: a nose at each end, behind the edge of its window. |
 | Cassette | Rides on its own spool: the rewind fork in its flat end at -Y, its long end in a pocket in the housing's +Y wall. No saddles, which would over-constrain it. | Turning: during advance the film drags the lip against the +X end plate's core, after 1 deg (the largest cassette) to 8 deg (the smallest); during rewind the lip meets a stop bar under its outer face, after 3 to 5 deg. |
 
 `python -m pytest tests` runs the fast checks: gear kinematics, bearings and
@@ -191,7 +213,8 @@ ends and the room for what stands there, the film past the flange, the spools
 and knobs clear of the door and the latches, the arrows on the knobs, both ISO
 cassettes, the loading rule, the felt on the body and on the caps, every step of
 the manuals and its arrows, the colour pictures, what the drawings measure and
-tag, and the STL and STEP export.
+tag, and the STL and STEP export. The checks for thin walls and loose parts are
+tried on the faults that they once found.
 
 ## Files
 
@@ -262,8 +285,9 @@ tag, and the STL and STEP export.
   objects ("split to objects") to give the body its own settings.
 * `out/report.json`: parameters (with what reads each one), layout, rods, felt
   and every check (interference, gear meshes, supports, springs, film path,
-  running gaps, cassette path and stops, door swing, seals and light, one
-  solid per part, body overhang when printed, unused parameters).
+  running gaps, what holds each part, cassette path and stops, door swing,
+  seals and light, one solid per part, thin walls, body overhang when printed,
+  unused parameters).
 
 Coordinates: +X along the film towards the cassette and the dark slide's handle,
 +Y towards the cover's hinge, +Z to the rear. x = 0 is midway between the back's
@@ -284,9 +308,9 @@ the model, so its output can never disagree with it.
 | `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembled.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~2 min |
 | `python -m pytest tests` | nothing: checks the numbers, single parts, the steps of the manuals and how the drawings and pictures are made | ~3 min |
 | `python render.py` | `out/preview_*.png` | ~40 s |
-| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (535 builds) on all cores | 11 to 19 min on 4 cores |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (539 builds) on all cores | 11 to 19 min on 4 cores |
 | `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~2 min |
-| `python build_manual.py` | `manual/saburo_build_manual.pdf`; takes its 79 pictures on all cores. `python build_manual.py 60` makes a quick draft | ~5 min on 4 cores |
+| `python build_manual.py` | `manual/saburo_build_manual.pdf`; takes its 83 pictures on all cores. `python build_manual.py 60` makes a quick draft | ~5 min on 4 cores |
 
 Times are from the machine that built this version; yours will differ.
 
@@ -323,34 +347,33 @@ report say "not on a part".
 
 | Item | Qty | Use |
 |---|---|---|
-| 2 mm steel rod | A 45.5, B 47, C 7.5 mm | A idler roller, B capstan sprocket, C click wheel (lengths from the model, drawn 1:1 in the manuals) |
+| 2 mm steel rod | A 45.5, B 40.5, C 7.5 mm | A idler roller, B capstan sprocket, C click wheel (lengths from the model, drawn 1:1 in the manuals) |
 | 4 mm steel rod | D 63.5, E 26.5 mm | D advance knob and take-up spool, E rewind knob and fork. Plain round rod, cut square, its ends deburred |
-| Black felt, 1 mm, self-adhesive | 4 pads of 5 x 5, 4 strips of 5 x 40, 2 of 4 x 59, 2 of 2 x 69 and 1 of 2 x 64 mm | The light seals: the pads on the four small steps, the side strips over them, the front of both ends, all on the body; across the back, on the caps; round the take-up's cap (drawn 1:1 in the manuals) |
+| Black felt, 1 mm, self-adhesive | 4 pads of 5 x 5, strips of 5 x 40 (2), 5 x 36 (2), 5 x 59, 2 x 59, 2 x 69 (2) and 2 x 64 mm | The light seals. On the body: the pads on the four small steps; the side strips over them, the longer two at the gears' end, trimmed level with the end plate's edge (at its front corners the frame has no room for felt); between those the front strips, the wide one at the gears' end. On the caps: across the back, 2 x 69; round the take-up's cap, 2 x 64 (drawn 1:1 in the manuals) |
 | 2 mm and 4.1 mm drill | | 2 mm: clean the axles' holes. 4.1 mm: ream both knob-shaft bearings, the spool, the fork and both knobs |
-| Thin superglue | | Rod D in the advance knob and the spool, rod E in the rewind knob and the fork, capstan gear on its hub, rails and springs on the pressure plate, retainer bar on its posts. Rods A, B and C at one end only: A in one bracket, B in the bracket without the hub, C in the yoke arm on the film side. Never where a part turns. |
+| Thin superglue | | Rod D in the advance knob and the spool, rod E in the rewind knob and the fork, capstan gear on its hub (flat on flat), rails and springs on the pressure plate, retainer bar on its posts. Rods A, B and C at one end only: A in one bracket, B in the bracket without the hub, C in the yoke arm on the film side. Never where a part turns. |
 | Matt black paint | | The inside of the body round the gate, and every edge of both caps: light creeps in along shiny ones |
 | White paint or wax crayon | | Optional: rub it into the knobs' arrows and wipe the face clean, so that they show up on the black |
 
 ## Printing
 
 * PETG with a 0.2 mm nozzle, 0.08 to 0.12 mm layers for gears, rollers and the
-  fork. Resin works better for the small gears (m0.4 and m0.5).
+  fork. Resin works better for the small gears (m0.4 and m0.5). The usual 0.4 mm
+  nozzle will do for the body and the rest: no wall there is thinner than two of
+  its lines.
 * Body: matte black, **rear down**: the end plates', housings' and side
   walls' backs share one flat rear plane (z 37.7) that goes on the bed, and
   everything grows up from it towards the film side. The housings' rooms
   have 90 deg V bottoms, the caps' steps 45 deg chamfers and the grooves for
-  the caps' arms roofs that slope as much, so they print as they are. Support
-  is needed only under the detent yoke arms and pawl beam and the tips of the
-  four roller brackets. `out/preview_print.png` shows where: 263 mm² with
+  the caps' arms roofs that slope as much, so they print as they are; over the
+  two windows for the carrier go short bridges. Support is needed only under the
+  detent yoke arms and pawl beam and the tips of the four roller brackets.
+  `out/preview_print.png` shows where: 283 mm² with
   every small ledge and bridge counted in; `python saburo.py` fails if a
   change makes that more than 350 mm².
 * The first layers spread a little on the bed: at the rear edges of the caps,
   their arms and the grooves these lie in. Trim those edges until each cap,
   still without its felt, drops in by its own weight and lies flush.
-* The body's last 2.5 mm: at the dark slide's end the edge that the end plate
-  stands on is only 0.6 mm wide, behind the recess for the felt. Let the slicer
-  lay a line that wide (variable line width, or "detect thin walls") and look in
-  its preview that the edge is there.
 * Every STL comes in its print pose (`PRINT_POSE` in `saburo.py`; `python
   saburo.py` lists each with its flat area on the bed and what overhangs):
   flat parts flat, round parts standing on an end, the pressure plate's
@@ -476,7 +499,7 @@ report say "not on a part".
     over them. The roller brackets pass 0.3 mm above that.
 13. The springs' forces (`spring_report`): lay the plate, film side down, on
     a kitchen scale and push the carrier 0.35 to 0.6 mm onto the springs. It
-    should read about 270 to 400 g; change `Mech.bow_t` if it is far off
+    should read about 250 to 380 g; change `Mech.bow_t` if it is far off
     (10 % thicker presses a third harder).
 
 ## Known risks
@@ -501,10 +524,11 @@ report say "not on a part".
   uneven spacing, a guide that presses the film onto the sprocket is the fix.
 * **Light.** The felt does the work: without it film would show the light within
   a second. It has to meet itself at every corner, and the back's end all round.
-  Left out, a side strip shows within a minute, the pads under it or the strip
-  across the take-up's cap within seconds, the one across the cassette's cap after
-  half an hour. (The strip at the front only makes sure: the trace finds no more
-  light without it.) A joint that stands open 0.2 mm does no harm. The rest is up
+  Leave out any one piece and between glossy walls the film shows it within
+  seconds. Only the front strip at the gears' end just makes sure (the trace finds
+  no more light without it), and without the one round the take-up's cap it takes
+  some ten minutes instead of 40. A joint that stands open 0.2 mm does no harm, if
+  the front strips lie in between the side ones. The rest is up
   to dull walls: print matt black, and paint the caps' edges. The trace knows
   the shapes of the model, not the warp and the seams of a print: put a test roll
   in the sun before you trust it.
@@ -526,9 +550,8 @@ and repair notes, 1983 to 1984) confirm Saburo's layout and name its weak spots:
   threaded through, as in Saburo.
 * Picture overlap was its main fault: a slipping wind clutch, and sprocket
   shafts whose staking in the sprocket gear came loose. Saburo's equivalent is
-  the capstan gear glued on the sprocket hub: glue it well and check it cannot
-  slip before loading film (the Ø3 hub around the Ø2 rod leaves no room for a
-  key).
+  the capstan gear on the sprocket's hub: a flat keeps it from slipping, glue
+  keeps it on. Check that it sits fast before loading film.
 * Streaks on the film came from a gate roller that did not turn: check that
   both rollers spin freely on their rods.
 * Light leaked around the sprocket chamber; Bronica coated it black. Keep the

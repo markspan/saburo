@@ -12,7 +12,8 @@ The method is Monte Carlo ray tracing in three dimensions:
 
 * Every opening is covered by a *mouth*, a few triangles that light has to
   cross on its way in. Rays set off inwards from random points on it, as many
-  each way as an even sky sends through it.
+  each way as an even sky sends through it. One mouth may lie behind another:
+  light counts at the first that it crosses, and goes on through the next.
 * Where a ray meets a wall it goes on in a new direction with the few percent
   that a black wall throws back (``Finish``).
 * Most rays soon go out again the way they came. Each of those still inside
@@ -166,6 +167,16 @@ class DarkBox:
         met = hit["primID"]
         return met, at + way * hit["tfar"][:, None], self._normal[met]
 
+    def _next_inside(self, at: np.ndarray, way: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """``_next`` for light that is in the box: only from inside does it
+        meet a mouth. One that it crosses inwards lies behind the mouth that it
+        came in by, and does not stop it."""
+        met, at, normal = self._next(at, way)
+        while len(inwards := np.flatnonzero((met >= self._mouth0) & ((way * normal).sum(axis=1) > 0))):
+            beyond = at[inwards] + way[inwards] * CLEAR
+            met[inwards], at[inwards], normal[inwards] = self._next(beyond, way[inwards])
+        return met, at, normal
+
     def _on_wall(self, met: np.ndarray, way: np.ndarray, normal: np.ndarray) -> np.ndarray:
         """Which rays met a wall from its air side. One that meets a wall
         from behind had started inside a solid, where another one touches it."""
@@ -214,7 +225,7 @@ class DarkBox:
         at, way, share = (at + normal * CLEAR)[lit], way[lit], np.ones(int(lit.sum()))
         landed = np.zeros(len(self._film))
         for _ in range(MAX_BOUNCES):
-            met, at, normal = self._next(at, way)
+            met, at, normal = self._next_inside(at, way)
             on_film = (met >= self._film0) & (met < self._mouth0)
             landed += np.bincount((met[on_film] - self._film0) // 2, share[on_film], len(landed))
             on = np.flatnonzero(self._on_wall(met, way, normal) & (share > FADED))

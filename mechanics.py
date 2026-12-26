@@ -4,7 +4,8 @@
 # Copyright (C) 2026 Mark Span
 """
 Forces and strains of the insert's printed springs: the pressure plate's bow
-springs, the plate they bend, and the detent's pawl. Plain numbers in, plain
+springs, the plate and the bar that they bend, the detent's pawl, and the side
+walls, which give way as that bar clicks in. Plain numbers in, plain
 numbers out (mm, N, N mm; strain as a fraction); no CAD and no Saburo
 parameters, so ``saburo.py`` can check a design with it and the tests can
 check it against known solutions.
@@ -18,10 +19,11 @@ unsymmetric elastica).
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import root
+from scipy.optimize import brentq, root
 
 PETG_MODULUS = 2100.0   # N/mm2: PETG in bending, along the layers
 
@@ -128,6 +130,36 @@ def plate_bow(springs: int, load: BowLoad, plate: Section, foot_height: float, f
     moment = springs * (load.foot_moment + load.thrust * (foot_height - plate.neutral)
                         - load.force / 2 * foot_to_rail)
     return moment * (2 * half_span) ** 2 / (8 * modulus * plate.inertia)
+
+
+def bar_give(supports: tuple[float, float], loads: tuple[float, ...], inertia: float,
+             modulus: float = PETG_MODULUS) -> float:
+    """How far a bar that lies loose on two ``supports`` gives way under equal
+    loads, mm per N on each: the mean of its deflections at the ``loads``.
+    Both are places along the bar."""
+    start, span = supports[0], supports[1] - supports[0]
+
+    def at(x: float, load: float) -> float:
+        """The deflection at ``x`` under 1 N at ``load``, which is the same the other way round."""
+        near, rest = min(x, load) - start, start + span - max(x, load)
+        return rest * near * (span ** 2 - rest ** 2 - near ** 2) / (6 * span * modulus * inertia)
+
+    return sum(at(x, load) for x in loads for load in loads) / len(loads)
+
+
+def settled(load: Callable[[float], BowLoad], push: float, give: float) -> BowLoad:
+    """The load of a bow spring (``load`` of how far it is pushed down) under
+    a bar that would push it down by ``push``, but gives way itself by
+    ``give`` mm per N."""
+    return load(brentq(lambda pushed: pushed + give * load(pushed).force - push, 0.0, push, xtol=1e-4))
+
+
+def clamped_strip(length: float, width: float, thickness: float, deflection: float,
+                  modulus: float = PETG_MODULUS) -> tuple[float, float]:
+    """(force N, largest strain) of a flat strip held at both ends and bent by
+    ``deflection`` in its middle, across its ``thickness``."""
+    inertia = width * thickness ** 3 / 12
+    return 192 * modulus * inertia * deflection / length ** 3, 12 * thickness * deflection / length ** 2
 
 
 def cantilever(length: float, width: float, thickness: float, deflection: float,

@@ -150,9 +150,11 @@
       "bow_groove_d": 0.6,
       "bow_glue_gap": 0.1,
       "carrier_z0": 7.0,
-      "carrier_t": 2.5,
+      "carrier_t": 5.5,
       "carrier_half_x": 3.0,
       "carrier_play": 0.15,
+      "carrier_nose": 1.0,
+      "carrier_sill": 1.3,
       "cassette_z": 22.5,
       "lip_deg": 183.0,
       "takeup_z": 19.2,
@@ -168,6 +170,7 @@
       "tine_len": 3.3,
       "fork_base_t": 4.0,
       "capstan_hub_r": 1.5,
+      "capstan_seat_r": 1.1,
       "hub_land": 1.2,
       "knob_r": 8.5,
       "knob_t": 7.0,
@@ -207,12 +210,11 @@
       "lid_rim_t": 1.0,
       "felt_t": 1.0,
       "seal_room": 0.8,
-      "seal_side_w": 5.0,
-      "seal_front_w": 4.0,
+      "seal_wide_w": 5.0,
+      "seal_slim_w": 2.0,
       "seal_in": 0.2,
       "seal_pad_in": 0.1,
       "seal_pad_step": 0.2,
-      "seal_cap_w": 2.0,
       "seal_press": 0.3,
       "shaft_ream_d": 4.1,
       "bearing_wall": 1.7,
@@ -379,8 +381,7 @@
         "checks",
         "dummies",
         "felt",
-        "fit_gauge",
-        "plate_carrier"
+        "fit_gauge"
       ]
     },
     {
@@ -761,8 +762,7 @@
         "checks",
         "dummies",
         "felt",
-        "fit_gauge",
-        "plate_carrier"
+        "fit_gauge"
       ]
     },
     {
@@ -777,8 +777,7 @@
         "checks",
         "dummies",
         "felt",
-        "fit_gauge",
-        "plate_carrier"
+        "fit_gauge"
       ]
     },
     {
@@ -828,8 +827,7 @@
         "checks",
         "dummies",
         "felt",
-        "fit_gauge",
-        "plate_carrier"
+        "fit_gauge"
       ]
     },
     {
@@ -987,7 +985,8 @@
         "checks",
         "dummies",
         "felt",
-        "fit_gauge"
+        "fit_gauge",
+        "plate_carrier"
       ]
     },
     {
@@ -1001,7 +1000,8 @@
         "cap_takeup",
         "checks",
         "felt",
-        "fit_gauge"
+        "fit_gauge",
+        "plate_carrier"
       ]
     },
     {
@@ -1015,7 +1015,8 @@
         "cap_takeup",
         "checks",
         "felt",
-        "fit_gauge"
+        "fit_gauge",
+        "plate_carrier"
       ]
     },
     {
@@ -1030,7 +1031,8 @@
         "checks",
         "dummies",
         "felt",
-        "fit_gauge"
+        "fit_gauge",
+        "plate_carrier"
       ]
     },
     {
@@ -1991,6 +1993,7 @@
       "meaning": "the two bow springs' centre planes, |y|",
       "used_by": [
         "bow_spring",
+        "checks",
         "pressure_plate"
       ]
     },
@@ -2064,6 +2067,7 @@
       "unit": "mm",
       "meaning": "underside of the carrier bar (bows push against it)",
       "used_by": [
+        "body",
         "bow_spring",
         "checks",
         "plate_carrier",
@@ -2073,10 +2077,12 @@
     },
     {
       "name": "mech.carrier_t",
-      "value": 2.5,
+      "value": 5.5,
       "unit": "mm",
-      "meaning": "carrier bar thickness",
+      "meaning": "carrier bar thickness: at 2.5 it gave way and took a third off the bows' force",
       "used_by": [
+        "body",
+        "checks",
         "plate_carrier",
         "plate_retainer",
         "pressure_plate"
@@ -2089,6 +2095,7 @@
       "meaning": "carrier bar: half its width along the film",
       "used_by": [
         "body",
+        "checks",
         "plate_carrier"
       ]
     },
@@ -2096,10 +2103,31 @@
       "name": "mech.carrier_play",
       "value": 0.15,
       "unit": "mm",
-      "meaning": "... room round its end tabs in the side walls' pockets, along the film",
+      "meaning": "... room round its ends: to the side walls and, along the film, in the windows",
       "used_by": [
         "body",
-        "checks"
+        "checks",
+        "plate_carrier"
+      ]
+    },
+    {
+      "name": "mech.carrier_nose",
+      "value": 1.0,
+      "unit": "mm",
+      "meaning": "... a nose on each end clicks this far into the window in the side wall there",
+      "used_by": [
+        "checks",
+        "plate_carrier"
+      ]
+    },
+    {
+      "name": "mech.carrier_sill",
+      "value": 1.3,
+      "unit": "mm",
+      "meaning": "... past a strip of that wall, this high, which keeps the bar in",
+      "used_by": [
+        "body",
+        "plate_carrier"
       ]
     },
     {
@@ -2288,14 +2316,23 @@
       "name": "mech.capstan_hub_r",
       "value": 1.5,
       "unit": "mm",
-      "meaning": "runs in the -Y bracket, carries the glued gear",
+      "meaning": "sprocket's hub, solid: runs in the -Y bracket",
       "used_by": [
         "body",
         "cap_cassette",
-        "capstan_gear",
         "capstan_roller",
         "checks",
         "fit_gauge"
+      ]
+    },
+    {
+      "name": "mech.capstan_seat_r",
+      "value": 1.1,
+      "unit": "mm",
+      "meaning": "... its end, which the capstan gear is glued on",
+      "used_by": [
+        "capstan_gear",
+        "capstan_roller"
       ]
     },
     {
@@ -2474,7 +2511,8 @@
         "cap_takeup",
         "checks",
         "felt",
-        "fit_gauge"
+        "fit_gauge",
+        "plate_carrier"
       ]
     },
     {
@@ -2539,6 +2577,7 @@
         "body",
         "cap_cassette",
         "cap_takeup",
+        "checks",
         "fit_gauge",
         "plate_carrier"
       ]
@@ -2823,10 +2862,10 @@
       ]
     },
     {
-      "name": "mech.seal_side_w",
+      "name": "mech.seal_wide_w",
       "value": 5.0,
       "unit": "mm",
-      "meaning": "strips between an end plate and the back's end: width at the sides",
+      "meaning": "wide strips: at the sides of both ends, and across the gears' end from M2 up",
       "used_by": [
         "body",
         "cap_cassette",
@@ -2836,10 +2875,10 @@
       ]
     },
     {
-      "name": "mech.seal_front_w",
-      "value": 4.0,
+      "name": "mech.seal_slim_w",
+      "value": 2.0,
       "unit": "mm",
-      "meaning": "... at the front, over the frame's end wall and down to M2",
+      "meaning": "narrow strips: across the dark slide's end, on the caps and round the take-up's",
       "used_by": [
         "body",
         "cap_cassette",
@@ -2852,7 +2891,7 @@
       "name": "mech.seal_in",
       "value": 0.2,
       "unit": "mm",
-      "meaning": "... the side strips keep this far outside the frame's opening",
+      "meaning": "the side strips keep this far outside the frame's opening",
       "used_by": [
         "body",
         "cap_cassette",
@@ -2888,26 +2927,12 @@
       ]
     },
     {
-      "name": "mech.seal_cap_w",
-      "value": 2.0,
-      "unit": "mm",
-      "meaning": "strips on the caps, across the back and round the take-up's: width",
-      "used_by": [
-        "body",
-        "cap_cassette",
-        "cap_takeup",
-        "checks",
-        "felt"
-      ]
-    },
-    {
       "name": "mech.seal_press",
       "value": 0.3,
       "unit": "mm",
-      "meaning": "the body's strips stand out this far, into the caps' strips and against M2",
+      "meaning": "the body's strips stand out this far: the side ones at the rear, where the",
       "used_by": [
         "body",
-        "cap_cassette",
         "cap_takeup",
         "checks",
         "felt"
@@ -3174,7 +3199,7 @@
       "key": "B",
       "use": "capstan sprocket",
       "d_mm": 2.0,
-      "length_mm": 47.0,
+      "length_mm": 40.5,
       "glue": "the bracket without the hub"
     },
     {
@@ -3207,15 +3232,27 @@
       "length": 5
     },
     {
-      "use": "body, sides of both ends",
-      "count": 4,
+      "use": "body, sides of the gears' end",
+      "count": 2,
       "width": 5.0,
       "length": 40
     },
     {
-      "use": "body, front of both ends",
+      "use": "body, sides of the dark slide's end",
       "count": 2,
-      "width": 4.0,
+      "width": 5.0,
+      "length": 36
+    },
+    {
+      "use": "body, front of the gears' end",
+      "count": 1,
+      "width": 5.0,
+      "length": 59
+    },
+    {
+      "use": "body, front of the dark slide's end",
+      "count": 1,
+      "width": 2.0,
       "length": 59
     },
     {
@@ -3272,7 +3309,7 @@
       {
         "a": "felt_body_cassette",
         "b": "DUMMY_shell_cover",
-        "volume_mm3": 75.559,
+        "volume_mm3": 54.433,
         "expected": true
       },
       {
@@ -3284,7 +3321,7 @@
       {
         "a": "felt_body_takeup",
         "b": "DUMMY_shell_cover",
-        "volume_mm3": 75.559,
+        "volume_mm3": 78.575,
         "expected": true
       },
       {
@@ -3369,23 +3406,32 @@
         "part": "bow springs",
         "ok": true,
         "force_both_N": [
-          2.7,
-          3.9
+          2.5,
+          3.7
         ],
         "min_N": 1.2,
-        "strain_pct": 1.42,
+        "strain_pct": 1.39,
         "max_pct": 1.5,
-        "film_drag_at_knob_N": 2.6,
+        "carrier_bends_mm": 0.03,
+        "film_drag_at_knob_N": 2.5,
         "max_at_knob_N": 5.0
       },
       {
         "part": "pressure plate",
         "ok": true,
         "bow_mm": [
-          -0.005,
-          -0.023
+          -0.003,
+          -0.021
         ],
         "max_mm": 0.05
+      },
+      {
+        "part": "side walls, as the carrier clicks in",
+        "ok": true,
+        "force_N": 11.0,
+        "max_N": 15.0,
+        "strain_pct": 0.38,
+        "max_pct": 2.0
       },
       {
         "part": "pawl",
@@ -3422,6 +3468,16 @@
         "detent_wheel / body": 0.133,
         "takeup_spool / body": 0.3
       }
+    },
+    "hold": {
+      "ok": true,
+      "loose": [],
+      "stuck": [],
+      "noses_bear_mm2": {
+        "-Y": 3.8,
+        "+Y": 3.8
+      },
+      "min_mm2": 2.0
     },
     "cassette": {
       "ok": true,
@@ -3478,16 +3534,16 @@
       "stray_mm": [],
       "joints_open_mm": 0.2,
       "dull": {
-        "seconds": null,
+        "seconds": 34000000.0,
         "at_mm": [
           34.9,
-          -13.1,
+          13.1,
           9.0
         ],
         "by_opening_s": {
           "door's end, cassette": null,
           "beside the door, cassette": null,
-          "felt's joints, cassette": null,
+          "felt's joints, cassette": 34000000.0,
           "cap's edge, cassette": null,
           "arms' ends, cassette": null,
           "knob's shaft, cassette": null,
@@ -3500,33 +3556,33 @@
         }
       },
       "shiny": {
-        "seconds": 6000.0,
+        "seconds": 2300.0,
         "at_mm": [
-          -32.3,
-          -13.1,
-          11.6
+          -37.8,
+          -17.5,
+          27.5
         ],
         "by_opening_s": {
           "door's end, cassette": null,
           "beside the door, cassette": null,
-          "felt's joints, cassette": 480000000000.0,
-          "cap's edge, cassette": 6500.0,
-          "arms' ends, cassette": 66000.0,
-          "knob's shaft, cassette": 42000000.0,
+          "felt's joints, cassette": 240000.0,
+          "cap's edge, cassette": 11000.0,
+          "arms' ends, cassette": 71000.0,
+          "knob's shaft, cassette": 570000000.0,
           "door's end, take-up": null,
           "beside the door, take-up": null,
-          "felt's joints, take-up": 15000000000.0,
-          "cap's edge, take-up": 170000.0,
-          "arms' ends, take-up": 23000.0,
-          "knob's shaft, take-up": 2600000000000.0
+          "felt's joints, take-up": 2400.0,
+          "cap's edge, take-up": 240000.0,
+          "arms' ends, take-up": 28000.0,
+          "knob's shaft, take-up": 96000000000.0
         }
       },
-      "without_felt_s": 0.011
+      "without_felt_s": 0.0088
     },
     "front": {
       "ok": true,
       "seat_on_M2_mm2": {
-        "+X": 37.2,
+        "+X": 68.2,
         "-X": 56.1
       },
       "min_mm2": 30.0,
@@ -3537,8 +3593,8 @@
         "pressure_plate": 0.13,
         "pano_rail": 0.5,
         "bow_spring": 1.083,
-        "plate_carrier": 2.857,
-        "plate_retainer": 10.4,
+        "plate_carrier": 2.046,
+        "plate_retainer": 13.22,
         "capstan_roller": 0.997,
         "capstan_gear": 1.107,
         "idler_roller": 0.316,
@@ -3552,7 +3608,7 @@
         "pano_rail_2": 0.5,
         "bow_spring_2": 1.083,
         "rod_A": 2.23,
-        "rod_B": 2.705,
+        "rod_B": 2.961,
         "rod_C": 2.4,
         "rod_D": 4.882,
         "rod_E": 9.416
@@ -3598,7 +3654,7 @@
     "print": {
       "ok": true,
       "orientation": "rear plane down (+Z down)",
-      "overhang_mm2": 263,
+      "overhang_mm2": 283,
       "limit_mm2": 350.0,
       "faces": [
         {
@@ -3619,21 +3675,6 @@
         {
           "area_mm2": 28,
           "x": [
-            44.8,
-            45.4
-          ],
-          "y": [
-            -21.7,
-            23.3
-          ],
-          "z": [
-            6.3,
-            6.4
-          ]
-        },
-        {
-          "area_mm2": 28,
-          "x": [
             44.3,
             44.8
           ],
@@ -3644,6 +3685,21 @@
           "z": [
             5.9,
             6.3
+          ]
+        },
+        {
+          "area_mm2": 28,
+          "x": [
+            44.8,
+            45.4
+          ],
+          "y": [
+            -21.7,
+            23.3
+          ],
+          "z": [
+            6.3,
+            6.4
           ]
         },
         {
@@ -3722,6 +3778,36 @@
           ]
         },
         {
+          "area_mm2": 10,
+          "x": [
+            -4.8,
+            1.5
+          ],
+          "y": [
+            -29.1,
+            -27.5
+          ],
+          "z": [
+            10.5,
+            10.5
+          ]
+        },
+        {
+          "area_mm2": 10,
+          "x": [
+            -4.8,
+            1.5
+          ],
+          "y": [
+            21.2,
+            22.9
+          ],
+          "z": [
+            10.5,
+            10.5
+          ]
+        },
+        {
           "area_mm2": 9,
           "x": [
             28.1,
@@ -3755,21 +3841,21 @@
           "area_mm2": 7,
           "x": [
             26.7,
-            29.7
+            29.6
           ],
           "y": [
             -22.7,
             -20.3
           ],
           "z": [
-            14.3,
-            14.3
+            14.8,
+            14.8
           ]
         },
         {
           "area_mm2": 7,
           "x": [
-            31.7,
+            31.6,
             34.9
           ],
           "y": [
@@ -3777,8 +3863,8 @@
             -20.3
           ],
           "z": [
-            14.3,
-            14.3
+            14.8,
+            14.8
           ]
         },
         {
@@ -3813,10 +3899,16 @@
         }
       ]
     },
+    "walls": {
+      "ok": true,
+      "min_mm": 0.8,
+      "fine_min_mm": 0.4,
+      "thin": {}
+    },
     "print_poses": {
       "body": {
         "up": "-Z",
-        "overhang_mm2": 263,
+        "overhang_mm2": 283,
         "bed_mm2": 1000.2,
         "height_mm": 39.7,
         "ok": true
@@ -3825,7 +3917,7 @@
         "up": "+Z",
         "overhang_mm2": 0,
         "bed_mm2": 2050.8,
-        "height_mm": 10.9,
+        "height_mm": 13.9,
         "ok": true
       },
       "pano_rail": {
@@ -3845,8 +3937,8 @@
       "plate_carrier": {
         "up": "+Z",
         "overhang_mm2": 0,
-        "bed_mm2": 277.7,
-        "height_mm": 5.2,
+        "bed_mm2": 274.7,
+        "height_mm": 5.5,
         "ok": true
       },
       "plate_retainer": {
@@ -3858,7 +3950,7 @@
       },
       "capstan_roller": {
         "up": "-Y",
-        "overhang_mm2": 8,
+        "overhang_mm2": 12,
         "bed_mm2": 23.9,
         "height_mm": 44.5,
         "ok": true
@@ -3866,7 +3958,7 @@
       "capstan_gear": {
         "up": "-Y",
         "overhang_mm2": 0,
-        "bed_mm2": 9.3,
+        "bed_mm2": 12.8,
         "height_mm": 1.5,
         "ok": true
       },

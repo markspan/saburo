@@ -346,17 +346,19 @@ def felt_page(pdf, ins, parts, n):
     for strip in ins.felt_strips():
         draw_strip(pg, x, y - strip.width, strip.length, strip.width,
                    f"{strip.count}×   {strip.width:g} × {strip.length:g}", strip.use)
-        y -= 22
+        y -= 21
     for k, line in enumerate((
             "Body, in the recess that faces the back's end: first a pad on each of the four small steps, then the "
-            "side strips over the pads,",
-            f"then the front strip between those. Let them stand out {m.seal_press:g} mm: all of them at the front, "
-            "the side strips at the rear too.",
+            "side strips over the pads, then the front",
+            "strip, pressed in between those. The gears' end takes the longer side strips and the wide front one: they "
+            f"stand out {m.seal_press:g} mm at the front.",
+            f"At both ends the side strips stand out {m.seal_press:g} mm at the rear. Trim them level with the end "
+            "plate's edge: at its front corners the frame has no room for felt.",
             "Caps: one strip right across, arms and all; trim it at the arms' ends. The cap presses it on the side "
             "strips: never cut felt to take a cap off.",
             "The last strip goes in the groove round the take-up's cap. Paint every edge of the caps matt black: "
             "light creeps in along shiny ones.")):
-        pg.text(W / 2, 28 - 6 * k, line, size=9, ha="center", color="0.15")
+        pg.text(W / 2, 32 - 6 * k, line, size=9, ha="center", color="0.15")
     pg.save(pdf)
 
 
