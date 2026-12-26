@@ -173,8 +173,8 @@ class Shell:
     side: ``taken high`` and the like. Where one side is safe for the fit and
     the other for the light, there are two numbers."""
 
-    rails_x: float = -1.65              # middle of the film rails and the window, off the end walls' middle
-                                        # (caliper, 2026-12-26: 4.15 from rail B to the +X end wall; so 0.85 at -X)
+    rails_x: float = -1.65              # middle of the film rails and the window, off the end walls' middle.
+                                        # Caliper, 2026-12-26: 4.15 from rail B to the +X end wall, so 0.85 at -X
     inner_rail_x: float = 28.875        # inner rails A, centre, either side of the rails' middle (edges 59.7 / 55.8)
     inner_rail_w: float = 1.95          # inner rail A width
     inner_rail_half_len: float = 20.6   # ... rails A run to this |y| (photos, +-0.3)
@@ -195,12 +195,12 @@ class Shell:
     cover_lip_z: float = 36.05          # edge of the door's end lips; right behind them its floor is as deep as inside
     cover_lip_out: float = 0.85         # ... that edge may lie this much further out than traced, all round (end photo)
     cover_lip_latch_y: float = -31.1    # ... its edge low at the sides, taken far out: on the latches' side (end photo)
-    cover_lip_hinge_y: float = 33.1     # ... and on the hinge side; the tracing has the frame's wall ends there, which
-                                        # stand in front of it
+    cover_lip_hinge_y: float = 33.1     # ... and on the hinge side (end photo).
+                                        # The tracing shows the frame's wall ends there, which stand in front of it
     door_spring_in_x: float = 28.4      # the door's two leaf springs, one at each end of its floor: from this |x| ...
     door_spring_out_x: float = 34.3     # ... to this |x| (video and photos, +-0.3)
-    door_spring_z: float = 36.05        # ... tops of their bows, the door shut on nothing: level with its end lips,
-                                        # less than a paper's thickness below them (2026-12-26)
+    door_spring_z: float = 36.05        # ... tops of their bows, the door shut on nothing: level with its end lips.
+                                        # Less than a paper's thickness below them (2026-12-26)
     door_spring_top: float = 9.6        # ... length (Y) of their flat tops, in the middle of the insert
     door_spring_len: float = 44.0       # ... length (Y) of the springs, foot to foot
     door_spring_t: float = 0.4          # ASSUMED: their thickness, taken large
@@ -227,14 +227,14 @@ class Shell:
     frame_end_x: float = 30.0           # the walls are thicker from this |x| out, taken low (photos: 31.4 and 33.0)
     frame_end_out_x: float = 33.5       # ... to this |x|, taken low (photos: 33.8 and 34.3); then comes an open corner
     corner_room: float = 3.8            # ... which goes this far past the thicker ends' faces, taken deep (photos)
-    corner_foam_x: float = 36.2         # ... and is shut above the end wall by the back's own foam, whose end lies at
-                                        # this |x|, taken low (photos: 36.2 to 36.8)
+    corner_foam_x: float = 36.2         # ... and is shut above the end wall by the back's own foam, up to this |x|.
+                                        # Taken low (photos: 36.2 to 36.8)
     frame_end_floor_z: float = 0.1      # floor between the thicker ends, past the film rollers (photos: -0.1, +-0.2)
     frame_end_top_z: float = 13.6       # tops of the thicker ends (photos, +-0.2)
     roller_inner_y: float = 22.15       # R1-R3: original hinge-side roller's inner edge, from the cover centre
     hinge_free_half_x: float = 29.5     # hinge side kept open to the original roller's inner edge, |x| < this
-    hinge_end_y: float = 28.5           # ... and nearer the ends to this y. Nothing stands there to 31.8 (end photo);
-                                        # the first print's wall, at 31.2, stopped the door (2026-12-17)
+    hinge_end_y: float = 28.5           # ... and nearer the ends to this y. Nothing stands there to 31.8 (end photo).
+                                        # The first print's wall, at 31.2, stopped the door (2026-12-17)
     cover_t: float = 0.7                # door sheet thickness at its open ends (caliper)
     hinge_y: float = 35.3               # door hinge axis, |y| from the cover centre (its pin in the end photo, +-0.3)
     hinge_z: float = 8.4                # door hinge axis height (the same)
@@ -416,12 +416,13 @@ class Mech:
     seal_wide_w: float = 5.0           # wide strips: at the sides of both ends, and across the gears' end from M2 up
     seal_slim_w: float = 2.0           # narrow strips: across the dark slide's end, on the caps and round the take-up's
     seal_in: float = 0.2               # the side strips keep this far outside the frame's opening
-    seal_pad_in: float = 0.1           # pads under the side strips, where the back is open beside the door: their
-                                       # steps end this far inside the opening's edges. The strip then meets the
-                                       # back's own foam right up to those edges; a pad cut longer only fills more
+    seal_pad_in: float = 0.1           # pads under the side strips end this far inside the openings beside the door.
+                                       # So do their steps. The strip over a pad then meets the back's own foam right
+                                       # up to the opening's edges; a pad cut longer only fills more
     seal_pad_step: float = 0.2         # ... each lies on a step this high, which shows its place
-    seal_press: float = 0.3            # the body's strips stand out this far: the side ones at the rear, where the
-                                       # caps' strips press the joints shut, and all of them where M2 presses them
+    seal_press: float = 0.3            # the body's strips stand out this far, where something presses them in.
+                                       # At the rear the caps' strips press on the side ones, which shuts the joints
+                                       # there; at the gears' end the floor, M2, presses on all of them
     # supports (README "Supports") -------------------------------------------
     # Every turning part has two radial supports and a stop in both axial
     # directions; support_report() checks the numbers below.
@@ -3269,9 +3270,9 @@ class ParamDoc:
 
 def parameter_docs(p: Params = V1) -> list[ParamDoc]:
     """Every parameter with its value, unit and meaning, in source order.
-    The meaning is the comment beside the field and the section is the
-    nearest ``# title ---`` line above it, so the drawings and the report
-    use this file's own words."""
+    The meaning is the comment beside the field, or its first line if it goes
+    on below, and the section is the nearest ``# title ---`` line above it, so
+    the drawings and the report use this file's own words."""
     field_line = re.compile(r"^\s+(\w+)\s*:[^=]+=[^#]+?(?:#\s*(.*))?$")
     section_line = re.compile(r"^\s+#\s*([a-z][a-z ]*?)\s*(?:\(.*\))?\s*-{3,}\s*$")
     docs = []

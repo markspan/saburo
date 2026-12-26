@@ -3,8 +3,10 @@
 booleans, a few seconds. The geometric checks (interference, cassette
 path and stops) run with ``python saburo.py``, which exits 1 on failure."""
 import dataclasses
+import inspect
 import itertools
 import math
+import re
 
 import pytest
 from shapely.geometry import LineString, Point, Polygon
@@ -293,8 +295,20 @@ def test_every_parameter_has_a_unit_and_a_meaning():
     assert len(docs) == len({d.name for d in docs}) == fields
     for d in docs:
         assert d.meaning, f"{d.name} has no comment in saburo.py"
-        assert d.meaning.count("(") == d.meaning.count(")"), f"{d.name}: its comment's first line breaks off"
         assert d.unit in ("mm", "deg", "modules", ""), d
+
+
+def test_a_long_comment_starts_with_a_whole_sentence():
+    """The parameter sheet and the report have one line for each parameter.
+    Where its comment goes on below in saburo.py, they show the first line:
+    that has to do without the rest."""
+    goes_on = 0
+    for group in (P.shell, P.film, P.mech):
+        for line, below in itertools.pairwise(inspect.getsource(type(group)).splitlines()):
+            if re.match(r"\s+\w+: .*#", line) and re.match(r"\s{20,}#", below):
+                goes_on += 1
+                assert line.endswith("."), f"breaks off: {line.strip()}"
+    assert goes_on, "no long comment found: does this test still look in the right place?"
 
 
 def test_recorder_sees_what_a_part_reads():
