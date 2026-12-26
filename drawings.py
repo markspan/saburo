@@ -226,12 +226,13 @@ def part_meta(p: Params) -> dict[str, Meta]:
             f"The pawl beam ({m.pawl_t:g} x {m.pawl_w:g}) must spring freely: clean the support off it.",
             "Each end plate straddles the back's 0.7 end wall: flange inside, wall in the 1.0 slot, plate outside "
             "on the shell. Hinge side open along the door. Check on the real back first.",
-            (f"The recess in each end plate's inner face, {L.seal_x - L.slot_x1:g} deep, takes 1 mm black "
+            (f"The recess in each end plate's inner face, {L.seal_x - L.slot_x1:g} deep, takes {m.felt_t:g} mm black "
              "felt at the sides and the front (sheet \"Rods and felt\"). The caps bring the strip along the rear."),
+            (f"Each of the four small steps in it, {m.seal_pad_step:g} high, takes a pad of felt under the side strip: "
+             "there the back's ends are open beside the door, but for a bit of foam of their own."),
             "The grooves in the end plates' rear edges take the caps' arms: clean them out, or the caps stand up.",
-            (f"The tab on each inner flange, beside the end wall, stops {m.door_gap:g} from the frame's hinge-side "
-             "wall and places the insert across the film. If the insert does not drop in, file the tabs' tips, never "
-             "the seats."),
+            (f"The tab low on the hinge side at each end stops {m.door_gap:g} from the frame's wall and places the "
+             "insert across the film. If the insert does not drop in, file the tabs' tips, never the seats."),
             "Cassette housing at +X, take-up housing at -X: each spool drops in from the rear; a cap closes it.",
             f"Roller and wheel axles: Ø{m.axle_d:g} steel rod, each glued at one end only.",
             "Inside surfaces around the gate: flock or matte black paint."]),
@@ -239,7 +240,7 @@ def part_meta(p: Params) -> dict[str, Meta]:
             "Print face-down on a smooth bed. Face flat within 0.05: the two ribs keep it so under the springs.",
             f"Both ends chamfered {m.plate_lead:g} x 45° on the film side: keep them smooth, the film turns there.",
             f"Four grooves in the back, {m.bow_groove_d:g} deep: the bow springs' ends glue in here.",
-            "Two posts: the plate cannot turn, so its notches stay on the sprocket teeth.",
+            "Two posts: the plate cannot turn. Both ends are alike, so it goes in either way round.",
             "As wide as the film plus 0.15 each side: the panoramic guide rails glue to its long edges.",
             "Matte black."]),
         "pano_rail": Meta("Panoramic guide rail", qty=2, notes=[
@@ -936,17 +937,18 @@ def draw_part(name: str, wp: cq.Workplane, meta: Meta, sheet_no: int, n_sheets: 
     sh.save(pdf, OUT / f"{name}.pdf")
 
 
-def draw_hardware(rods: list[Rod], felt: list[Felt], press: float, sheet_no: int, n_sheets: int,
+def draw_hardware(rods: list[Rod], felt: list[Felt], thick: float, press: float, sheet_no: int, n_sheets: int,
                   pdf: PdfPages) -> None:
-    """The sheet with what is cut to length: the steel rods and the strips
-    of felt, each with its size and where it goes. ``press``: how far the
-    body's side strips stand out (``Mech.seal_press``)."""
+    """The sheet with what is cut to length: the steel rods and the pieces
+    of felt, each with its size and where it goes. The felt is ``thick``
+    (``Mech.felt_t``), and the body's strips stand out ``press``
+    (``Mech.seal_press``)."""
     sh, s = Sheet(), HARDWARE_SCALE
     tx = PAGE_W - MARGIN - TABLE_W
     sh.rect(MARGIN, MARGIN, PAGE_W - MARGIN, PAGE_H - MARGIN, lw=0.8)
     sh.line([(tx - 2, MARGIN), (tx - 2, PAGE_H - MARGIN)], lw=0.6)
     columns = ((MARGIN + 6, "Steel rods", [(f"{r.key}   Ø{r.d:g} × {r.length:g}", r.use, r.length, r.d) for r in rods]),
-               (MARGIN + 141, "Felt strips, 1 mm, black, self-adhesive",
+               (MARGIN + 141, f"Felt, {thick:g} mm, black, self-adhesive",
                 [(f"{f.count} ×   {f.width:g} × {f.length:g}", f.use, f.length, f.width) for f in felt]))
     for x, title, pieces in columns:
         y = PAGE_H - MARGIN - 14
@@ -970,8 +972,9 @@ def draw_hardware(rods: list[Rod], felt: list[Felt], press: float, sheet_no: int
              "Saw or grind to length and break the edges, 0.3 x 45°. No slots and no flats.",
              f"Roughen the Ø{d:g} rods with abrasive paper where the knob, the spool and the fork are glued on.",
              "Glue each rod only where the table says. Everywhere else it, or the part on it, turns.",
-             (f"Cut the body's side strips to the length given: they stand out {press:g} at the rear, where the caps' "
-              "strips press on them. The other lengths are rounded up: trim those in place."),
+             (f"The pads go on first, each on its step; the side strips go over them, and stand out {press:g} at both "
+              "ends: at the rear the caps' strips press on them, at the front the back's floor. The front strip stands "
+              "out as much there. Lengths are rounded up: trim what is more."),
              "The strips across the back go on the caps, from tip to tip of their arms, and stay there. Never cut felt "
              "to take a cap off."]
     sh.text(tx, y - 2, "Notes", weight="bold")
@@ -1087,7 +1090,8 @@ def main() -> None:
     parts, used = {}, {}
     for name in names:
         parts[name], used[name] = recorded(p, part_builder(name))
-    hardware, used[HARDWARE] = recorded(p, lambda ins: (ins.rods(), ins.felt_strips(), ins.p.mech.seal_press))
+    hardware, used[HARDWARE] = recorded(p, lambda ins: (ins.rods(), ins.felt_strips(), ins.p.mech.felt_t,
+                                                        ins.p.mech.seal_press))
     sheets = [*names, HARDWARE]
     jobs = [(name, param) for name in names for param in sorted(used[name])]
     effects: dict[str, dict[str, Effect]] = {name: {} for name in names}

@@ -171,7 +171,9 @@ def steps(ins: Insert) -> list[Step]:
     bracket = L.bracket_y1
     ream = f"the {m.shaft_ream_d:g} drill"
     tilt = L.hub_tilt_deg[0] + 1.0
-    edge, foot = (L.plate_z0 + L.plate_z1) / 2, m.plate_half_x - m.bow_end_in - m.bow_foot_len / 2
+    # where the plate and what goes on it are glued: everything there counts from the rails' middle
+    middle_x, edge_z = ins.p.shell.rails_x, (L.plate_z0 + L.plate_z1) / 2
+    guides_x, feet_x = L.off_rails(15.0), L.off_rails(m.bow_half_x + m.bow_foot_len / 2)
 
     def along_hub(out: float, off: float = 0.0) -> Vec:
         """The tilted sprocket, ``out`` mm out of its bearing and ``off`` mm off the insert."""
@@ -186,7 +188,7 @@ def steps(ins: Insert) -> list[Step]:
              lens_up=True, glue={"body": ((rx, bracket, rz),)}, dry={"body": ((rx, -bracket, rz),)}),
         Step((Move(("capstan_roller",), (along_hub(8.0, 24.0), along_hub(8.0), along_hub(0.6)), tilt,
                    (kx, -(L.bracket_y0 + bracket) / 2, kz)),
-              Move(("rod_B",), ((0, 64, 0),))),
+              Move(("rod_B",), ((0, 68, 0),))),
              "Tilt the sprocket: its hub into the bracket on the knobs' side first, then swing the other end in past "
              "its bracket.\nRod B in from the hinge side. Glue it in the bracket there, nowhere else.",
              lens_up=True, glue={"body": ((kx, bracket, kz),)}, dry={"body": ((kx, -bracket, kz),)}),
@@ -209,17 +211,18 @@ def steps(ins: Insert) -> list[Step]:
                  Step((Move(("pressure_plate",)), Move(("pano_rail",), ((0, 14, 0),)),
                        Move(("pano_rail_2",), ((0, -14, 0),))),
                       "The rails on the plate's long edges.",
-                      glue={"pressure_plate": tuple((x, y, edge) for x in (-15, 15)
+                      glue={"pressure_plate": tuple((x, y, edge_z) for x in guides_x
                                                     for y in (-m.plate_half_y, m.plate_half_y))}),
                  Step((Move(("bow_spring", "bow_spring_2"), ((0, 0, 18),)),),
                       "The springs in the plate's grooves.",
-                      glue={"pressure_plate": tuple((x, y, L.plate_z1) for x in (-foot, foot)
+                      glue={"pressure_plate": tuple((x, y, L.plate_z1) for x in feet_x
                                                     for y in (-m.bow_y, m.bow_y))}),
                  Step((Move(("plate_carrier",), ((0, 0, 24),), presses=("bow_spring", "bow_spring_2")),),
                       "The carrier over the posts, without glue."),
                  Step((Move(("plate_retainer",), ((0, 0, 40),)),),
                       "The bar on the posts.",
-                      glue={"pressure_plate": tuple((0, y, ins.retainer_z0) for y in (-m.post_y, m.post_y))}))),
+                      glue={"pressure_plate": tuple((middle_x, y, ins.retainer_z0)
+                                                    for y in (-m.post_y, m.post_y))}))),
         Step((Move(("takeup_spool",), ((0, 0, 44),)),
               Move(("rod_D", "knob_advance"), ((0, -72, 0),))),
              f"Turn the insert over. Ream the boss, the spool and the knob with {ream}. Glue the knob on rod D. Spool "

@@ -35,6 +35,7 @@ import numpy as np
 import trimesh
 from matplotlib.collections import PolyCollection
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from shapely.geometry import box as rectangle
 
 import cadquery as cq
 from saburo import PRINT_UP, Insert, Layout, Params, print_overhangs, profile_polygon
@@ -174,9 +175,9 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
             _outline(ax, list(poly.exterior.coords), c="tab:blue", lw=1.2,
                      label=f"{name}, closed (green: opening)" if i == 0 else None)
         ax.axhline(s.end_rest_z, c="0.4", lw=0.8, ls=":")
-    lo, hi = L.frame_end_y
-    axes[1].fill([lo - 2, hi + 2, hi + 2, lo - 2], [s.end_rest_z, s.end_rest_z, s.end_wall_top_z, s.end_wall_top_z],
-                 color="tab:red", alpha=0.35, label="frame's end wall (in the slot)")
+    (lo, hi), room = L.frame_end_y, s.corner_room
+    wall = L.end_wall(+1).intersection(rectangle(lo - room, s.end_rest_z, hi + room, L.rear_z))
+    axes[1].fill(*wall.exterior.xy, color="tab:red", alpha=0.35, label="frame's end wall (in the slot)")
     axes[0].set_title(f"x = {cuts[0]:.2f}: inner flange, inside the door")
     axes[1].set_title(f"x = {cuts[1]:.2f}: core, in the slot with the end wall")
     axes[0].legend(loc="upper center", fontsize=7)

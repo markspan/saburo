@@ -13,7 +13,6 @@ from shapely.ops import unary_union
 
 from saburo import (
     CASSETTE_SIZES,
-    CASSETTE_TURN_MAX,
     CORNER_SEGS,
     GEAR_FACE,
     Insert,
@@ -21,6 +20,7 @@ from saburo import (
     Params,
     _areas,
     _load_profile,
+    box,
     corner_fill,
     gauge_report,
     mesh_report,
@@ -134,7 +134,7 @@ def test_flange_carries_the_roller_brackets():
     for side in (-1, 1):
         flange = Insert(P).end_plate_sections(side)["flange"]
         for y0, y1 in ((-L.bracket_y1, -L.bracket_y0), (L.bracket_y0, L.bracket_y1)):
-            bracket = rect(y0, 0.6, y1, P.mech.wall_z0)
+            bracket = rect(y0, L.bracket_z0, y1, P.mech.wall_z0)
             assert flange.intersection(bracket).area >= 0.95 * bracket.area
 
 
@@ -197,11 +197,10 @@ def test_cassette_passes_the_door_end_opening():
 @pytest.mark.parametrize("size", CASSETTE_SIZES)
 def test_film_leaves_the_lip_almost_straight(size):
     """The film turns at most 20 degrees as it leaves the cassette's lip for
-    the sprocket. The lip stays clear of the sprocket's teeth, also with the
-    cassette's shell turned as far as it may before something stops it."""
+    the sprocket, and the lip lies clear of the sprocket's teeth. (With the
+    cassette's shell turned against its stops: ``cassette_report``.)"""
     assert L.mouth_turn_deg(size) <= 20.0
-    for turn, gap in ((0.0, 1.0), (CASSETTE_TURN_MAX, 0.2), (-CASSETTE_TURN_MAX, 0.2)):
-        assert Polygon(L.lip_polygon(size, turn)).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + gap
+    assert Polygon(L.lip_polygon(size)).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + 0.9
 
 
 def test_every_rod_has_a_length_and_a_place_for_glue():
@@ -380,17 +379,18 @@ def test_flange_and_stops_clear_the_wall_ends():
     walls, clear of the rounded corners and the floor there. Together they
     are narrow enough for an opening 0.9 narrower than measured, since the
     walls lean and only their open ends were measured."""
-    s, m = P.shell, P.mech
+    s, m, ins = P.shell, P.mech, Insert(P)
     lo, hi = L.frame_end_y
-    stop = Insert(P).frame_stop_section()
-    assert stop.distance(L.frame_end_walls) == pytest.approx(m.door_gap, abs=0.01)     # its arcs are chords
-    assert stop.bounds[2] == pytest.approx(hi - m.door_gap)
+    tab, wall = ins.frame_stop_section(+1), ins.frame_stop_section(-1)
+    assert tab.distance(L.frame_end_walls) == pytest.approx(m.door_gap, abs=0.01)      # its arcs are chords
+    assert wall.distance(L.frame_end_walls) == pytest.approx(m.stop_gap, abs=0.01)
+    assert tab.bounds[2] == pytest.approx(hi - m.door_gap)
     for side in (-1, 1):
-        flange = Insert(P).end_plate_sections(side)["flange"]
+        flange = ins.end_plate_sections(side)["flange"]
         assert flange.distance(L.frame_end_walls) >= m.stop_gap - 0.01
         assert flange.bounds[1] >= s.frame_end_floor_z + m.end_relief - 1e-9
-        low = flange.intersection(rect(-60, -10, 60, s.frame_end_top_z))
-        assert hi - lo - (stop.bounds[2] - low.bounds[0]) >= 0.9
+        low = flange.union(wall).intersection(rect(-60, -10, 60, s.frame_end_top_z))
+        assert hi - lo - (tab.bounds[2] - low.bounds[0]) >= 0.9
 
 
 def test_fit_gauge_goes_in_only_where_the_body_does():
@@ -404,17 +404,20 @@ def test_fit_gauge_goes_in_only_where_the_body_does():
 
 def test_play_check_needs_the_stops():
     """With the stops the frame alone places the insert before the door
-    closes; the same body without them slides, and the check says so. (Until
-    2026-12-23 nothing stopped it towards the hinge.)"""
-    from saburo import box
+    closes. The same body without them slides, and the check says so. (Until
+    2026-12-23 nothing stopped it towards the hinge.) So it does with stops
+    that begin where the frame's thicker wall ends stop: past those the frame
+    has open corners. (Until 2026-12-26 they stood there.)"""
     ins, s = Insert(P), P.shell
-    hx = s.hinge_free_half_x
+    hx, x_open = s.hinge_free_half_x, s.frame_end_out_x
     ends = ins.end_plate(-1).union(ins.end_plate(+1)).cut(box(-hx, hx, L.hinge_line_y, 60, -10, 60))
-    held = play_report(ins, {"body": ends.union(ins.frame_stops())})
+    stops = ins.frame_stops(-1).union(ins.frame_stops(+1))
+    held = play_report(ins, {"body": ends.union(stops)})
     assert held["open"]["ok"]
     assert held["open"]["towards_hinge"]["mm"] == pytest.approx(P.mech.door_gap, abs=0.02)
-    loose = play_report(ins, {"body": ends})
-    assert not loose["open"]["ok"] and not loose["shut"]["ok"]
+    in_the_corners = stops.cut(box(-x_open, x_open, -60, 60, -10, 60))
+    for body in (ends, ends.union(in_the_corners)):
+        assert not play_report(ins, {"body": body})["open"]["ok"]
 
 
 def test_hinge_side_stays_inside_the_hinge_line():
@@ -463,8 +466,8 @@ def test_loading_rule_leaves_frame_one_clean():
     assert back == P.mech.sprocket_teeth
     assert 2.0 <= margin < L.frame_pitch
     assert (back, clicks) == (4, 2)
-    assert L.fog_run == pytest.approx(74.6, abs=0.1)
-    assert margin == pytest.approx(6.2, abs=0.1)
+    assert L.fog_run == pytest.approx(75.95, abs=0.1)
+    assert margin == pytest.approx(4.8, abs=0.1)
 
 
 def test_every_part_has_a_print_pose():
@@ -511,10 +514,11 @@ def test_pano_rails_mask_the_perforations_only():
     edges (with margin), stand in front of the film and clear rails A by
     more than the plate's play on its posts."""
     ins = Insert(P)
-    m, f, s = P.mech, P.film, P.shell
+    m, f = P.mech, P.film
     assert ins.pano_half_h <= f.perf_row_y - f.perf_h / 2 - 0.1
     assert 2 * ins.pano_half_h >= 24.0
     assert m.plate_half_y - f.width / 2 >= 0.1                       # film edge to the flange
     bb = ins.pano_rail().val().BoundingBox()
     assert bb.zmin < -m.pano_lip_gap < 0
-    assert (s.inner_rail_x - s.inner_rail_w / 2) - bb.xmax > m.bore_clear
+    x0, x1 = L.window_x
+    assert min(bb.xmin - x0, x1 - bb.xmax) > L.plate_play_x

@@ -1,7 +1,9 @@
 # Saburo: measured E220 shell / cover data (2026-11-25, Mark)
 
 Coordinates: X along 35 mm film (across the A/B rails), Y along the A/B rails,
-Z rearward from the film plane (top of inner rails A = Z 0). All in mm.
+Z rearward from the film plane (top of inner rails A = Z 0). All in mm. X counts
+from the middle between the back's end walls, +X towards the dark slide's end;
+the rails have their middle at X = -1.65 (2026-12-26, below).
 
 | Item | Value (mm) | Method |
 |---|---|---|
@@ -9,8 +11,8 @@ Z rearward from the film plane (top of inner rails A = Z 0). All in mm.
 | Outer rails B: outer-outer / inner-inner | 68.1 / 64.5 | caliper -> width 1.80, centre +-33.15 |
 | Inner rails A: outer-outer / inner-inner | 59.7 / 55.8 | caliper -> width 1.95, centre +-28.88 |
 | Gap A-B | 2.4 | derived |
-| Gap B-wall | 2.5 | derived |
-| Step B above A (220 film gap) | 0.10 | depth rod, both sides identical |
+| Gap B-wall | 4.15 at the dark slide's end, so 0.85 at the gears' end | caliper, 2026-12-26 (first taken as 2.5 at both) |
+| Step B above A (220 film gap) | 0.10 | depth rod, both sides identical. Photos show 0.25 to 0.4: the model takes 0.4 |
 | Floor beside rails (R) below film plane | 1.52 | depth rod (4.12 - 2.60) |
 | Dark slide surface below film plane (G) | 3.25 | depth rod |
 | Closed-cover space, dark slide to cover floor (centre) (F) | 41.4 | crushed foil |
@@ -141,9 +143,9 @@ Frame, thicker wall ends (photos and video of the empty back, 2026-12-23)
   y = -28.7 and 29.3 (+-0.2 at the +X end, +-0.5 at -X). The tracing of the
   door's open end (2026-11-25, door shut) follows the same walls: 57.2 inside
   the pen line, 58.0 with 0.4 for the pen on each side.
-* They start at |x| = 30.4 at the -X end and 33.6 at the +X end (+-0.7),
-  their tops are at z = 13.6, the floor between them, outside the film
-  rollers, at z = -0.1 (+-0.2). Corner radius at their feet about 2.
+* Their tops are at z = 13.6, the floor between them, outside the film
+  rollers, at z = -0.1 (+-0.2). Corner radius at their feet about 2. Where they
+  start and stop along the film: see 2026-12-26, below.
 
 Latches (photos and video of the back, 2026-12-23)
 * Two latches hold the door shut, on the frame's long side opposite the hinge
@@ -185,8 +187,8 @@ Original 220 insert, end-block slot (caliper, 2026-11-26)
 * What goes into the slot (Mark): both the door's end edge and the frame's end
   wall, 0.7 thick. They form the 0.7 end wall of the back's interior; this fits
   wall_x 36.55 (inside) and cover_end_x 37.2 (outside), 0.65 apart.
-* Still to measure: G4, where the frame's end wall top edge (the part that goes
-  into the slot from the front) sits, measured like M2.
+* G4, where the frame's end wall top edge (the part that goes into the slot
+  from the front) sits: from the photos of 2026-12-26, below.
 
 End blocks from Mark's SolidCraft design (Bronica Trace.sc, 2026-12-02)
 * Mark traced the original's end block in SolidCraft over Saburo's body STL
@@ -232,15 +234,52 @@ Door's open end, looking along the back (photo, 2026-12-23)
 Door's leaf springs (photos and video, 2026-12-23)
 * On the door's floor, near each open end, lies one bowed strip across the
   door: |x| = 28.4 to 34.3, feet at about y = -22 and 22, the flat top of the
-  bow in the middle, at z = 35.8 with the door shut on nothing (+-0.3).
+  bow in the middle, at z = 35.8 with the door shut on nothing (+-0.3). Mark,
+  2026-12-26: as good as level with the end lips, less than a paper's thickness
+  below them. So the model takes the lips' own height, 36.05 (caliper).
 * Their force is not measured. For steel strips of that size it comes to about
   4 to 16 N per mm.
 
-Frame, outside its end walls (photos, 2026-12-23)
-* At the gear's end a small post: x = -43 to -44, y = 24 to 25.6, about 5 high.
-* At the dark-slide handle's end a leaf spring: x about 41, y = -21 to 27, 1 to
-  2 high.
-* Both heights are guesses from the photos, and neither is in the model yet.
+The back's two ends (Mark, caliper and photos of the empty back, 2026-12-26)
+* The rails are not midway between the end walls. From rail B to the end wall at
+  the dark slide's end: 4.15 (caliper). With the rows above that puts the middle
+  of rails and window 1.65 from the middle between the end walls, towards the
+  gears, and leaves 0.85 at their end. The photos had shown the same, 0.4 off.
+* Photos: the camera's place worked out from what is known (rails, window, end
+  walls, door). Readings +-0.3 along and across the film, +-0.2 in height, unless
+  given.
+* Rails A end at |y| = 20.6, rails B at 22.3.
+* The end walls' tops: z = 2.1 to 2.5. In the corners, beside the long walls,
+  they rise to z = 5.0, between y = -28.0 and -29.8, and between 28.9 and 30.15. The
+  one at the gears' end has a cut-out from y = -5.8 to 4.7, for the original's
+  gears. How deep that is does not show.
+* The long walls' thicker ends reach from |x| = 31.4 (gears' end) and 33.0 (dark
+  slide's end) to 33.8 and 34.3. Past those the corner is open as far as the end
+  wall and 3.8 deep, with a rib at about z = 5 along its outer side.
+* On that rib the back has foam of its own, in all four corners: at the latches'
+  side from z = 5.0 to 8.9. It ends at |x| = 36.2 to 36.8, a little deeper than the
+  end wall's outer face. At the hinge the bent leaf of the door's hinge does the
+  same. The shut door's ends start above that: at z = 9.1 on the latches' side and
+  9.8 on the hinge's. The original insert presses the edge of its inner flange
+  into that foam: there it is 1.5 thick and reaches |y| = 31.6 to 32.5, higher up 33.9.
+* Outside the end wall at the dark slide's end: the floor (M2) up to x = 39.1
+  (+-0.2), then in a slot a leaf spring on its edge. It holds the pin that keeps
+  the dark slide's holder in place, and stands at most 2 above the floor (Mark):
+  z = 0. Then a rim from x = 40.0 to 41.2, its top at z = 2.0 to 2.4, and the handle
+  from there to 48.7: its top at z = -1.3, a raised strip from x = 45.9 on.
+* Outside the end wall at the gears' end: the floor (M2) up to |x| = 47.3, then a
+  rim. Against that rim a post, 3.8 across, its middle at |x| = 45.2, y = 25.1.
+  Post and rim are level, 5 above the floor (Mark): z = 3.0. In the floor the slot
+  for the gears (|x| = 43.2 to 45.8, y = -8.4 to 6.7) and three round marks, 28.75
+  apart, at |x| = 39.1.
+* One corner of the back has a sloping wall: at the gears' end, on the latches'
+  side ("sprocket side, top": Mark). Its face is at y = -35.0, its top at z = 9.4
+  beside the end wall, and 0.63 lower for every mm outwards. The hinge side is
+  flat.
+* The door's end lips low at the sides, from the photo of the gears' end with the
+  door shut: y = -31.8 at z = 9.1, -31.0 at 11.8, -30.4 at 18.7 on the latches'
+  side; 33.1 at 10.3, 33.0 at 14.2, 32.1 at 19.2 on the hinge's. The pencil
+  tracing has the frame's wall ends there, which stand in front of the lips.
 
 35 mm cassette (2026-12-24)
 * Source for the model: ISO 1007:1979, millimetre columns only. It gives the

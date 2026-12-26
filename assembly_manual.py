@@ -41,12 +41,13 @@ from matplotlib.patches import Circle, FancyArrowPatch, Polygon, Rectangle
 
 import cadquery as cq
 from shapely.geometry import LineString, MultiLineString, Point
+from shapely.geometry import box as rectangle
 from shapely.ops import nearest_points
 
 from assembly import NUMBERS, REAR_UP, SKIN_TOL, Assembly, Step, middle, part_of, rod_of
 from drawings import Lines, project, project_together
 from pictures import View
-from saburo import ADVANCE_TURN, PRINT_COPIES, Insert, Params, Rod, felt_on, triangles
+from saburo import ADVANCE_TURN, PRINT_COPIES, Insert, Params, Rod, at_side, felt_on, triangles
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "manual"
@@ -340,19 +341,22 @@ def felt_page(pdf, ins, parts, n):
         sc.add([parts[name].translate(off)], color=GREY, lw=0.3)
         sc.add([piece.translate(off) for piece in felt_on(name, felt).values()], color=GREEN, lw=0.9, marked=True)
     sc.draw(pg, (14, 34, 200, H - 14))
-    x, y = 212, H - 34
-    pg.text(x, y + 14, "Black felt, 1 mm, self-adhesive  1:1", size=10, weight="bold")
+    x, y, m = 212, H - 34, ins.p.mech
+    pg.text(x, y + 14, f"Black felt, {m.felt_t:g} mm, self-adhesive  1:1", size=10, weight="bold")
     for strip in ins.felt_strips():
         draw_strip(pg, x, y - strip.width, strip.length, strip.width,
                    f"{strip.count}×   {strip.width:g} × {strip.length:g}", strip.use)
         y -= 22
-    m = ins.p.mech
-    pg.text(W / 2, 22, "Body: the recess on the side that faces the back's end. The front strip fits between the side "
-            f"strips; those stand out {m.seal_press:g} mm at the rear.", size=9, ha="center", color="0.15")
-    pg.text(W / 2, 16, "Caps: one strip right across, arms and all; trim it at the arms' ends. The cap presses it on "
-            "the side strips: never cut felt to take a cap off.", size=9, ha="center", color="0.15")
-    pg.text(W / 2, 10, "The last strip goes in the groove round the take-up's cap. Paint every edge of the caps matt "
-            "black: light creeps in along shiny ones.", size=9, ha="center", color="0.15")
+    for k, line in enumerate((
+            "Body, in the recess that faces the back's end: first a pad on each of the four small steps, then the "
+            "side strips over the pads,",
+            f"then the front strip between those. Let them stand out {m.seal_press:g} mm: all of them at the front, "
+            "the side strips at the rear too.",
+            "Caps: one strip right across, arms and all; trim it at the arms' ends. The cap presses it on the side "
+            "strips: never cut felt to take a cap off.",
+            "The last strip goes in the groove round the take-up's cap. Paint every edge of the caps matt black: "
+            "light creeps in along shiny ones.")):
+        pg.text(W / 2, 28 - 6 * k, line, size=9, ha="center", color="0.15")
     pg.save(pdf)
 
 
@@ -371,16 +375,15 @@ def film_page(pdf, ins, n):
 
     # body outline (end plates and spool housings) and plate
     for sg in (-1, 1):
-        x_in, x_out = sg * L.end_inner_x, sg * L.end_outer_x
-        z_front = p.shell.end_rest_z + m.end_relief
-        pg.ax.add_patch(Polygon([P(x_in, z_front), P(x_out, z_front),
-                                 P(x_out, L.rear_z), P(x_in, L.rear_z)], closed=True, fc="0.88", ec="0.5", lw=0.5))
+        plate = rectangle(L.end_inner_x, p.shell.end_rest_z, L.end_outer_x, L.rear_z).difference(L.end_front(sg))
+        pg.ax.add_patch(Polygon([P(x, z) for x, z in at_side(plate, sg).exterior.coords], closed=True,
+                                fc="0.88", ec="0.5", lw=0.5))
         hx, hz = L.cassette_c if sg > 0 else L.takeup_c
         pg.ax.add_patch(Circle(P(hx, hz), (L.cavity_r(sg) + m.wall) * s, fc="0.88", ec="0.5", lw=0.5))
         pg.ax.add_patch(Circle(P(hx, hz), L.cavity_r(sg) * s, fc="white", ec="0.5", lw=0.3))
-    pg.ax.add_patch(Polygon([P(-m.plate_half_x, L.plate_z0), P(m.plate_half_x, L.plate_z0),
-                             P(m.plate_half_x, L.plate_z1), P(-m.plate_half_x, L.plate_z1)], closed=True,
-                            fc="0.2", lw=0))
+    x0, x1 = L.off_rails(L.plate_half_x)
+    pg.ax.add_patch(Polygon([P(x0, L.plate_z0), P(x1, L.plate_z0), P(x1, L.plate_z1), P(x0, L.plate_z1)],
+                            closed=True, fc="0.2", lw=0))
     rx, rz = L.roller_c
     pg.ax.add_patch(Circle(P(rx, rz), m.roller_r * s, fc="0.8", ec="k", lw=0.6))
     kx, kz = L.capstan_c
@@ -405,7 +408,7 @@ def film_page(pdf, ins, n):
         along = path.offset_curve(beside)
         a, b = (along.interpolate(share * along.length + d).coords[0] for d in (-5, 5))
         pg.arrow(a, b, color=GREEN, lw=1.4, dashed=False)
-    pg.text(*P(0, -4.5), "emulsion → lens", size=8, ha="center", color="0.3")
+    pg.text(*P(p.shell.rails_x, -4.5), "emulsion → lens", size=8, ha="center", color="0.3")
     pg.text(*P(0, 44), "lens side ↓      rear ↑", size=8, ha="center", color="0.3")
     # sprocket setting pictogram, under the sprocket
     kx, _ = ins.L.capstan_c

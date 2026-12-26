@@ -414,10 +414,10 @@ class Kit:
         """The camera's film back without its own insert, the door ``open_deg``
         open: what the model knows of it, not its looks."""
         ins = self.ins
-        (y, z), x = ins.hinge_axis, ins.L.end_outer_x - 1.0
-        frame = ins.dummy_frame()
-        door = ins.dummy_shell().cut(frame)
-        return [Piece(mesh(frame.intersect(box(-x, x, -40, 41, -9, 60))), BACK)] + [
+        y, z = ins.hinge_axis
+        frame, whole = ins.dummy_frame(least=True), ins.dummy_shell(least=True)
+        door = whole.cut(frame)
+        return [Piece(mesh(frame.intersect(box(-90, 90, -40, 41, -9, 60))), BACK)] + [
             Piece(mesh(solid.rotate((0, y, z), (1, y, z), -ins.p.shell.hinge_side * open_deg)), colour, metal=steel)
             for solid, colour, steel in ((door, DOOR, False), (ins.dummy_door_springs(), STEEL, True))]
 
@@ -437,9 +437,9 @@ def cover_page(kit: Kit) -> Leaf:
     leaf.text(16, H - 58, "三郎", size=36, weight="bold", color="white")
     leaf.text(16, H - 71, "35 mm insert for the\nBronica ETR E220 film back", size=13, color="white", va="top")
     copies = sum(PRINT_COPIES.get(name, (1, ""))[0] for name in NUMBERS)
-    strips = sum(felt.count for felt in kit.ins.felt_strips())
+    felts = sum(felt.count for felt in kit.ins.felt_strips())
     for k, (count, what) in enumerate(((copies, "printed parts"), (len(kit.rods), "steel rods"),
-                                       (strips, "strips of felt"))):
+                                       (felts, "pieces of felt"))):
         y = 46 - 13 * k
         leaf.area(Point(23, y).buffer(5.4), "white", z=3)
         leaf.text(23, y, str(count), size=14, weight="bold", ha="center", va="center_baseline", color=COVER)
@@ -485,8 +485,8 @@ def cut_page(kit: Kit) -> Leaf:
         leaf.rod(left[0] + 20, y, rod)
         leaf.text(left[0] + 92, y, f"Ø{rod.d:g} steel", size=10, va="center")
     for k, felt in enumerate(kit.ins.felt_strips()):
-        leaf.strip(right[0] + 12, right[3] - 20 - 24 * k, felt)
-    leaf.text(right[0] + 12, right[1] + 8, "felt, 1 mm, black, self-adhesive", size=10)
+        leaf.strip(right[0] + 12, right[3] - 18 - 20 * k, felt)
+    leaf.text(right[0] + 12, right[1] + 7, f"felt, {kit.ins.p.mech.felt_t:g} mm, black, self-adhesive", size=10)
     # the tools, and a line to check the printer with
     tools = (EDGE, 14, W - EDGE, 59)
     leaf.panel(tools)
@@ -781,16 +781,16 @@ def brush(leaf: Leaf, x: float, y: float) -> None:
 
 
 def felt_page(kit: Kit, n: int) -> Leaf:
-    """The light seals, shown at the take-up's end: strips of felt on the
-    body, round the back's end, and on the cap. Nothing is cut in place: the
-    cap brings its own strip, and presses it on the body's."""
+    """The light seals, shown at the take-up's end: pads and strips of felt on
+    the body, round the back's end, and on the cap. Nothing is cut in place:
+    the cap brings its own strip, and presses it on the body's."""
     leaf = Leaf()
     step_number(leaf, n)
     ins, L, m = kit.ins, kit.ins.L, kit.ins.p.mech
     leaf.panel((EDGE, H - 36 - 92, EDGE + COLUMN, H - 36))
     for k, felt in enumerate(ins.felt_strips()):
-        leaf.strip(EDGE + 5, H - 36 - 16 - 21 * k, felt)
-    pieces = {use: ins.felt_solid(outline, -1) for use, outline in ins.seal_pieces(-1).items()}
+        leaf.strip(EDGE + 5, H - 36 - 14 - 17 * k, felt)
+    pieces = ins.felt_pieces(-1)
     hole = L.seal_ring.interiors[0].bounds
     x, y_mid, top = -L.seal_x, (hole[0] + hole[2]) / 2, L.rear_z
     side_y = [hole[0] - m.seal_side_w / 2, hole[2] + m.seal_side_w / 2]
@@ -809,30 +809,36 @@ def felt_page(kit: Kit, n: int) -> Leaf:
             leaf.arrow([shot.on_page(plus(place, off, share)) for share in (0.9, 0.1)])
         return shot
 
-    boxes = grid(RIGHT, 2, 3)
+    cells = grid(RIGHT, 3, 3)                                   # the first and the last picture take two
+    boxes = [(*cells[0][:2], *cells[1][2:]), *cells[2:7], (*cells[7][:2], *cells[8][2:])]
     inward, up = (17.0, 0.0, 0.0), (0.0, 0.0, 16.0)
     seen, lens = View((0.62, -0.5, 0.8)), View((0.62, 0.5, -0.8), up=(0, 0, -1))
-    shown(0, [*kit.put(end), strip(pieces["sides"], inward)], seen, corners(x - 12, x + 20, -36, 38, 4, top),
-          [(x, y, 20.0) for y in side_y], inward)
-    shown(1, [*kit.put(end), strip(pieces["sides"]), strip(pieces["front"], (0.0, 0.0, -14.0))], lens,
+    # at the end plate's inner side, the rest of the insert cut away
+    plate, pads = kit.cut(end, box(-90, x + 5, -90, 90, -90, 90)), [q.centroid for q in L.seal_pads().geoms]
+    shown(0, [*plate, strip(pieces["pads"], inward)], View((0.8, -0.5, 0.45)),
+          corners(x, x + inward[0], -36, 38, -2, 20), [(x, q.x, q.y) for q in pads], inward)
+    shown(1, [*kit.put(end), strip(pieces["pads"]), strip(pieces["sides"], inward)], seen,
+          corners(x - 12, x + 20, -36, 38, 4, top), [(x, y, 20.0) for y in side_y], inward)
+    on_body = [strip(pieces["pads"]), strip(pieces["sides"])]
+    shown(2, [*kit.put(end), *on_body, strip(pieces["front"], (0.0, 0.0, -14.0))], lens,
           corners(x - 12, x + 20, -36, 38, -10, 10), [(x, y_mid, hole[1])], (0.0, 0.0, -14.0))
-    shown(2, [*kit.put(["cap_takeup"]), strip(pieces["cap"], up)], View((0.62, -0.5, 0.62)), (),
+    shown(3, [*kit.put(["cap_takeup"]), strip(pieces["cap"], up)], View((0.62, -0.5, 0.62)), (),
           [(x, y, top) for y in side_y], up, margin=7.0)
     round_cap = ins.takeup_cap_felt()
-    shown(3, [*kit.put(["cap_takeup"]), strip(pieces["cap"]), strip(round_cap, (-9.0, 0.0, 0.0))],
+    shown(4, [*kit.put(["cap_takeup"]), strip(pieces["cap"]), strip(round_cap, (-9.0, 0.0, 0.0))],
           View((-0.75, -0.6, 0.45)), (), [(cap.xmin, y_mid, round_cap.val().BoundingBox().center.z)],
           (-9.0, 0.0, 0.0), margin=9.0)
     lid = kit.assembly.parts["cap_cassette"]
     edge = lid.val().BoundingBox()
     rim = box(L.slot_x1, 90, -90, 90, ins.cap_step_z(1) + m.cap_step, edge.zmax - 0.05)
-    shot = shown(4, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
+    shot = shown(5, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
                  View((0.75, -0.6, 0.45)), (), margin=8.0)
     brush(leaf, *shot.on_page((edge.xmax, edge.ymin + 14, edge.zmax - 1)))
-    leaf.text(boxes[4][0] + 5, boxes[4][1] + 4.5, "edges matt black, on both caps", size=9, weight="bold")
-    shown(5, [*kit.sealed(end), *kit.sealed(["cap_takeup"], up, new=True)], seen,
+    leaf.text(boxes[5][0] + 5, boxes[5][1] + 4.5, "edges matt black,\non both caps", size=9, weight="bold")
+    shown(6, [*kit.sealed(end), *kit.sealed(["cap_takeup"], up, new=True)], seen,
           corners(x - 12, x + 20, -36, 38, 16, top + 12), [(x, y, top) for y in side_y], up)
-    no_knife(leaf, boxes[5][2] - 15, boxes[5][1] + 15)
-    for k in (0, 1, 2, 5):                                      # at both ends of the insert
+    no_knife(leaf, boxes[6][2] - 15, boxes[6][1] + 15)
+    for k in (0, 1, 2, 3, 6):                                   # at both ends of the insert
         leaf.text(boxes[k][2] - 4, boxes[k][3] - 9, "2x", size=16, weight="bold", ha="right", path_effects=HALO)
     return leaf
 
