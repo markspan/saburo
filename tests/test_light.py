@@ -7,6 +7,8 @@ import pytest
 
 from light import (
     BATCHES,
+    DULL,
+    SHINY,
     SPEED_POINT,
     DarkBox,
     Finish,
@@ -97,14 +99,30 @@ def test_gloss_follows_fresnel():
     assert not mirrored_share(share, Finish(0.05).index).any()
 
 
-def test_a_glossy_slit_passes_more():
-    """The gloss that a glancing ray meets is why a print's shine counts."""
-    walls = np.concatenate([quads_to_triangles(q) for q in box_inside(200, 1, 30, lids=False).values()])
+def lux_through_a_slit(finish: Finish, *matt: str) -> float:
+    """Light through a slit 1 mm wide, 30 deep and 200 long. Its walls have
+    this finish, but for the ones that are matt (their names in
+    ``box_inside``)."""
+    faces = box_inside(200, 1, 30, lids=False)
+    walls = np.concatenate([quads_to_triangles(q) for q in faces.values()])
     film = quad((0, 0, 0), (200, 0, 0), (200, 1, 0), (0, 1, 0))
     mouth = quads_to_triangles(quad((0, 0, 30), (0, 1, 30), (200, 1, 30), (200, 0, 30)))
-    box = DarkBox(walls, film, [mouth])
-    dull, shiny = (box.fog(f, rays=100_000).lux[0, 0] for f in (Finish(0.05), Finish(0.04, 1.55)))
-    assert shiny > 2 * dull
+    box = DarkBox(walls, film, [mouth], matt=np.repeat([name in matt for name in faces], 2))
+    return box.fog(finish, rays=100_000).lux[0, 0]
+
+
+def test_a_glossy_slit_passes_more():
+    """The gloss that a glancing ray meets is why a print's shine counts."""
+    assert lux_through_a_slit(SHINY) > 2 * lux_through_a_slit(DULL)
+
+
+def test_felt_and_paint_stay_matt_between_shiny_walls():
+    """A matt wall throws back as little as a dull one, however shiny the
+    others are: with all its walls matt a slit passes just what a dull one
+    does, with one of its two plates matt something in between."""
+    dull, shiny = lux_through_a_slit(DULL), lux_through_a_slit(SHINY)
+    assert lux_through_a_slit(SHINY, "x0", "x1", "y0", "y1") == pytest.approx(dull)
+    assert 1.2 * dull < lux_through_a_slit(SHINY, "y0") < shiny / 1.2
 
 
 def test_a_forgotten_opening_is_found():

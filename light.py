@@ -15,7 +15,8 @@ The method is Monte Carlo ray tracing in three dimensions:
   each way as an even sky sends through it. One mouth may lie behind another:
   light counts at the first that it crosses, and goes on through the next.
 * Where a ray meets a wall it goes on in a new direction with the few percent
-  that a black wall throws back (``Finish``).
+  that a black wall throws back (``Finish``). Some walls are matt whatever the
+  others are like: felt, paint.
 * Most rays soon go out again the way they came. Each of those still inside
   then goes on as several, which share its light and go their own ways: so
   even far inside a labyrinth there are always enough to count.
@@ -62,7 +63,7 @@ class Finish:
     index: float = 1.0  # refractive index of a glossy skin, which mirrors by Fresnel's law; 1: no gloss
 
 
-DULL = Finish(0.05)         # matt black
+DULL = Finish(0.05)         # matt black: a dull print, felt, paint
 SHINY = Finish(0.04, 1.55)  # black plastic, as smooth as glass: at a glancing angle it is a mirror
 
 
@@ -144,12 +145,14 @@ def mirrored_share(cosine: np.ndarray, index: float) -> np.ndarray:
 class DarkBox:
     """A closed box to follow light in."""
 
-    def __init__(self, walls: np.ndarray, film: np.ndarray, mouths: list[np.ndarray]):
+    def __init__(self, walls: np.ndarray, film: np.ndarray, mouths: list[np.ndarray], matt: np.ndarray | None = None):
         """``walls``: (n, 3, 3) triangles of everything solid, their corners
         anticlockwise seen from the air. Solids may touch or overlap.
         ``film``: (m, 4, 3) cells, flat quads that swallow the light on both
         faces. ``mouths``: for each opening its (k, 3, 3) triangles, corners
-        anticlockwise seen from inside the box."""
+        anticlockwise seen from inside the box. ``matt``: (n,) whether a wall
+        is ``DULL``, whatever finish the light is followed with; none is, if
+        left out."""
         cells = quads_to_triangles(film)
         self.cell_area = triangle_normals(cells)[1].reshape(-1, 2).sum(axis=1)
         self.mouths = mouths
@@ -157,6 +160,7 @@ class DarkBox:
         self._normal = triangle_normals(everything)[0]
         self._film0, self._mouth0 = len(walls), len(walls) + len(cells)
         self._film = film
+        self._matt = np.zeros(len(walls), bool) if matt is None else matt
         self._scene = EmbreeScene(robust=True)
         TriangleMesh(self._scene, everything.astype(np.float32))
 
@@ -182,14 +186,13 @@ class DarkBox:
         from behind had started inside a solid, where another one touches it."""
         return (met >= 0) & (met < self._film0) & ((way * normal).sum(axis=1) < 0)
 
-    @staticmethod
-    def _bounce(at: np.ndarray, way: np.ndarray, normal: np.ndarray, finish: Finish,
+    def _bounce(self, met: np.ndarray, at: np.ndarray, way: np.ndarray, normal: np.ndarray, finish: Finish,
                 rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Off a wall: where the rays start again, which way, and the share
-        of their light that goes along."""
-        cosine = -(way * normal).sum(axis=1)
-        mirrored = mirrored_share(np.clip(cosine, 0, 1), finish.index)
-        kept = mirrored + finish.diffuse * (1 - mirrored)
+        """Off the walls that rays have ``met``: where they start again, which
+        way, and the share of their light that goes along."""
+        cosine, matt = -(way * normal).sum(axis=1), self._matt[met]
+        mirrored = np.where(matt, 0.0, mirrored_share(np.clip(cosine, 0, 1), finish.index))      # DULL has no gloss
+        kept = mirrored + np.where(matt, DULL.diffuse, finish.diffuse) * (1 - mirrored)
         out = scatter(normal, rng)
         mirror = rng.random(len(way)) * kept < mirrored
         out[mirror] = way[mirror] + 2 * cosine[mirror, None] * normal[mirror]
@@ -204,7 +207,7 @@ class DarkBox:
             met, at, normal = self._next(at, way)
             light[rays[met < 0]] = share[met < 0]
             on = self._on_wall(met, way, normal)
-            at, way, kept = self._bounce(at[on], way[on], normal[on], finish, rng)
+            at, way, kept = self._bounce(met[on], at[on], way[on], normal[on], finish, rng)
             rays, share = rays[on], share[on] * kept
         return light
 
@@ -233,7 +236,7 @@ class DarkBox:
                 break
             copies = max(1, min(MAX_SPLIT, rays // len(on)))
             on = np.repeat(on, copies)
-            at, way, kept = self._bounce(at[on], way[on], normal[on], finish, rng)
+            at, way, kept = self._bounce(met[on], at[on], way[on], normal[on], finish, rng)
             share = share[on] / copies * kept
         return landed / rays
 

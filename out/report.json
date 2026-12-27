@@ -2791,7 +2791,8 @@
       "used_by": [
         "body",
         "cap_cassette",
-        "cap_takeup"
+        "cap_takeup",
+        "checks"
       ]
     },
     {
@@ -3581,42 +3582,42 @@
       "joints_open_mm": 0.2,
       "caps_off_mm": 0.1,
       "dull": {
-        "seconds": 40000000.0,
+        "seconds": 9300000.0,
         "at_mm": [
-          -30.0,
+          -32.3,
           4.4,
-          21.4
+          11.6
         ],
         "by_opening_s": {
           "door's end, cassette": null,
           "beside the door, cassette": null,
-          "felt's joints, cassette": 34000000000.0,
+          "felt's joints, cassette": 9500000.0,
           "cap's edge, cassette": null,
           "knob's shaft, cassette": null,
           "door's end, take-up": null,
           "beside the door, take-up": null,
-          "felt's joints, take-up": 40000000.0,
+          "felt's joints, take-up": 380000000.0,
           "cap's edge, take-up": 180000000000.0,
           "knob's shaft, take-up": null
         }
       },
       "shiny": {
-        "seconds": 3700.0,
+        "seconds": 5300.0,
         "at_mm": [
           30.8,
           13.1,
           0.8
         ],
         "by_opening_s": {
-          "door's end, cassette": 340000000.0,
+          "door's end, cassette": null,
           "beside the door, cassette": null,
-          "felt's joints, cassette": 3700.0,
-          "cap's edge, cassette": 4500.0,
+          "felt's joints, cassette": 5300.0,
+          "cap's edge, cassette": 4200000.0,
           "knob's shaft, cassette": 120000000.0,
-          "door's end, take-up": 260000000.0,
+          "door's end, take-up": null,
           "beside the door, take-up": null,
-          "felt's joints, take-up": 2600000.0,
-          "cap's edge, take-up": 23000.0,
+          "felt's joints, take-up": 2100000.0,
+          "cap's edge, take-up": 90000.0,
           "knob's shaft, take-up": 300000000.0
         }
       },

@@ -864,8 +864,8 @@ def felt_page(kit: Kit, n: int) -> Leaf:
     end, caps, up = kit.without("cap_cassette", "cap_takeup"), ["cap_cassette", "cap_takeup"], (0.0, 0.0, 16.0)
     x, top, y_mid, half = L.seal_x, L.rear_z, sum(L.seal_y) / 2, m.seal_wide_w / 2
     # the paint: a cap lies on its rear face, as it was printed
-    lid, z0 = kit.assembly.parts["cap_cassette"], ins.cap_step_z(1)
-    edge, rim = lid.val().BoundingBox(), box(L.slot_x1, 90, -90, 90, z0, top - 0.05)
+    lid, rim = kit.assembly.parts["cap_cassette"], ins.paint_zone(+1)
+    edge, z0 = lid.val().BoundingBox(), rim.val().BoundingBox().zmin
     shot = shown(0, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
                  View((0.75, -0.6, -0.6), up=(0, 0, -1)), margin=8.0)
     brush(leaf, *shot.on_page((edge.xmax - m.cap_step / 2, edge.ymin + 14, z0 + m.cap_step / 2)))

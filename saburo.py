@@ -2477,6 +2477,15 @@ class Insert:
         cz = L.spool_c(side)[1]
         return min((cz + L.cavity_r(side) + L.rear_z) / 2, L.rear_z - m.cap_step - m.cap_edge)
 
+    def paint_zone(self, side: int) -> cq.Workplane:
+        """What gets matt black paint on the cap at ``side``, as a box to cut
+        it out with: outside the slot the cap's edges and its step, but not
+        its rear face. They stand in the gap round the cap, and along shiny
+        ones light creeps in."""
+        L = self.L
+        z0 = self.cap_step_z(side) - self.p.mech.cap_gap           # the cap is that much smaller than its opening
+        return box(side * L.slot_x1, side * 90, -90, 90, z0, L.rear_z - 0.05)
+
     def cap_low_z(self, side: int) -> float:
         """Height of the cap's lower ends: beside the room its sides get
         thinner downwards, and end where they are still ``cap_leg`` thick."""
@@ -4402,7 +4411,7 @@ def cassette_report(ins: Insert, body: cq.Workplane, cap: cq.Workplane, shaft: c
 
 LIGHT_ISO = 400            # film speed the light check is for
 LIGHT_MIN_S = 600.0        # s: for at least this long in open shade, nothing of a leak shows on the film
-LIGHT_FINISHES = {"dull": light.DULL, "shiny": light.SHINY}   # what the walls of a black print can be like
+LIGHT_FINISHES = {"dull": light.DULL, "shiny": light.SHINY}   # what a black print can be like. Felt and paint are dull
 LIGHT_RAYS = 800_000       # rays through each mouth: glossy walls, and the slits that are left without the felt, let
                            # most of the light through along a few narrow ways, which fewer rays find by luck only
 LIGHT_CELL = 9.0           # mm: size of the film's cells, which count the light: four across it. The few rays that
@@ -4595,34 +4604,45 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
     """How long the shut back can lie in open shade before ``LIGHT_ISO`` film
     shows a leak, for each way in (``light_mouths``): traced through the
     built ``parts`` with the felt in place, once with dull black walls and
-    once with shiny ones; None is longer than the trace can tell. The back is
-    as leaky as it may be: its frame as small, the edge of the door's lips as
-    far out (``Insert.dummy_shell``). Every joint in the felt stands open by
-    ``LIGHT_JOINT``, and both caps stand ``LIGHT_LIFT`` off their steps, though
-    the door's springs press them down: neither a blunt knife nor a bit of dust
-    may let light in. The camera or the dark slide closes the front. The
-    cassette in it is the smallest: beside that one the most light gets past.
-    ``without_felt_s`` is what is left of the time, with dull walls, if the
-    felt is forgotten.
+    once with shiny ones; None is longer than the trace can tell. The felt is
+    dull in both, and so is the paint on the caps (``Insert.paint_zone``).
+
+    The back is as leaky as it may be: its frame as small, the edge of the
+    door's lips as far out (``Insert.dummy_shell``). Every joint in the felt
+    stands open by ``LIGHT_JOINT``, and both caps stand ``LIGHT_LIFT`` off
+    their steps, though the door's springs press them down: neither a blunt
+    knife nor a bit of dust may let light in. The camera or the dark slide
+    closes the front. The cassette in it is the smallest: beside that one the
+    most light gets past. ``without_felt_s`` is what is left of the time, with
+    dull walls, if the felt is forgotten.
 
     ``strays`` counts light that got out of the box, from the film, other
     than through a mouth: a way in that ``light_mouths`` does not know."""
+    def skin(*pieces: cq.Workplane) -> np.ndarray:
+        """The triangles of all these."""
+        return np.concatenate([triangles(q) for wp in pieces for q in wp.vals()])
+
     front = box(-46, 46, -45, 45, -6.0, -4.9)
     cassette, springs = ins.dummy_cassette("smallest"), ins.dummy_door_springs()
     back = ins.dummy_shell(ins.p.shell.cover_lip_out, least=True)
-    parts = caps_lifted(parts)
-    solid = (*parts.values(), back, front, cassette, springs)
-    walls = np.concatenate([triangles(q) for wp in solid for q in wp.vals()])
-    felt = caps_lifted(ins.felt(short=LIGHT_JOINT))
-    seals = np.concatenate([triangles(q) for wp in felt.values() for q in wp.vals()])
+    paint = {cap: parts[cap].intersect(ins.paint_zone(side)) for cap, side in zip(CAPS, (1, -1), strict=True)}
+    paint, felt, parts = (caps_lifted(pieces) for pieces in (paint, ins.felt(short=LIGHT_JOINT), parts))
     mouths = light_mouths(ins, parts)
     film = film_cells(ins.L, ins.L.takeup_full_r, "smallest")
+    bare_caps = {cap: parts[cap].cut(on) for cap, on in paint.items()}
+    printed = skin(*{**parts, **bare_caps}.values(), back, front, cassette, springs)
+    painted, seals = skin(*paint.values()), skin(*felt.values())
 
     def told(seconds: float) -> float | None:
         """A time in two digits; None if no light came."""
         return float(f"{seconds:.2g}") if seconds < math.inf else None
 
-    closed, bare = (light.DarkBox(box, film, list(mouths.values())) for box in (np.concatenate([walls, seals]), walls))
+    def dark_box(*matt: np.ndarray) -> light.DarkBox:
+        """The shut back, with these walls matt."""
+        walls = np.concatenate([printed, *matt])
+        return light.DarkBox(walls, film, list(mouths.values()), matt=np.arange(len(walls)) >= len(printed))
+
+    closed, bare = dark_box(painted, seals), dark_box(painted)
     strays = closed.strays()
     shown = {}
     for look, finish in LIGHT_FINISHES.items():

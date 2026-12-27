@@ -8,6 +8,7 @@ import math
 
 import pytest
 from shapely.geometry import LineString
+from shapely.geometry import box as rect
 from shapely.ops import unary_union
 
 import cadquery as cq
@@ -18,6 +19,7 @@ from saburo import (
     Insert,
     Params,
     caps_lifted,
+    cut_through,
     open_joints,
     seal_report,
     step_assembly,
@@ -149,6 +151,21 @@ def test_a_cap_slides_to_the_middle_of_its_opening(side):
         aside = cap.translate(cq.Vector(*way, 0))
         assert aside.intersect(body).Volume() > 0.1
         assert aside.translate(cq.Vector(0, 0, off + 0.01)).intersect(body).Volume() == pytest.approx(0, abs=1e-3)
+
+
+@BOTH_ENDS
+def test_paint_covers_edges_and_step(side):
+    """The gap round a cap runs along its edges and its sloping step, and
+    they get paint, outside the slot. So the paint goes from below that step,
+    where the cap is narrower on all its three free sides, up to the rear
+    plane, but not onto the cap's rear face."""
+    cap, zone = INS.cap(side).val(), INS.paint_zone(side).val().BoundingBox()
+    outside_slot = rect(zone.xmin, zone.ymin, zone.xmax, zone.ymax)
+    below, above = (cut_through([cap], "Z", z).intersection(outside_slot).bounds
+                    for z in (zone.zmin - 0.01, L.rear_z - 0.01))
+    free_sides = (1, 2, 3) if side > 0 else (0, 1, 3)              # of (x0, y0, x1, y1)
+    assert [abs(above[k] - below[k]) for k in free_sides] == pytest.approx([P.mech.cap_step] * 3, abs=0.02)
+    assert 0 < L.rear_z - zone.zmax < 0.1
 
 
 def test_hiding_a_part_hides_its_felt():
