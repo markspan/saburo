@@ -12,10 +12,11 @@ Quick-look PNGs of the Saburo model, for checking a change by eye.
   (y = 0, with the computed film line in green), through the capstan gear
   and detent wheel (gear side) and through the hinge side, with the shell
   and cover obstacle in red.
-* ``out/preview_endplate.png``: the +X end plate cut through its inner
-  flange (inside the door, with the door's sheet swinging open), through its
-  core (in the slot, with the door's end lip swinging in its own plane) and
-  through the outer plate (against the traced original end frame and cover).
+* ``out/preview_endplate.png``: the +X end plate with the cassette's cap on
+  it, cut through the inner flange (inside the door, with the door's sheet
+  swinging open), through the core (in the slot, with the door's end lip
+  swinging in its own plane) and through the outer plate (against the traced
+  original end frame and cover).
 
 The views are matplotlib renderings of tessellated parts: good enough to see
 layout and clearances, not photorealistic. Exact numbers come from
@@ -142,25 +143,27 @@ def _shapes(geom) -> list:
     return [g for g in getattr(geom, "geoms", [geom]) if g.geom_type == "Polygon" and g.area > 0.01]
 
 
-def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
-    """Three YZ sections of the +X end plate.
+def render_end_plate(meshes: dict[str, trimesh.Trimesh], ins: Insert, path: Path) -> None:
+    """Three YZ sections of the +X end plate and the cassette's cap on it.
 
     Left, through the inner flange: the door's sheet, closed and turned open
-    every few degrees; the flange must stay clear of all of them. Middle,
-    through the core in the slot: the end wall that sits in the slot (frame's
-    end wall below, door's lip above) and the lip turning open. Right, through
-    the outer plate: the original insert's traced end frame and the cover's
-    outer trace, for size.
+    every few degrees; flange and lid must stay clear of all of them. Middle,
+    through the core and the cap's tongue in the slot: the end wall that sits
+    in the slot (frame's end wall below, door's lip above), the lip turning
+    open and, dashed, how low its edge may be (``Shell.cover_lip_in``). Right,
+    through the outer plate: the original insert's traced end frame and the
+    cover's outer trace, for size.
     """
     L, s = ins.L, ins.p.shell
     _, lip = ins.door_section()
+    _, lowest_lip = ins.door_section(lip_in=s.cover_lip_in)
     _, sheet = ins.door_wall_section()
     cuts = ((L.end_inner_x + L.slot_x0) / 2, (L.slot_x0 + L.slot_x1) / 2, PLATE_CUT_X)
     fig, axes = plt.subplots(1, 3, figsize=(20, 7), dpi=110)
     for ax, x in zip(axes, cuts, strict=True):
-        sec = body.section(plane_origin=(x, 0, 0), plane_normal=(1, 0, 0))
-        for loop in sec.discrete:
-            ax.fill(loop[:, 1], loop[:, 2], color=COLOURS["body"], alpha=0.8, lw=0.3, ec="k")
+        for name, colour in (("body", COLOURS["body"]), ("cap_cassette", DEFAULT_COLOUR)):
+            for loop in meshes[name].section(plane_origin=(x, 0, 0), plane_normal=(1, 0, 0)).discrete:
+                ax.fill(loop[:, 1], loop[:, 2], color=colour, alpha=0.8, lw=0.3, ec="k")
         ax.set_aspect("equal")
         ax.grid(alpha=0.3)
         ax.set_xlabel("Y (mm)")
@@ -175,11 +178,14 @@ def render_end_plate(body: trimesh.Trimesh, ins: Insert, path: Path) -> None:
             _outline(ax, list(poly.exterior.coords), c="tab:blue", lw=1.2,
                      label=f"{name}, closed (green: opening)" if i == 0 else None)
         ax.axhline(s.end_rest_z, c="0.4", lw=0.8, ls=":")
+    for i, poly in enumerate(_shapes(lowest_lip)):
+        _outline(axes[1], list(poly.exterior.coords), c="tab:blue", lw=0.9, ls="--",
+                 label="the lip, as low as the readings have it" if i == 0 else None)
     (lo, hi), room = L.frame_end_y, s.corner_room
     wall = L.end_wall(+1).intersection(rectangle(lo - room, s.end_rest_z, hi + room, L.rear_z))
     axes[1].fill(*wall.exterior.xy, color="tab:red", alpha=0.35, label="frame's end wall (in the slot)")
     axes[0].set_title(f"x = {cuts[0]:.2f}: inner flange, inside the door")
-    axes[1].set_title(f"x = {cuts[1]:.2f}: core, in the slot with the end wall")
+    axes[1].set_title(f"x = {cuts[1]:.2f}: core and cap (orange), in the slot with the end wall")
     axes[0].legend(loc="upper center", fontsize=7)
     axes[1].legend(loc="upper center", fontsize=7)
     ax = axes[2]
@@ -233,7 +239,7 @@ def main() -> None:
     OUT.mkdir(exist_ok=True)
     render_iso(meshes, OUT / "preview_iso.png")
     render_sections(meshes, Layout(p), OUT / "preview_section.png")
-    render_end_plate(meshes["body"], ins, OUT / "preview_endplate.png")
+    render_end_plate(meshes, ins, OUT / "preview_endplate.png")
     render_print(meshes["body"], parts["body"].val(), OUT / "preview_print.png")
     print(f"wrote {OUT}/preview_*.png")
 

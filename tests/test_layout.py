@@ -8,6 +8,7 @@ import itertools
 import math
 import re
 
+import cadquery as cq
 import pytest
 from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry import box as rect
@@ -17,6 +18,8 @@ from saburo import (
     CASSETTE_SIZES,
     CORNER_SEGS,
     GEAR_FACE,
+    LIP_BESIDE_MIN,
+    LIP_SPARE_MIN,
     Insert,
     Layout,
     Params,
@@ -24,8 +27,10 @@ from saburo import (
     _load_profile,
     box,
     corner_fill,
+    cut_through,
     cyl_y,
     gauge_report,
+    lip_report,
     mesh_report,
     offset_outline,
     overlap,
@@ -37,6 +42,7 @@ from saburo import (
     rounded_outline,
     spring_report,
     support_report,
+    without_thin,
 )
 
 P = Params()
@@ -46,6 +52,11 @@ L = Layout(P)
 def variant(**mech) -> Params:
     """The design with some ``Mech`` values changed."""
     return dataclasses.replace(P, mech=dataclasses.replace(P.mech, **mech))
+
+
+def other_back(**shell) -> Params:
+    """The design for a back of which some measures are different."""
+    return dataclasses.replace(P, shell=dataclasses.replace(P.shell, **shell))
 
 
 def by_part(report: list[dict]) -> dict[str, dict]:
@@ -332,12 +343,14 @@ def test_parameter_effect_finds_where_a_value_acts():
     assert parameter_effect(P, "mech.carrier_t", build, base).kind == "position"
 
 
-def _door_sweep(ins: Insert):
-    """The door's end (lip and sheet) swept through its opening arc, as one
-    2D (y, z) region."""
-    _, lip = ins.door_section()
-    _, sheet = ins.door_wall_section()
-    face = _areas(lip.union(sheet))
+def _door_sweep(ins: Insert, lips: bool = True) -> Polygon:
+    """The door's end swept through its opening arc, as one 2D (y, z)
+    region: its sheet and, unless told otherwise, its lip, as far in as that
+    may be."""
+    _, face = ins.door_wall_section()
+    if lips:
+        _, lip = ins.door_section(lip_in=ins.p.shell.cover_lip_in)
+        face = _areas(lip.union(face))
     return unary_union(list(ins.door_swing(face, ins.swing_step_deg(face)).values()))
 
 
@@ -346,9 +359,101 @@ def test_core_stays_clear_of_the_swinging_door():
     everything the door's end sweeps while it opens, by at least the door gap."""
     ins = Insert(P)
     core = Polygon(ins.swing_clear_inside(P.mech.door_gap))
-    inside, _ = ins.door_section()
+    inside, _ = ins.door_section(lip_in=P.shell.cover_lip_in)
     assert core.within(inside)
     assert core.distance(_door_sweep(ins)) >= P.mech.door_gap - 0.11   # 0.1 simplification
+
+
+@pytest.mark.parametrize("y", [34.2, 35.0])
+@pytest.mark.parametrize("z", [7.5, 8.4])
+def test_door_swings_clear_wherever_its_hinge_may_be(y, z):
+    """The two photos of the shut back leave the hinge's pin some room
+    (``Shell.hinge_y``, ``Shell.hinge_z``). Wherever in there it is, the door
+    meets neither what stands in its end opening nor what stands behind it."""
+    ins, door = Insert(P), Insert(other_back(hinge_y=y, hinge_z=z))
+    assert not Polygon(ins.swing_clear_inside(P.mech.door_gap)).intersects(_door_sweep(door))
+    assert not Polygon(ins.swing_clear_behind(P.mech.door_gap)).intersects(_door_sweep(door, lips=False))
+
+
+def test_the_frames_wall_is_no_part_of_the_lip():
+    """Low on the latches' side the pencil tracing shows the end of the
+    frame's wall, which stands in front of the door's lip. The model's lip goes
+    straight down there. That is still nearer to the insert than the photos
+    have it."""
+    traced = Polygon(profile_polygon("cover_inner", 40.0, 0.0))
+    inside, _ = Insert(P).door_section()
+    low, wide = LineString([(-60, 11.0), (0, 11.0)]), LineString([(-60, 17.5), (0, 17.5)])
+    assert traced.intersection(low).bounds[0] > traced.intersection(wide).bounds[0] + 1.0
+    assert inside.intersection(low).bounds[0] == pytest.approx(inside.intersection(wide).bounds[0])
+    assert P.shell.cover_lip_latch_y < inside.intersection(low).bounds[0]
+
+
+def test_grooves_are_deeper_than_the_lips_stand_out():
+    """The door's end lips stand out 2.1 from its inside floor, and that floor
+    cannot come further down than onto the insert's rear. So with grooves that
+    much deeper no lip can ever stand on one, wherever the shut door is."""
+    groove = L.rear_z - Polygon(Insert(P).swing_clear_inside(P.mech.door_gap)).bounds[3]
+    assert groove >= P.shell.cover_floor_z - P.shell.cover_lip_z + LIP_SPARE_MIN
+
+
+def under_the_lips(ins: Insert) -> dict[str, cq.Workplane]:
+    """What the door's end lips meet of the insert: its end plates, in place
+    of the body, and both caps."""
+    ends = ins.end_plate(-1).union(ins.end_plate(+1)).cut(ins.lip_room(-1)).cut(ins.lip_room(+1))
+    return {"body": ends, "cap_cassette": ins.cap(+1), "cap_takeup": ins.cap(-1)}
+
+
+def test_lip_check_catches_shallow_grooves():
+    """Until 2026-12-27 those grooves, across both caps and the end plates
+    beside them, were 1.9 deep. Pushed back against the door by its springs,
+    the insert would have come to stand on the lips. The check says so. It
+    does not take a part for clear that stands in a lip already."""
+    ins = Insert(P)
+    now, then = under_the_lips(ins), under_the_lips(Insert(other_back(cover_lip_in=0.0)))
+    assert lip_report(ins, now)["ok"]
+    assert min(lip_report(ins, then)["lip_room_mm"].values()) < LIP_SPARE_MIN
+    assert not lip_report(ins, {name: part.translate((0, 0, 2.0)) for name, part in now.items()})["ok"]
+
+
+def test_lips_go_in_without_rubbing():
+    """By the door's length and its sheet, both measured, its lips stand 73.0
+    apart: as far as the slots' inner faces. The frame's walls, 73.1 apart,
+    went over those in the first print. For the lips the slot is wider. The
+    check wants that at every place they pass, in body and caps."""
+    ins, snug = Insert(P), Insert(variant(door_lip_gap=0.0))
+    assert 2 * L.lip_x[0] == pytest.approx(73.0) == pytest.approx(2 * L.slot_x0)
+    report = lip_report(ins, under_the_lips(ins))
+    assert not report["too_near_mm3"] and min(report["beside_mm"].values()) >= LIP_BESIDE_MIN
+    rubbing = lip_report(snug, under_the_lips(snug))
+    assert not rubbing["ok"] and set(rubbing["too_near_mm3"]) == set(rubbing["lip_room_mm"])
+
+
+@pytest.mark.parametrize("side", [1, -1], ids=["cassette", "take-up"])
+def test_a_bevel_leads_the_lip_into_its_groove(side):
+    """Along its inner side the groove has the lip's room (``door_lip_gap``)
+    from top to bottom, and its edge is bevelled where the lip comes in."""
+    section, lead = cut_through([Insert(P).cap(side).val()], "Y", 0.0), P.mech.door_lip_lead
+    floor, wall = Polygon(Insert(P).swing_clear_inside(P.mech.door_gap)).bounds[3], L.slot_x0 - P.mech.door_lip_gap
+
+    def inner_edge(z: float) -> float:
+        """How far out the cap reaches at this height, up to the groove."""
+        across = section.intersection(LineString([(0, z), (side * (L.slot_x0 + 0.1), z)]))
+        return max(map(abs, (across.bounds[0], across.bounds[2])))
+
+    assert inner_edge(L.rear_z - 0.001) == pytest.approx(wall - lead, abs=0.01)
+    for z in (L.rear_z - lead - 0.01, floor + 0.01):
+        assert inner_edge(z) == pytest.approx(wall, abs=0.01)
+
+
+def test_thin_parts_go_and_nothing_grows():
+    """What is left of an area keeps its square corners, loses what is too
+    thin, and never sticks out: a pointed corner did, over the groove."""
+    block, fin = rect(0, 0, 10, 10), rect(10, 4, 14, 4.5)
+    assert without_thin(block.union(fin), 1.0).symmetric_difference(block).area == pytest.approx(0, abs=1e-6)
+    wedge = Polygon([(0, 0), (10, 0), (0, 3)])
+    left = without_thin(wedge, 1.0)
+    assert left.difference(wedge).area == pytest.approx(0, abs=1e-6)
+    assert 0.8 * wedge.area < left.area < wedge.area
 
 
 def test_swing_check_catches_a_plain_offset_core():
@@ -447,13 +552,23 @@ def test_flange_and_stops_clear_the_wall_ends():
         assert hi - lo - (tab.bounds[2] - low.bounds[0]) >= 0.9
 
 
-def test_fit_gauge_goes_in_only_where_the_body_does():
+def test_fit_gauge_goes_in_only_where_the_insert_does():
     """The gauge passes in the back as modelled, and its check fails when the
-    ends of the frame's walls stand closer than its stops were made for."""
-    gauge = Insert(P).fit_gauge()
-    assert gauge_report(Insert(P), gauge)["ok"]
-    narrow = dataclasses.replace(P, shell=dataclasses.replace(P.shell, frame_end_w=56.8))
-    assert not gauge_report(Insert(narrow), gauge)["ok"]
+    ends of the frame's walls stand closer than its stops were made for. A
+    gauge with the shallow groove of before 2026-12-27 fails too: the door's
+    lip, where the lowest reading has it, would stand on that."""
+    ins = Insert(P)
+    gauge, shallow = (Insert(p).fit_gauge() for p in (P, other_back(cover_lip_in=0.0)))
+    assert gauge_report(ins, gauge)["ok"]
+    assert not gauge_report(Insert(other_back(frame_end_w=56.8)), gauge)["ok"]
+    assert not gauge_report(ins, shallow)["ok"]
+
+
+def test_fit_gauge_prints_without_supports():
+    """On its rear plane nothing in it hangs over but the floor of the groove
+    for the door's lip, 1.2 mm wide, which bridges."""
+    overhang = gauge_report(Insert(P), Insert(P).fit_gauge())["overhang_mm2"]
+    assert overhang <= (P.mech.slot_w + P.mech.door_lip_gap) * 50
 
 
 def test_play_check_needs_the_stops():

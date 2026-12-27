@@ -472,7 +472,7 @@ def print_page(kit: Kit) -> Leaf:
     for k, line in enumerate((
             "All of it in matt black: here the colours\nonly tell the parts apart.",
             "In out/stl, one file each, or all together\nin out/saburo_plate.stl. README.md says\nhow. "
-            "First of all fit_gauge.stl: try it in\nthe camera's back.",
+            "First of all fit_gauge.stl: the back's\ndoor has to shut over it.",
             "The words to every step are in the other\nmanual, under the same number:\n"
             "saburo_assembly_manual.pdf.")):
         leaf.text(x, y - (0, 12, 31)[k], line, size=8.5, va="top")

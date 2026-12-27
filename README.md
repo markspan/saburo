@@ -29,6 +29,26 @@ handful of values are still assumptions (see "Still to check").**
 colour, from the print plate to the first picture. The short version, in black
 and white, is `manual/saburo_assembly_manual.pdf`.
 
+## Room for the door's end lips, 2026-12-27
+
+At both open ends of the door a thin edge is turned inwards: its end lip. With
+the door shut it stands in a groove that runs across the cap and the end plate
+beside it. Mark asked whether it does not reach further into the caps than that
+groove allows. It could have. So every reading there is of that lip was looked
+at again, and both photos of the shut back were measured anew
+(`measurements.md`, "The shut door's open end").
+
+| Found | Fixed by | Checked by |
+|---|---|---|
+| The lips stand out 2.1 mm from the door's inside floor, and their grooves were only 1.9 mm deep. There was room for them just because that floor stays 0.45 mm off the insert: 0.25 mm, by the caliper. But how high the shut door stands is known to about 1 mm only. The readings put the lips' edge between 34.9 and 36.3 mm behind the film plane, and the grooves ended within that, at 35.8. | The grooves are 3.1 mm deep, about as deep as the original insert's slots (3.0). By the caliper they leave the lips 1.45 mm, by the lowest reading 0.3, and 1.0 with the insert pushed all the way against the door's floor (`Shell.cover_lip_in`). | `lip_report`; `interference_report` and `door_report`, with the lips as low as they may be |
+| Along the film the lips had hardly any room either. The door is 74.4 mm long and its lips are 0.7 thick, so they stand 73.0 mm apart, and so did the inner faces of the two slots. The lips would have rubbed on them all the way down, and over a print that came out a tenth of a millimetre too long the door would not have shut. The fit gauge cannot show that: it is one end only. | Where the lips come the slots are 0.2 mm wider on their inside. That leaves a lip 0.2 mm there and 0.25 on the other side, and a bevel of 0.3 mm on the inner edge leads it in (`Mech.door_lip_gap`, `Mech.door_lip_lead`). Beside the frame's end walls, 73.1 mm apart, the slots stay as they were in the first print, which went in. | `lip_report`, `tests/test_layout.py` |
+| The fit gauge ended 12 mm behind the film plane. So it said nothing about the grooves, nor about the height of the door's floor. | It goes on to the insert's rear plane and has the groove all across: the door has to shut over it (see "Fit gauge"). | `gauge_report` |
+| Should the door's own springs be too weak to hold the insert on its seats, it can now go back as far as the door's floor. There the bow springs would have pressed with less than the insert weighs. | They are pressed in 0.65 mm instead of 0.6. That leaves 1.5 N there, and gives 3.9 N on the seats (`Mech.bow_preload`). | `spring_report` |
+| The two photos put the door's hinge up to 0.9 mm lower than the model did. About a lower hinge the far side of the opening door comes further in over the insert. | The hinge is where that is worst (`Shell.hinge_z`), and the insert's rear corner on the latches' side is cut back up to 0.5 mm more. | `door_report`, `tests/test_layout.py` |
+
+Changed: the body, both caps and the fit gauge. The bow springs, their carrier
+and the pressure plate differ by less than 0.1 mm, less than a printer can tell.
+
 ## Plain caps, 2026-12-26
 
 The arms that both caps had got a day earlier looked convoluted and fragile to
@@ -138,9 +158,11 @@ What the new readings changed (`measurements.md`, "Frame, inside"):
 
 ### Fit gauge
 
-`out/stl/fit_gauge.stl` is a slice of the body's +X end (5 cm³, no supports,
-printed as it lies in the file) with the same seat, slot, flange and tabs. It
-is not on the print plate. Try it in the empty back, door open:
+`out/stl/fit_gauge.stl` is a slice of the insert's +X end, from its seat to its
+rear plane (12.5 cm³, no supports, printed as it lies in the file). It has the
+same seat, slot, flange, side walls and tabs, and all across it the groove for
+the door's end lip. It is not on the print plate. Try it in the empty back,
+door open:
 
 1. Turn the back so that you look into it from the rear with the hinge on
    the right. The gauge goes in at the end nearest to you, where the dark
@@ -154,7 +176,14 @@ is not on the print plate. Try it in the empty back, door open:
    and gaps are 1 mm wide: they are the scale for how far it is off (0.25 mm
    towards the hinge is as designed). Push it the other way and look again:
    it should have moved by about 1 mm.
-4. Close the door over it.
+4. Close the door over it, slowly. It has to shut and latch as easily as over
+   the empty back. If it does not, note where it stops, and whether the gauge
+   stops it beside the hinge, beside the latches or only in the last millimetre.
+5. How much room is left you can measure: press a crumb of kitchen foil or
+   Blu-Tack into the groove, and another on the rear face beside it, shut the
+   door, open it, and measure how thick they are. The model says 1.45 mm in the
+   groove and 0.45 mm on the rear face. Less than 0.3 in the groove, or nothing
+   on the rear face, is too little.
 
 ## Design review, 2026-12-23
 
@@ -178,7 +207,7 @@ Forces are calculated for PETG (E 2100 N/mm²), not measured: read them as
 | Function | Implementation |
 |---|---|
 | Frame | Panoramic 55.8 x 25 mm: across, the shell's whole opening (rail A to rail A); up and down, two guide rails glued to the pressure plate's long edges. Each rail is an L round the film's edge: its flange guides the edge (0.15 mm play), its lip runs 0.3 mm in front of the film and masks the perforations (0.2 mm inside their inner edges). The plate is behind the film, so it cannot mask by itself; the rails reach round. Without the rails: full gate 55.8 x 35, perforations exposed. |
-| Film plane | Set by the shell's inner rails A. The pressure plate (59.1 x 35.3 mm, about the rails' middle, 1.65 mm from the insert's towards the take-up) presses the film onto rails A only, sprung by two printed bow springs (0.5 mm thick, 2.5 to 3.7 N together) from a carrier bar and located by two posts, so it cannot turn. The carrier goes across the insert from side wall to side wall and has a nose at each end that clicks into a window there: hook in the end at the hinge first, then press the other. Two ribs along its back, through the posts, keep the springs from bowing it; its ends are chamfered where the film turns off rails A to the rollers. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.6 mm past the carrier bar. |
+| Film plane | Set by the shell's inner rails A. The pressure plate (59.1 x 35.3 mm, about the rails' middle, 1.65 mm from the insert's towards the take-up) presses the film onto rails A only, sprung by two printed bow springs (0.5 mm thick, 1.5 to 3.9 N together) from a carrier bar and located by two posts, so it cannot turn. The carrier goes across the insert from side wall to side wall and has a nose at each end that clicks into a window there: hook in the end at the hinge first, then press the other. Two ribs along its back, through the posts, keep the springs from bowing it; its ends are chamfered where the film turns off rails A to the rollers. The bow springs are flat strips, printed flat (layers along them): each is bent up and its ends glued flat into two 0.6 mm grooves in the plate's back, each end against its groove's outer end. A strip 1.8 mm longer than the room between those ends stands up in place, the way a clamped strip buckles, to 0.65 mm past the carrier bar. |
 | Film path | Cassette (+X) -> down off its lip -> capstan sprocket (+X, behind the film) -> across the gate -> idler roller (-X, r 3, behind the film) -> up onto the take-up core (-X). Rollers touch the film base only. 135 film is wound emulsion-in, so it leaves the lip with its emulsion towards the cassette's axis; with the cassette behind the film plane that means it comes off the cassette's inner side, downwards, and turns 5 to 13 deg at the lip towards the sprocket (22 at most, with the lip against its stop). |
 | Cassette | Any 135 cassette within ISO 1007:1979: 24.9 to 25.3 mm over its end caps, its long spool end up to 26.6 mm from the middle and 11.4 mm thick. That end points to the hinge, the flat end to the knob. |
 | Spools | Both outside the door: the door is a tunnel open at both ends, and a cassette passes through its end opening, clear of the door as it swings either way. Each spool sits in a housing on its end plate, as far in as fits outside the slot, i.e. outside the door's end: the take-up's axis at \|x\| = 41.25, 19.2 behind rail A, because of the bearing round its shaft; the cassette's at 44.4 and 22.5, because of the pocket for its long spool end. The cassette's housing sticks out 14.3 mm past the original back's end, the take-up's 9.9 mm; 115.5 mm overall against the original's 91.4. Past the back's ends the housings stay above the dark-slide handle (4.5 behind rail A). |
@@ -188,7 +217,7 @@ Forces are calculated for PETG (E 2100 N/mm²), not measured: read them as
 | Knobs | Both Ø17 x 7 mm, on the back's -Y side, behind its two latches. The rim has 30 round flutes for grip; a ring and an arrow are cut into the outer face. Seen from outside, the advance knob's arrow points anticlockwise (winds the film on) and the rewind knob's clockwise (winds it back). A neck as wide as the bearing's boss holds the rim 1.8 mm off the door, clear of its leather; beyond the door's end a fingertip fits behind the rim, to pull the rewind knob out. The advance knob's rim stays 3.2 mm behind the push pad of the latch beside it, the rewind knob's 6.8 mm, so both latches can still be pressed; that limits `Mech.knob_r` to 9.2. |
 | Housings and caps | Each housing is a cradle under its spool (with a 90 deg V bottom, so the body prints without support) with walls at -Y and +Y. A cap closes the opening above the spool: a plain plug that rests all round on a step, 1.5 mm wide and sloping at 45 deg. On that slope it slides to the middle by itself, with 0.2 mm of room at its sides, and light has to turn twice to get past it. Its lid reaches in under the door and carries the leaf spring that stands on the door's floor there: the shut door holds the cap down, and it comes off only with the door open. A shoulder on both sides of the lid keeps the cap in its place along the film. |
 | Light seals | Strips of 1 mm black felt in a shallow recess round each end plate and its cap, in a closed ring against the end of the back: the frame's end wall at the front, the frame's walls and the door at the sides, the door's end lip at the rear. Those at the sides and the front stick on the body, the front one in between the side ones: light in a joint there has to go round a corner to get out of it. (With the front strip under the side ones a joint would look straight at the film.) The strip at the rear goes on before those, over body and cap in one piece, and is cut once, straight down along the cap's edges. From then on the cap takes its own piece along, and no felt is cut to load a film. Behind that cut lies the cap's step. In its four corners, just outside the door's ends, the back is open. It shuts them with black foam of its own, up to 1 mm deeper than its end face: a pad under each side strip lifts the felt into that foam. So the back's foam is part of the seal, as it is with the original insert. Everywhere else light has to bounce through a narrow gap. Followed in through the built parts, with every joint in the felt 0.2 mm open and both caps 0.1 mm off their steps, daylight in open shade takes weeks to show on ISO 400 film between dull black walls. Between walls as smooth as glass it takes about half an hour, and most of the light comes through the joints in the felt at the dark slide's end and along the edge of the cassette's cap. Hence the matt black paint on the caps' edges and steps: with that, even a cap that stands 0.2 mm up keeps the light out for more than an hour, and without it for two minutes (traced once, with the rest as smooth as glass). With the felt forgotten it takes less than a second. |
-| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 2.5 mm behind rail A (5 in its corners), the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the frame's floor outside the wall (M2, 2.0 mm in front of rail A) on a seat along the wall, 1.5 mm wide at the gears' end and 1.1 at the dark slide's, and is clear of all else there: at the dark slide's end of the leaf spring that holds the pin of the slide's holder and of a rim, at the gears' end of a post and, on the latches' side, of a sloping wall. Beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the thicker ends of the frame's long walls place it, 58.0 mm apart: a tab at each end comes to 0.25 mm of the hinge-side one, the side wall to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg, hinge on either side); the slot locates the insert along X. On the hinge side (+Y) nothing passes the inner edge of the original's hinge-side roller for \|x\| < 29.5, and nothing y = 28.5 nearer the ends, where the wall round the cassette needs the room (checked against no-go blocks). The photo of the door's open end shows nothing there before y = 31.8. In the first print the end plates came 0.31 mm from the door near the hinge and stopped it (2026-12-17). The closing door clamps the insert. No lock features. |
+| Location in the back | At each end of the back a 0.7 mm wall closes the interior: the frame's end wall up to 2.5 mm behind rail A (5 in its corners), the door's end lip above it. Each end plate straddles that wall like the original 220 insert's end blocks, shaped after the end block Mark drew in SolidCraft over the original (2026-12-02): a 1.0 mm inner flange inside it (x 35.5 to 36.5), the wall in a 1.0 mm slot (36.5 to 37.5; original 0.8, widened to print), a core through the opening, and the outer plate outside (37.5 to 43.5; inner faces 75 mm apart). The flange is Mark's outline kept inside the door's sheet as it swings and clear of the rollers and film; the core and plate are his as drawn. The outer plate stands on the frame's floor outside the wall (M2, 2.0 mm in front of rail A) on a seat along the wall, 1.5 mm wide at the gears' end and 1.1 at the dark slide's, and is clear of all else there: at the dark slide's end of the leaf spring that holds the pin of the slide's holder and of a rim, at the gears' end of a post and, on the latches' side, of a sloping wall. Beside the step that goes into the frame's end its front corners stay above the original's flat front edge. Across the film the thicker ends of the frame's long walls place it, 58.0 mm apart: a tab at each end comes to 0.25 mm of the hinge-side one, the side wall to 0.8 mm of the other, so the insert is in place before the door closes over it; the closed door leaves it about 0.5 mm in all. The door's lip swings into the slot in its own plane, so nothing is in its way (checked through 45 deg). It stands out 2.1 mm from the door's floor, and the slot takes it 3.1 mm deep (the original's: 3.0). For it the slot is 1.2 mm wide, with a small bevel on its inner edge that leads it in: the door's two lips stand 73.0 mm apart, the body's inner faces there 72.6. The slot locates the insert along X. On the hinge side (+Y) nothing passes the inner edge of the original's hinge-side roller for \|x\| < 29.5, and nothing y = 28.5 nearer the ends, where the wall round the cassette needs the room (checked against no-go blocks). The photo of the door's open end shows nothing there before y = 31.8. In the first print the end plates came 0.31 mm from the door near the hinge and stopped it (2026-12-17). The closing door clamps the insert. No lock features. |
 
 About 22 frames per 36-exposure roll.
 
@@ -200,7 +229,8 @@ part meets another, the shell, the door (its traced outside included), the
 hinge's room, the dark-slide handle or the latches and the fingers on them; the
 whole door (traced outside, tunnel and end lips) swings open 45 deg about its
 hinge past every part, the rods, the cassette and a full take-up roll
-(`door_report`); the insert stands on the back's frame only by its end plates'
+(`door_report`), and its end lips stay clear of the floor of their grooves even
+with the insert pushed against the door (`lip_report`); the insert stands on the back's frame only by its end plates'
 seats, 56 and 68 mm² on M2, with the pressure plate a film's thickness off rails
 A (`front_report`), and the frame's walls stop it across the film, with the
 door open and shut (`play_report`); the largest and the smallest cassette drop
@@ -217,8 +247,8 @@ load a film (`hold_report`); no wall is thinner than two printed lines
 
 The door is hinged near its front edge, so as it opens its far wall swings
 in over the insert's top corners, up to 5 mm at the rear plane. The side
-walls therefore lean in towards the top, following what the door leaves
-free with the hinge on either side (`Insert.side_wall_band`).
+wall on the latches' side therefore leans in towards the top, following what the
+door leaves free (`Insert.side_wall_band`).
 
 ## Supports
 
@@ -336,7 +366,7 @@ the model, so its output can never disagree with it.
 | `python saburo.py` | `out/stl/`, `out/saburo_plate.stl`, `out/saburo_assembled.stl`, `out/saburo_assembly.step`, `saburo_body.step`, `out/report.json`; exit status 1 if a check fails | ~3 min |
 | `python -m pytest tests` | nothing: checks the numbers, single parts, the steps of the manuals and how the drawings and pictures are made | ~3 min |
 | `python render.py` | `out/preview_*.png` | ~40 s |
-| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (534 builds) on all cores | 11 to 19 min on 4 cores |
+| `python drawings.py` | `drawings/*.pdf`; rebuilds each part once per parameter (543 builds) on all cores | 11 to 19 min on 4 cores |
 | `python assembly_manual.py` | `manual/saburo_assembly_manual.pdf` | ~2 min |
 | `python build_manual.py` | `manual/saburo_build_manual.pdf`; takes its 83 pictures on all cores. `python build_manual.py 60` makes a quick draft | ~5 min on 4 cores |
 
@@ -395,9 +425,13 @@ report say "not on a part".
   have 90 deg V bottoms and the steps for the caps slope at 45 deg, so they print
   as they are; over the two windows for the carrier go short bridges. Support is
   needed only under the detent yoke arms and pawl beam and the tips of the four
-  roller brackets. `out/preview_print.png` shows where: 316 mm² with
+  roller brackets. `out/preview_print.png` shows where: 315 mm² with
   every small ledge and bridge counted in; `python saburo.py` fails if a
   change makes that more than 350 mm².
+* Length: at its front the body is 73.0 mm long over the inner faces of its two
+  slots, and goes in between end walls that stand 73.1 mm apart. Measure the
+  print there. If it is longer, sand those faces, with a strip of fine
+  sandpaper in the slot.
 * The first layers spread a little on the bed, at the rear edges of the caps and
   of the openings they go in. If a cap does not drop in by its own weight and lie
   flush, trim those edges, or clean the step under it. Do that before the felt
@@ -494,16 +528,22 @@ report say "not on a part".
    door's end shows nothing before y = 31.8, and the wall round the cassette
    ends at 28.2. The first print stopped the door near the hinge, so close
    the door over the first body slowly.
-6. The door's floor: `Shell.cover_lip_z` (36.05, caliper) is the edge of the
-   end lip; the photo of the door's end says 36.9. Its two leaf springs are
-   level with those lips (Mark), but their force is known only by estimate: 5 to
-   20 N on each cap. If the door shuts too hard, make `Mech.lid_press` smaller.
+6. How high the shut door stands over the back. By the caliper its floor lies
+   38.15 mm behind the film plane (crushed foil) and the edge of its end lips
+   2.1 mm nearer, at 36.05 (`Shell.cover_floor_z`, `Shell.cover_lip_z`). Two
+   photos put that edge between 34.9 and 36.3. The grooves leave room for all of
+   that. The insert's rear plane does not: it comes to 0.45 mm of the floor, so
+   it would meet a door that stands half a millimetre lower. The fit gauge
+   shows it. The door's two leaf springs are level with its lips (Mark), but
+   their force is known only by estimate: 5 to 20 N on each cap. If the door
+   shuts too hard, make `Mech.lid_press` smaller.
 7. How far rails B stand above rails A (`Shell.outer_rail_step`): the depth rod
    gave 0.1 mm, photos show 0.25 to 0.4. The sprocket, the idler roller and their
    brackets leave room for 0.4, with 0.2 mm or more to spare.
-8. The door's hinge axis comes from its pin in the end photo, +-0.3
-   (`Shell.hinge_y`, `Shell.hinge_z`). The body and the caps clear the swinging
-   door with the hinge on either side.
+8. The door's hinge axis comes from its pin in two photos of the shut back.
+   They leave it 0.8 mm across the film and 0.9 in height (`Shell.hinge_y`,
+   `Shell.hinge_z`). The body and the caps clear the swinging door wherever in
+   there it is.
 9. Door's end lip: modelled as the 0.7 mm wall from the traced opening out to
    the door's inside further along (the tunnel). The end plates' inner flange
    grows 3 mm past the opening only where the door's inside leaves room
@@ -526,8 +566,8 @@ report say "not on a part".
     their ends, are taken to stand no higher than rail B: 120 film has to run
     over them. The roller brackets pass 0.3 mm above that.
 13. The springs' forces (`spring_report`): lay the plate, film side down, on
-    a kitchen scale and push the carrier 0.35 to 0.6 mm onto the springs. It
-    should read about 250 to 380 g; change `Mech.bow_t` if it is far off
+    a kitchen scale and push the carrier 0.2 to 0.65 mm onto the springs. It
+    should read about 150 to 400 g; change `Mech.bow_t` if it is far off
     (10 % thicker presses a third harder).
 
 ## Known risks
@@ -606,9 +646,10 @@ the insert Saburo replaces and the shell it sits in:
   end plates on brackets: that is why they reach past the end plates' flat
   edge where the original's frame has none.
 * Light: Bronica allows no gap over 0.3 mm between the shell and the rear
-  cover. Saburo's door gap at the end plates is 0.25 mm. Photos of an original
-  E120 insert show a felt pad on the end block's corner where the door edge
-  lands; Saburo's end plates have felt there all round.
+  cover. Saburo's end plates come to 0.25 mm of the swinging door; only the
+  grooves for its end lips are deeper, as the original's are. Photos of an
+  original E120 insert show a felt pad on the end block's corner where the door
+  edge lands; Saburo's end plates have felt there all round.
 * Rails and plate (bronica-etr.com, "Using 220 inserts for 120 film"): the
   inner rails (A) carry the film and set the film plane; the pressure plate
   rests on the outer rails (B), so the B-to-A step sets the film gap (the 220

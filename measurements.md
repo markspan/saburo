@@ -186,7 +186,9 @@ Original 220 insert, end-block slot (caliper, 2026-11-26)
   G3 inner flange thickness 1.5.
 * What goes into the slot (Mark): both the door's end edge and the frame's end
   wall, 0.7 thick. They form the 0.7 end wall of the back's interior; this fits
-  wall_x 36.55 (inside) and cover_end_x 37.2 (outside), 0.65 apart.
+  wall_x 36.55 (inside) and cover_end_x 37.2 (outside), 0.65 apart. The door's own
+  length less two lips, 74.4 - 1.4, leaves 73.0 between its lips, 0.1 less than
+  between the frame's walls: `Layout.lip_x` leaves room for both.
 * G4, where the frame's end wall top edge (the part that goes into the slot
   from the front) sits: from the photos of 2026-12-26, below.
 
@@ -215,21 +217,35 @@ Door's open ends and the dark slide (photo and Mark, 2026-12-03)
   ends the dark-slide handle stays below 4.5 mm behind rail A
   (`Shell.dark_slide_top_z`).
 
-Door's open end, looking along the back (photo, 2026-12-23)
-* Scaled by what is known (door 74.4 long, rails A and B, the walls above); each
-  reading +-0.3, taken at the near end (x = -37.2).
-* The edge of the end lip at the door's floor: z = 36.85 to 36.9, where the
-  caliper gave 36.05 (table above). Right behind it the floor is as deep as in
-  the middle. The model keeps the caliper's value for what must stay clear and
-  takes the edge up to 0.85 further out where light must not get past
-  (`Shell.cover_lip_out`).
-* The lip's edge at the sides, y at the latches' side and at the hinge's:
-  -30.75 and 32.9 at z = 14.5; -30.3 and 32.1 at 18.6; -29.3 and 31.1 at 23.4;
-  -28.6 and 30.2 at 25.5; -27.3 and 29.1 at 30.0; -26.0 and 28.1 at 32.8;
-  -25.6 and 27.8 at 34.2. The pencil tracing (`data/cover_inner.csv`) runs
-  0.84 inside that all round.
-* The hinge's pin: y = 36.3, z = 8.4. Inside the door, on that side, there is
-  only a thin strip along its whole length, at y = 31.8, z = 14.8 to 16.4.
+The shut door's open end (photos of 2026-12-23 and 2026-12-26, along the back
+from the gears' end; both measured anew on 2026-12-27)
+* The camera's place is fitted to all that is known in each photo: the door 74.4
+  long, the frame's walls 58.0 apart, how far along the back each of them stands.
+  Heights then hang on the frame's outer rim (z = 3.0) or on the tops of the long
+  walls' ends (z = 13.6), which do not quite agree. So each photo gives two values.
+* The edge of the end lip at the door's floor, z:
+
+  | Reading | hung on the rim | on the walls' ends |
+  |---|---|---|
+  | photo of 2026-12-23 | 36.05 +-0.15 | 36.3 +-0.15 |
+  | photo of 2026-12-26 | 34.9 +-0.15 | 35.9 +-0.2 |
+  | both photos at once | 35.85 +-0.2 | 36.2 +-0.15 |
+
+  The caliper gave 36.05 (table above), and the door's leaf springs, level with
+  the lips, are at 35.8 +-0.3 in the video. Together that is about 36.0 +-0.3. The
+  model keeps the caliper's value and leaves room down to 34.85
+  (`Shell.cover_lip_in`).
+* Until 2026-12-27 this list said 36.85 to 36.9, from the first of those photos.
+  That was wrong: it took the ends of the frame's walls, which gave the scale, to
+  stand at the door's end. They stand 3.4 further in.
+* Seen from the end the lip is 4.3 to 4.4 high, from its edge to the door's
+  outside. Right behind it the door's floor is as deep as in the middle.
+* The lip's edge at the sides, y at the latches' side and at the hinge's, both
+  photos at once: -29.8 and 32.1 at z = 18; -28.9 and 30.8 at 22; -27.8 and 29.7 at
+  26; -26.4 and 28.4 at 30; -25.1 and 27.5 at 33. The pencil tracing
+  (`data/cover_inner.csv`) lies within 0.6 of that, mostly inside it.
+* The hinge's pin: y = 35.1 to 36.0, z = 7.5 to 8.4. Inside the door, on that side,
+  there is only a thin strip along its whole length, at y = 31.8, z = 14.8 to 16.4.
 
 Door's leaf springs (photos and video, 2026-12-23)
 * On the door's floor, near each open end, lies one bowed strip across the

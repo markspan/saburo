@@ -20,6 +20,7 @@
       "cover_half_w_floor": 29.22,
       "cover_floor_z": 38.15,
       "cover_lip_z": 36.05,
+      "cover_lip_in": 1.2,
       "cover_lip_out": 0.85,
       "cover_lip_latch_y": -31.1,
       "cover_lip_hinge_y": 33.1,
@@ -59,8 +60,8 @@
       "hinge_free_half_x": 29.5,
       "hinge_end_y": 28.5,
       "cover_t": 0.7,
-      "hinge_y": 35.3,
-      "hinge_z": 8.4,
+      "hinge_y": 34.6,
+      "hinge_z": 7.6,
       "hinge_side": 1,
       "original_overall_x": 91.4,
       "leaf_x": 39.1,
@@ -141,7 +142,7 @@
       "plate_bevel_len": 1.0,
       "plate_rib_h": 2.5,
       "plate_rib_half_x": 27.0,
-      "bow_preload": 0.6,
+      "bow_preload": 0.65,
       "bow_y": 9.0,
       "bow_w": 3.2,
       "bow_t": 0.5,
@@ -184,6 +185,8 @@
       "end_plate_out": 6.0,
       "end_gap": 75.0,
       "slot_w": 1.0,
+      "door_lip_gap": 0.2,
+      "door_lip_lead": 0.3,
       "flange_t": 1.0,
       "door_gap": 0.25,
       "stop_gap": 0.8,
@@ -247,6 +250,7 @@
         "checks",
         "dummies",
         "felt",
+        "fit_gauge",
         "pano_rail",
         "plate_carrier",
         "plate_retainer",
@@ -513,10 +517,25 @@
       ]
     },
     {
+      "name": "shell.cover_lip_in",
+      "value": 1.2,
+      "unit": "mm",
+      "meaning": "... that edge may stand this much nearer to the film.",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "dummies",
+        "felt",
+        "fit_gauge"
+      ]
+    },
+    {
       "name": "shell.cover_lip_out",
       "value": 0.85,
       "unit": "mm",
-      "meaning": "... that edge may lie this much further out than traced, all round (end photo)",
+      "meaning": "... or lie this much further out than traced, all round.",
       "used_by": [
         "checks"
       ]
@@ -561,7 +580,8 @@
       "meaning": "... to this |x| (video and photos, +-0.3)",
       "used_by": [
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -574,7 +594,8 @@
         "cap_cassette",
         "cap_takeup",
         "checks",
-        "dummies"
+        "dummies",
+        "fit_gauge"
       ]
     },
     {
@@ -990,9 +1011,9 @@
     },
     {
       "name": "shell.hinge_y",
-      "value": 35.3,
+      "value": 34.6,
       "unit": "mm",
-      "meaning": "door hinge axis, |y| from the cover centre (its pin in the end photo, +-0.3)",
+      "meaning": "door hinge axis, |y| from the cover centre (its pin in both end photos, +-0.4)",
       "used_by": [
         "body",
         "cap_cassette",
@@ -1005,9 +1026,9 @@
     },
     {
       "name": "shell.hinge_z",
-      "value": 8.4,
+      "value": 7.6,
       "unit": "mm",
-      "meaning": "door hinge axis height (the same)",
+      "meaning": "... and its height, taken low (the same photos: 7.5 to 8.4).",
       "used_by": [
         "body",
         "cap_cassette",
@@ -1976,9 +1997,9 @@
     },
     {
       "name": "mech.bow_preload",
-      "value": 0.6,
+      "value": 0.65,
       "unit": "mm",
-      "meaning": "bow spring compression with film under the plate",
+      "meaning": "bow spring compression with film under the plate.",
       "used_by": [
         "bow_spring",
         "checks",
@@ -2069,6 +2090,7 @@
         "body",
         "bow_spring",
         "checks",
+        "fit_gauge",
         "plate_carrier",
         "plate_retainer",
         "pressure_plate"
@@ -2082,6 +2104,7 @@
       "used_by": [
         "body",
         "checks",
+        "fit_gauge",
         "plate_carrier",
         "plate_retainer",
         "pressure_plate"
@@ -2095,6 +2118,7 @@
       "used_by": [
         "body",
         "checks",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -2106,6 +2130,7 @@
       "used_by": [
         "body",
         "checks",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -2126,6 +2151,7 @@
       "meaning": "... past a strip of that wall, this high, which keeps the bar in",
       "used_by": [
         "body",
+        "fit_gauge",
         "plate_carrier"
       ]
     },
@@ -2500,6 +2526,31 @@
         "cap_takeup",
         "checks",
         "felt",
+        "fit_gauge"
+      ]
+    },
+    {
+      "name": "mech.door_lip_gap",
+      "value": 0.2,
+      "unit": "mm",
+      "meaning": "... wider by this on its inside, behind that wall: for the door's end lip",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
+        "checks",
+        "fit_gauge"
+      ]
+    },
+    {
+      "name": "mech.door_lip_lead",
+      "value": 0.3,
+      "unit": "mm",
+      "meaning": "... and there its rear edge has a 45 degree bevel, which leads that lip in",
+      "used_by": [
+        "body",
+        "cap_cassette",
+        "cap_takeup",
         "fit_gauge"
       ]
     },
@@ -3251,13 +3302,13 @@
       {
         "a": "bow_spring",
         "b": "plate_carrier",
-        "volume_mm3": 9.136,
+        "volume_mm3": 9.425,
         "expected": true
       },
       {
         "a": "plate_carrier",
         "b": "bow_spring_2",
-        "volume_mm3": 9.136,
+        "volume_mm3": 9.425,
         "expected": true
       },
       {
@@ -3384,22 +3435,22 @@
         "part": "bow springs",
         "ok": true,
         "force_both_N": [
-          2.5,
-          3.7
+          1.5,
+          3.9
         ],
         "min_N": 1.2,
-        "strain_pct": 1.39,
+        "strain_pct": 1.43,
         "max_pct": 1.5,
-        "carrier_bends_mm": 0.03,
-        "film_drag_at_knob_N": 2.5,
+        "carrier_bends_mm": 0.04,
+        "film_drag_at_knob_N": 2.6,
         "max_at_knob_N": 5.0
       },
       {
         "part": "pressure plate",
         "ok": true,
         "bow_mm": [
-          -0.003,
-          -0.021
+          0.012,
+          -0.024
         ],
         "max_mm": 0.05
       },
@@ -3487,6 +3538,23 @@
       "max_deg": 45.0,
       "first_contact_deg": {}
     },
+    "lips": {
+      "ok": true,
+      "lip_room_mm": {
+        "cap_cassette, +X": 1.45,
+        "body, +X": 1.45,
+        "cap_takeup, -X": 1.45,
+        "body, -X": 1.45
+      },
+      "floor_room_mm": 0.45,
+      "min_spare_mm": 0.5,
+      "beside_mm": {
+        "inside": 0.2,
+        "outside": 0.25
+      },
+      "min_beside_mm": 0.15,
+      "too_near_mm3": {}
+    },
     "lids": {
       "ok": true,
       "pressed_in_mm": 1.2,
@@ -3513,42 +3581,42 @@
       "joints_open_mm": 0.2,
       "caps_off_mm": 0.1,
       "dull": {
-        "seconds": 4300000.0,
+        "seconds": 40000000.0,
         "at_mm": [
-          -34.7,
-          13.1,
-          7.3
+          -30.0,
+          4.4,
+          21.4
         ],
         "by_opening_s": {
           "door's end, cassette": null,
           "beside the door, cassette": null,
-          "felt's joints, cassette": 4300000.0,
+          "felt's joints, cassette": 34000000000.0,
           "cap's edge, cassette": null,
           "knob's shaft, cassette": null,
           "door's end, take-up": null,
           "beside the door, take-up": null,
-          "felt's joints, take-up": 28000000000.0,
+          "felt's joints, take-up": 40000000.0,
           "cap's edge, take-up": 180000000000.0,
           "knob's shaft, take-up": null
         }
       },
       "shiny": {
-        "seconds": 2200.0,
+        "seconds": 3700.0,
         "at_mm": [
-          -32.3,
-          -13.1,
-          11.6
+          30.8,
+          13.1,
+          0.8
         ],
         "by_opening_s": {
-          "door's end, cassette": 12000000.0,
+          "door's end, cassette": 340000000.0,
           "beside the door, cassette": null,
-          "felt's joints, cassette": 3300.0,
-          "cap's edge, cassette": 2300.0,
-          "knob's shaft, cassette": 350000000.0,
-          "door's end, take-up": 57000000.0,
+          "felt's joints, cassette": 3700.0,
+          "cap's edge, cassette": 4500.0,
+          "knob's shaft, cassette": 120000000.0,
+          "door's end, take-up": 260000000.0,
           "beside the door, take-up": null,
-          "felt's joints, take-up": 1700000.0,
-          "cap's edge, take-up": 13000.0,
+          "felt's joints, take-up": 2600000.0,
+          "cap's edge, take-up": 23000.0,
           "knob's shaft, take-up": 300000000.0
         }
       },
@@ -3568,7 +3636,7 @@
         "pressure_plate": 0.13,
         "pano_rail": 0.5,
         "bow_spring": 1.083,
-        "plate_carrier": 2.046,
+        "plate_carrier": 1.985,
         "plate_retainer": 13.22,
         "capstan_roller": 0.997,
         "capstan_gear": 1.107,
@@ -3611,25 +3679,29 @@
           "part": "body"
         },
         "away_from_hinge": {
-          "mm": 0.28,
+          "mm": 0.26,
           "part": "body"
         }
       }
     },
     "fit_gauge": {
       "ok": true,
-      "into_frame_mm3": 0.0,
+      "into_back_mm3": 0.0,
       "seated": true,
-      "volume_cm3": 4.9,
+      "door_meets_it_at_deg": {},
+      "rubs_on_the_lip": false,
+      "off_doors_spring_mm": 0.3,
+      "volume_cm3": 12.5,
       "towards_hinge_mm": 0.25,
       "away_from_hinge_mm": 0.8,
-      "bed_mm2": 457.0,
-      "overhang_mm2": 0
+      "bed_mm2": 311.4,
+      "overhang_mm2": 59,
+      "thin": []
     },
     "print": {
       "ok": true,
       "orientation": "rear plane down (+Z down)",
-      "overhang_mm2": 316,
+      "overhang_mm2": 315,
       "limit_mm2": 350.0,
       "faces": [
         {
@@ -3693,13 +3765,13 @@
           ]
         },
         {
-          "area_mm2": 25,
+          "area_mm2": 22,
           "x": [
             -34.5,
             -28.1
           ],
           "y": [
-            -22.5,
+            -22.0,
             -16.6
           ],
           "z": [
@@ -3774,7 +3846,7 @@
             30.1
           ],
           "y": [
-            -22.5,
+            -22.0,
             -16.5
           ],
           "z": [
@@ -3813,21 +3885,6 @@
           ]
         },
         {
-          "area_mm2": 9,
-          "x": [
-            29.9,
-            36.5
-          ],
-          "y": [
-            -23.1,
-            -21.7
-          ],
-          "z": [
-            35.8,
-            35.9
-          ]
-        },
-        {
           "area_mm2": 7,
           "x": [
             26.7,
@@ -3858,25 +3915,25 @@
           ]
         },
         {
-          "area_mm2": 5,
+          "area_mm2": 6,
           "x": [
-            -38.0,
-            -37.2
+            29.9,
+            36.3
           ],
           "y": [
-            -28.9,
-            -19.5
+            -22.7,
+            -21.7
           ],
           "z": [
-            35.7,
-            35.7
+            35.8,
+            35.9
           ]
         },
         {
           "area_mm2": 5,
           "x": [
             -38.0,
-            -37.2
+            -37.5
           ],
           "y": [
             19.5,
@@ -3913,8 +3970,8 @@
     "print_poses": {
       "body": {
         "up": "-Z",
-        "overhang_mm2": 316,
-        "bed_mm2": 1019.4,
+        "overhang_mm2": 315,
+        "bed_mm2": 1014.1,
         "height_mm": 39.7,
         "ok": true
       },
@@ -3935,14 +3992,14 @@
       "bow_spring": {
         "up": "+Z",
         "overhang_mm2": 0,
-        "bed_mm2": 179.9,
+        "bed_mm2": 180.0,
         "height_mm": 0.5,
         "ok": true
       },
       "plate_carrier": {
         "up": "+Z",
         "overhang_mm2": 0,
-        "bed_mm2": 274.7,
+        "bed_mm2": 275.1,
         "height_mm": 5.5,
         "ok": true
       },
@@ -4011,15 +4068,15 @@
       },
       "cap_cassette": {
         "up": "-Z",
-        "overhang_mm2": 333,
-        "bed_mm2": 1162.7,
+        "overhang_mm2": 340,
+        "bed_mm2": 1138.6,
         "height_mm": 10.2,
         "ok": true
       },
       "cap_takeup": {
         "up": "-Z",
-        "overhang_mm2": 293,
-        "bed_mm2": 739.8,
+        "overhang_mm2": 298,
+        "bed_mm2": 720.4,
         "height_mm": 13.8,
         "ok": true
       }
