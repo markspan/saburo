@@ -15,12 +15,12 @@ the rails have their middle at X = -1.65 (2026-12-26, below).
 | Step B above A (220 film gap) | 0.10 | depth rod, both sides identical. Photos show 0.25 to 0.4: the model takes 0.4 |
 | Floor beside rails (R) below film plane | 1.52 | depth rod (4.12 - 2.60) |
 | Dark slide surface below film plane (G) | 3.25 | depth rod |
-| Closed-cover space, dark slide to cover floor (centre) (F) | 41.4 | crushed foil |
-| -> Cover floor centre, behind film plane | 38.15 | F - G |
-| Cover floor next to high walls, behind film plane | 41.3 (hinge) / 41.45 (far) | +3.1 / +3.3 (D4/D5 vs D1) |
-| Edge of the door's end lips, behind film plane (first taken for the floor there) | 36.05 | -2.1 (D2/D3 vs D1) |
+| Closed-cover space, dark slide to cover floor (centre) (F) | 41.4 | crushed foil: about 1 too much, see 2026-12-28 below |
+| Edge of the door's end lips, behind film plane | 35.0 | caliper, 2026-12-28 (F - G - 2.1 had given 36.05) |
+| -> Cover floor centre, behind film plane | 37.1 | +2.1 (D2/D3 vs D1) |
+| Cover floor next to high walls, behind film plane | 40.2 (hinge) / 40.4 (far) | +3.1 / +3.3 (D4/D5 vs D1) |
 | Cover floor below high-wall rim (centre) | 30.3 | E1 32.3 - 2.0 rule |
-| -> High-wall rim, behind film plane | 7.85 | 38.15 - 30.3 |
+| -> High-wall rim, behind film plane | 6.8 | 37.1 - 30.3 |
 | Inside width between high walls at rim (Y) | 61.0 | caliper inside jaws |
 | Inside width between high walls at floor (Y) (W2) | 58.44 | caliper inside jaws |
 | Cover tunnel length, end to end (X), outside | 74.4 | top and bottom identical |
@@ -44,7 +44,9 @@ positions.
 
 Cover end profile (tracing, 2026-11-25)
 * Digitised from photo of pencil tracing (out/../measure/cover_profile.png).
-* Outside back of cover: 41.7 behind film plane; inside floor at the open end 36.05.
+* `data/cover_inner.csv` and `data/cover_outer.csv` count z from the edge of the
+  end lip: the tracing shows the door, not how high it stands (2026-12-28).
+* Outside back of cover: 5.45 behind that edge, pen line included (caliper: 5.0).
 * Inside width at the mouth 61.3 (caliper 61.0). Inside corners chamfered near the
   open ends: ~46 wide at the floor right at the end (58.44 mid-length).
 * (Superseded by the end frame tracing below: the frame is smaller than the
@@ -231,10 +233,9 @@ from the gears' end; both measured anew on 2026-12-27)
   | photo of 2026-12-26 | 34.9 +-0.15 | 35.9 +-0.2 |
   | both photos at once | 35.85 +-0.2 | 36.2 +-0.15 |
 
-  The caliper gave 36.05 (table above), and the door's leaf springs, level with
-  the lips, are at 35.8 +-0.3 in the video. Together that is about 36.0 +-0.3. The
-  model keeps the caliper's value and leaves room down to 34.85
-  (`Shell.cover_lip_in`).
+  The door's leaf springs, level with the lips, are at 35.8 +-0.3 in the video.
+  The caliper says 35.0 (next section). The 36.05 that the model had until then
+  was no reading of the lip: it hung on the crushed foil.
 * Until 2026-12-27 this list said 36.85 to 36.9, from the first of those photos.
   That was wrong: it took the ends of the frame's walls, which gave the scale, to
   stand at the door's end. They stand 3.4 further in.
@@ -247,12 +248,38 @@ from the gears' end; both measured anew on 2026-12-27)
 * The hinge's pin: y = 35.1 to 36.0, z = 7.5 to 8.4. Inside the door, on that side,
   there is only a thin strip along its whole length, at y = 31.8, z = 14.8 to 16.4.
 
+How high the shut door stands (Mark, caliper, 2026-12-28)
+* The back shut and empty, at its gears' end, some 15 beside the middle. Depth rod
+  from the door's outside straight down past its end to the floor outside the end
+  wall (M2): 42.0. Jaws from the door's outside to the edge of its end lip: 5.
+* So the door's outside is at z = 40.0, the lip's edge at 35.0 and the door's
+  inside floor, 2.1 further, at 37.1. That is 1.05 nearer to the film than the model
+  had them. Those heights hung on one reading of crushed foil (F). Foil that is
+  not pressed quite flat reads too much, never too little.
+* What speaks for it: the original's end blocks, which close the back beside the
+  door, have their backs at z = 39.9 (F1 and the depth of 37.0), level with the
+  door's outside.
+* What leaves some doubt: in the photos that lip is 4.3 to 4.4 high, from its edge
+  to the door's outside, not 5, and its edge lies between 34.9 and 36.3. The door
+  has a raised frame on its outside, some 0.7 high, from y = -22 to 12. If the
+  caliper lay on that for both readings, or for neither, they are right together.
+  If only the jaws did, the lip's edge is at 35.7.
+* The model takes 35.0 (`Shell.cover_lip_z`), and with it moves all that was
+  measured on the door itself: floor, rim, leaf springs and both tracings. The
+  insert has to fit under a door that stands so low. It also has to work under one
+  that stands where the foil had it: felt and springs reach that far
+  (`Shell.cover_lip_out`).
+* Still to be read, to be sure of it, both clear of the door's outside: with the
+  door shut, from the edge of that lip down to the top of the frame's end wall
+  below it; with the door open, from there down to the floor outside. The two
+  together should come to 37.0. The insert fits from 36.6 on, up to 38.1.
+
 Door's leaf springs (photos and video, 2026-12-23)
 * On the door's floor, near each open end, lies one bowed strip across the
   door: |x| = 28.4 to 34.3, feet at about y = -22 and 22, the flat top of the
   bow in the middle, at z = 35.8 with the door shut on nothing (+-0.3). Mark,
   2026-12-26: as good as level with the end lips, less than a paper's thickness
-  below them. So the model takes the lips' own height, 36.05 (caliper).
+  below them. So the model takes the lips' own height (`Shell.door_spring_z`).
 * Their force is not measured. For steel strips of that size it comes to about
   4 to 16 N per mm.
 

@@ -18,6 +18,7 @@ from saburo import (
     LIGHT_LIFT,
     Insert,
     Params,
+    box,
     caps_lifted,
     cut_through,
     open_joints,
@@ -158,7 +159,8 @@ def test_paint_covers_edges_and_step(side):
     """The gap round a cap runs along its edges and its sloping step, and
     they get paint, outside the slot. So the paint goes from below that step,
     where the cap is narrower on all its three free sides, up to the rear
-    plane, but not onto the cap's rear face."""
+    plane, but not onto the cap's rear face. In the body it covers the step
+    that the cap lies on, all along."""
     cap, zone = INS.cap(side).val(), INS.paint_zone(side).val().BoundingBox()
     outside_slot = rect(zone.xmin, zone.ymin, zone.xmax, zone.ymax)
     below, above = (cut_through([cap], "Z", z).intersection(outside_slot).bounds
@@ -166,6 +168,22 @@ def test_paint_covers_edges_and_step(side):
     free_sides = (1, 2, 3) if side > 0 else (0, 1, 3)              # of (x0, y0, x1, y1)
     assert [abs(above[k] - below[k]) for k in free_sides] == pytest.approx([P.mech.cap_step] * 3, abs=0.02)
     assert 0 < L.rear_z - zone.zmax < 0.1
+    middle = INS.cap_step_z(side) + P.mech.cap_step / 2
+    step = LineString(INS.drop_outline(side, P.mech.cap_step / 2)).intersection(outside_slot.buffer(-0.01))
+    painted = cut_through([INS.body().intersect(INS.paint_zone(side)).val()], "Z", middle)
+    assert step.buffer(0.02).intersection(painted).area == pytest.approx(step.length * 0.02, rel=0.1)
+
+
+@BOTH_ENDS
+def test_the_gap_beside_a_lid_is_as_deep_as_the_lid(side):
+    """Light that creeps in round a cap comes out where the gap beside its lid
+    ends, in sight of the film. So what the lid rests on goes down as far as
+    the lid does. (With both 2.5 further up, as until 2026-12-28, about a
+    hundred times as much light came through between shiny walls.)"""
+    inside = box(side * L.lid_in_x, side * L.end_inner_x, -60, 60, 0, 60)
+    lid, shoulders = (part.intersect(inside).val().BoundingBox() for part in (INS.cap(side), INS.lid_shoulders(side)))
+    assert lid.zmin == pytest.approx(L.lid_z0) == pytest.approx(shoulders.zmin)
+    assert L.rear_z - L.lid_z0 > P.mech.lid_t
 
 
 def test_hiding_a_part_hides_its_felt():

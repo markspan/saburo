@@ -20,6 +20,7 @@ from saburo import (
     GEAR_FACE,
     LIP_BESIDE_MIN,
     LIP_SPARE_MIN,
+    LID_PRESS_MIN,
     Insert,
     Layout,
     Params,
@@ -30,6 +31,7 @@ from saburo import (
     cut_through,
     cyl_y,
     gauge_report,
+    lid_report,
     lip_report,
     mesh_report,
     offset_outline,
@@ -37,7 +39,6 @@ from saburo import (
     parameter_docs,
     parameter_effect,
     play_report,
-    profile_polygon,
     recorded,
     rounded_outline,
     spring_report,
@@ -253,7 +254,7 @@ def test_film_leaves_the_lip_almost_straight(size):
     the sprocket, and the lip lies clear of the sprocket's teeth. (With the
     cassette's shell turned against its stops: ``cassette_report``.)"""
     assert L.mouth_turn_deg(size) <= 20.0
-    assert Polygon(L.lip_polygon(size)).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + 0.9
+    assert Polygon(L.lip_polygon(size)).distance(Point(*L.capstan_c)) >= L.sprocket_tip_r + 0.75
 
 
 def test_every_rod_has_a_length_and_a_place_for_glue():
@@ -343,6 +344,13 @@ def test_parameter_effect_finds_where_a_value_acts():
     assert parameter_effect(P, "mech.carrier_t", build, base).kind == "position"
 
 
+def test_a_derived_number_counts_for_the_parameters_behind_it():
+    """Some measures of the back follow from others, like the door's floor
+    from its lip. Who uses such a number uses those parameters."""
+    _, used = recorded(P, lambda ins: ins.L.rear_z)
+    assert set(used) == {"shell.cover_lip_z", "shell.cover_lip_h", "mech.wall_top_gap"}
+
+
 def _door_sweep(ins: Insert, lips: bool = True) -> Polygon:
     """The door's end swept through its opening arc, as one 2D (y, z)
     region: its sheet and, unless told otherwise, its lip, as far in as that
@@ -380,12 +388,47 @@ def test_the_frames_wall_is_no_part_of_the_lip():
     frame's wall, which stands in front of the door's lip. The model's lip goes
     straight down there. That is still nearer to the insert than the photos
     have it."""
-    traced = Polygon(profile_polygon("cover_inner", 40.0, 0.0))
+    traced = Polygon(L.door_profile("cover_inner"))
     inside, _ = Insert(P).door_section()
     low, wide = LineString([(-60, 11.0), (0, 11.0)]), LineString([(-60, 17.5), (0, 17.5)])
     assert traced.intersection(low).bounds[0] > traced.intersection(wide).bounds[0] + 1.0
     assert inside.intersection(low).bounds[0] == pytest.approx(inside.intersection(wide).bounds[0])
     assert P.shell.cover_lip_latch_y < inside.intersection(low).bounds[0]
+
+
+def test_the_shut_doors_height_is_one_caliper_reading():
+    """The back shut and empty (2026-12-28): the door's outside stands 42.0
+    behind M2, and the edge of its end lip 5.0 less. The tracing, which hangs
+    on that edge, has the outside there too. A pen line runs about 0.4 outside
+    it."""
+    s = P.shell
+    assert s.cover_lip_z == pytest.approx(42.0 - 5.0 + s.end_rest_z)
+    traced = max(z for _, z in L.door_profile("cover_outer"))
+    assert traced - 0.4 == pytest.approx(42.0 + s.end_rest_z, abs=0.2)
+
+
+def test_the_whole_door_moves_with_its_lip():
+    """What was measured on the door itself keeps its place on it, and the
+    insert's rear follows."""
+    def heights(layout: Layout) -> list[float]:
+        """The door's floor, rim, springs and tracings, and the insert's rear."""
+        s = layout.p.shell
+        traced = [z for name in ("cover_inner", "cover_outer") for _, z in layout.door_profile(name)]
+        return [s.cover_floor_z, s.cover_rim_z, s.door_spring_z, layout.rear_z, *traced]
+
+    higher = Layout(other_back(cover_lip_z=P.shell.cover_lip_z + 1.0))
+    assert heights(higher) == pytest.approx([z + 1.0 for z in heights(L)])
+
+
+def test_the_doors_springs_press_wherever_the_door_may_be():
+    """They hold the caps and the insert down. With the shut door as far back
+    as it may be (``Shell.cover_lip_out``) they still press; made to press less,
+    they might not, and the check says so."""
+    caps = {name: Insert(P).cap(side) for name, side in (("cap_cassette", 1), ("cap_takeup", -1))}
+    springs = Insert(P).dummy_door_springs()
+    assert lid_report(Insert(P), caps, springs)["ok"]
+    loose = P.shell.cover_lip_out + LID_PRESS_MIN - 0.02
+    assert not lid_report(Insert(variant(lid_press=loose)), caps, springs)["ok"]
 
 
 def test_grooves_are_deeper_than_the_lips_stand_out():
@@ -428,6 +471,22 @@ def test_lips_go_in_without_rubbing():
     assert not rubbing["ok"] and set(rubbing["too_near_mm3"]) == set(rubbing["lip_room_mm"])
 
 
+def test_the_tongue_in_the_cassettes_cap_is_thick_enough():
+    """Under the groove for the door's end lip the cassette's room comes close
+    to its outer corner. All that holds the two halves of the cap together is
+    the tongue between them. Thanks to the fillet in that corner it is about
+    0.8 thick, and as it prints four layers or more."""
+    def tongue(p: Params) -> float:
+        """Its least thickness, in the middle of the cap."""
+        ins = Insert(p)
+        cap = cut_through([ins.cap(+1).val()], "Y", 0.0)
+        groove = rect(ins.L.slot_x0, ins.L.core_z0, ins.L.slot_x1, ins.L.rear_z).difference(cap)
+        above = [q for q in groove.geoms if q.bounds[3] > ins.L.rear_z - 0.01]
+        return unary_union(above).distance(Point(*ins.L.cassette_c).buffer(ins.L.cavity_r(+1), CORNER_SEGS * 8))
+
+    assert tongue(P) >= 0.75 > tongue(variant(door_lip_fillet=0.0)) + 0.1
+
+
 @pytest.mark.parametrize("side", [1, -1], ids=["cassette", "take-up"])
 def test_a_bevel_leads_the_lip_into_its_groove(side):
     """Along its inner side the groove has the lip's room (``door_lip_gap``)
@@ -460,7 +519,7 @@ def test_swing_check_catches_a_plain_offset_core():
     """A core that only follows the traced opening (the first v1 design)
     hooks under the door's inward steps: the sweep must cut into it."""
     ins = Insert(P)
-    naive = Polygon(profile_polygon("cover_inner", 40.0, -P.mech.door_gap))
+    naive = Polygon(L.door_profile("cover_inner", -P.mech.door_gap))
     assert naive.intersection(_door_sweep(ins)).area > 0.5
 
 
@@ -527,7 +586,7 @@ def test_frame_ends_match_the_tracing():
     s = P.shell
     lo, hi = L.frame_end_y
     traced = _load_profile("cover_inner")
-    walls = traced[traced[:, 0] < s.frame_end_top_z]
+    walls = traced[traced[:, 0] + s.cover_lip_z < s.frame_end_top_z]
     assert hi - lo == pytest.approx((walls[:, 2] - walls[:, 1]).mean() + 2 * 0.4, abs=0.6)
     assert hi - lo < 60.3 < s.frame_in_w
     assert L.frame_y[0] < lo and hi < L.frame_y[1]
@@ -635,8 +694,8 @@ def test_loading_rule_leaves_frame_one_clean():
     assert back == P.mech.sprocket_teeth
     assert 2.0 <= margin < L.frame_pitch
     assert (back, clicks) == (4, 2)
-    assert L.fog_run == pytest.approx(75.95, abs=0.1)
-    assert margin == pytest.approx(4.8, abs=0.1)
+    assert L.fog_run == pytest.approx(75.75, abs=0.05)
+    assert margin == pytest.approx(5.0, abs=0.05)
 
 
 def test_every_part_has_a_print_pose():

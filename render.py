@@ -191,7 +191,7 @@ def render_end_plate(meshes: dict[str, trimesh.Trimesh], ins: Insert, path: Path
     ax = axes[2]
     frame = [(y + s.cover_centre_y, z) for y, z in profile_polygon("frame_original", 40.0, 0.0)]
     _outline(ax, frame, c="tab:red", lw=1.2, ls="--", label="original end frame (traced)")
-    _outline(ax, profile_polygon("cover_outer", 40.0, 0.0), c="tab:orange", lw=1.0, label="cover outer (traced)")
+    _outline(ax, L.door_profile("cover_outer"), c="tab:orange", lw=1.0, label="cover outer (traced)")
     ax.axhline(s.end_rest_z, c="0.4", lw=0.8, ls=":", label=f"shell surface M2 (z = {s.end_rest_z:g})")
     ax.set_title(f"x = {PLATE_CUT_X:g}: outer plate, past the door's end")
     ax.legend(loc="upper center", fontsize=7)

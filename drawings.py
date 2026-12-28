@@ -230,7 +230,8 @@ def part_meta(p: Params) -> dict[str, Meta]:
              "felt all round (sheet \"Rods and felt\"). At the rear the cap carries its own piece of it."),
             (f"Each of the four small steps in it, {m.seal_pad_step:g} high, takes a pad of felt under the side strip: "
              "there the back's ends are open beside the door, but for a bit of foam of their own."),
-            "The sloping steps in both openings carry the caps: clean them, or the caps stand up.",
+            ("The sloping steps in both openings carry the caps: clean them, or the caps stand up. They and the edges "
+             "above them matt black, like the caps' own."),
             "The window in each side wall takes a nose of the pressure plate's carrier: clean both out.",
             (f"The tab low on the hinge side at each end stops {m.door_gap:g} from the frame's wall and places the "
              "insert across the film. If the insert does not drop in, file the tabs' tips, never the seats."),

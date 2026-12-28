@@ -288,7 +288,7 @@ def parts_page(pdf, ins, parts, rodlist):
     pg.ax.plot([hx + 1, hx + 7], [y - 45, y - 45], color="k", lw=1.2)
     pg.text(hx + 16, y - 44, "small saw or cutting disc (rod), file", size=8)
     pg.text(hx + 16, y - 53, "knife and ruler (felt)", size=8)
-    pg.text(hx + 16, y - 62, "matt black paint (edges of the caps)", size=8)
+    pg.text(hx + 16, y - 63, "matt black paint (edges and steps\nof the caps and their openings)", size=8, va="center")
     pg.save(pdf)
 
 
@@ -349,7 +349,8 @@ def felt_page(pdf, ins, parts, n):
                    f"{strip.count}×   {strip.width:g} × {strip.length:g}", strip.use)
         y -= 21
     for k, line in enumerate((
-            "First paint the caps' edges and the sloping step under them matt black: light creeps in along shiny ones.",
+            "First paint matt black: the edges of both caps with their sloping step, and in the body the edges and "
+            "steps that they lie on. Light creeps in along shiny ones.",
             "Put the caps in. A pad on each of the four small steps in the recess that faces the back's end; a strip "
             "along the rear edge, in one piece over body and cap.",
             "Cut that one straight down along both edges of the cap: from now on the cap takes its own piece along, "

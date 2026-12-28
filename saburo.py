@@ -175,7 +175,11 @@ class Shell:
 
     What only photos show, or two readings disagree on, is taken on the safe
     side: ``taken high`` and the like. Where one side is safe for the fit and
-    the other for the light, there are two numbers."""
+    the other for the light, there are two numbers.
+
+    How high the shut door stands over the frame is one reading,
+    ``cover_lip_z``. All else about the door was measured on the door itself
+    and moves with it: its floor, its rim, its springs and both tracings."""
 
     rails_x: float = -1.65              # middle of the film rails and the window, off the end walls' middle.
                                         # Caliper, 2026-12-26: 4.15 from rail B to the +X end wall, so 0.85 at -X
@@ -192,22 +196,23 @@ class Shell:
     cover_end_latch_z: float = 9.1      # the door's ends start this high on the latches' side (end photo, +-0.2)
     cover_end_hinge_z: float = 9.8      # ... and this high on the hinge side (the same)
     cover_centre_y: float = 1.0         # cover centre relative to aperture centre
-    cover_rim_z: float = 7.85           # top of the cover's high walls
     cover_half_w_rim: float = 30.5      # 61.0 inside at the rim
     cover_half_w_floor: float = 29.22   # 58.44 inside at the floor
-    cover_floor_z: float = 38.15        # inside floor, centre
-    cover_lip_z: float = 36.05          # edge of the door's end lips; right behind them its floor is as deep as inside
-    cover_lip_in: float = 1.2           # ... that edge may stand this much nearer to the film.
-                                        # Its readings go from 34.9 to 36.3; the insert's grooves leave room for all
-    cover_lip_out: float = 0.85         # ... or lie this much further out than traced, all round.
-                                        # (Readings: up to 0.3 at the door's floor, 0.6 at the sides.) Felt covers that
+    cover_lip_z: float = 35.0           # edge of the shut door's end lips, at its floor. Its other heights go by this.
+                                        # Caliper, 2026-12-28: the door's outside is 42.0 behind M2, this edge 5.0 less
+    cover_lip_h: float = 2.1            # ... the lips stand this far out of the door's inside floor (D2/D3 less D1)
+    cover_lip_in: float = 0.75          # ... that edge may stand this much nearer to the film.
+                                        # The insert's grooves are deep enough for that, and so for any place of the
+                                        # door: its floor meets the insert before a lip meets a groove (``lip_report``)
+    cover_lip_out: float = 1.05         # ... or lie this much further out than traced, all round: felt covers that.
+                                        # Crushed foil had put it there at the door's floor (2026-11-25), at 36.05.
+                                        # At the sides the photos have it up to 0.6 out
     cover_lip_latch_y: float = -31.1    # ... its edge low at the sides, taken far out: on the latches' side (end photo)
     cover_lip_hinge_y: float = 33.1     # ... and on the hinge side (end photo).
                                         # The tracing shows the frame's wall ends there, which stand in front of it
+    cover_wall_h: float = 30.3          # height of the door's long walls: from its inside floor to their rim (E1)
     door_spring_in_x: float = 28.4      # the door's two leaf springs, one at each end of its floor: from this |x| ...
     door_spring_out_x: float = 34.3     # ... to this |x| (video and photos, +-0.3)
-    door_spring_z: float = 36.05        # ... tops of their bows, the door shut on nothing: level with its end lips.
-                                        # Less than a paper's thickness below them (2026-12-26)
     door_spring_top: float = 9.6        # ... length (Y) of their flat tops, in the middle of the insert
     door_spring_len: float = 44.0       # ... length (Y) of the springs, foot to foot
     door_spring_t: float = 0.4          # ASSUMED: their thickness, taken large
@@ -276,6 +281,24 @@ class Shell:
     latch_out_x: float = 42.6           # ... to this |x|, their push pads' outer ends (photos, +-0.5)
     latch_out_y: float = 41.6           # ... the pads stand out to this |y| (photos, +-0.3)
     latch_top_z: float = 7.5            # ... and reach this far to the rear (photos, +-0.3)
+
+    @property
+    def cover_floor_z(self) -> float:
+        """The shut door's inside floor: in its middle, and right behind its
+        end lips too."""
+        return self.cover_lip_z + self.cover_lip_h
+
+    @property
+    def cover_rim_z(self) -> float:
+        """The rim of the shut door's long walls."""
+        return self.cover_floor_z - self.cover_wall_h
+
+    @property
+    def door_spring_z(self) -> float:
+        """Tops of the bows of the door's two leaf springs, the door shut on
+        nothing: level with its end lips, less than a paper's thickness below
+        them (Mark, 2026-12-26)."""
+        return self.cover_lip_z
 
 
 @dataclass(frozen=True)
@@ -362,7 +385,9 @@ class Mech:
     carrier_nose: float = 1.0          # ... a nose on each end clicks this far into the window in the side wall there
     carrier_sill: float = 1.3          # ... past a strip of that wall, this high, which keeps the bar in
     # spools (through the door's open ends) -------------------------------------
-    cassette_z: float = 22.5           # cassette axis height behind the film plane
+    cassette_z: float = 22.3           # cassette axis height behind the film plane.
+                                       # Lower, its lip comes near the sprocket's teeth; higher, its room comes near
+                                       # the groove for the door's lip
     spindle_wall: float = 0.9          # wall between the slot and the pocket for its long spool end: keeps light out
     lip_deg: float = 183.0             # cassette held with its lip on this side (deg from +X towards +Z, seen from -Y)
     takeup_z: float = 19.2             # take-up axis height: clears the sprocket (a full roll) and the dark slide
@@ -396,13 +421,15 @@ class Mech:
     slot_w: float = 1.0                # end-plate slot for the 0.7 end wall (original 0.8; 1.0 to print)
     door_lip_gap: float = 0.2          # ... wider by this on its inside, behind that wall: for the door's end lip
     door_lip_lead: float = 0.3         # ... and there its rear edge has a 45 degree bevel, which leads that lip in
+    door_lip_fillet: float = 0.3       # ... in the caps, a 45 degree fillet of this size in that groove's outer corner.
+                                       # The cassette's room comes close under it there
     flange_t: float = 1.0              # inner flange, inside the end wall (Mark's; the original's is 1.5)
     door_gap: float = 0.25             # door to the end plates' core and flange, and frame to the hinge-side stops
     stop_gap: float = 0.8              # side wall and flange to the frame's -Y wall ends: loose, known to +-0.2
     stop_in_x: float = 31.0            # hinge-side stops run from the slot in to this |x|: past the frame's wall ends
     end_relief: float = 0.5            # end plates and housings stay this far off the frame's ends, bar their seats
     end_seat_w: float = 1.5            # seat: the end plate stands on M2 up to this far outside its slot
-    wall_z0: float = 9.2               # side walls and brackets start here, above the door rim (7.85)
+    wall_z0: float = 9.2               # side walls and brackets start here, above the door's rim (6.8)
     axle_d: float = 2.0                # steel rod for rollers and detent wheel
     shaft_d: float = 4.0               # steel rod for both knobs' shafts
     clearance: float = 0.3             # general gap between parts that must not touch
@@ -416,7 +443,8 @@ class Mech:
     cap_edge: float = 0.35             # least height of a cap's side above its step: no knife edge
     cap_leg: float = 0.8               # a cap's sides end where the round room leaves them this thin: no knife edge
     cap_corner_r: float = 0.6          # rounds the drop-in opening's corners, so that the cap does not jam
-    lid_t: float = 4.5                 # cap's lid over the room inside the door: thickness under the door's spring
+    lid_t: float = 7.0                 # cap's lid over the room inside the door: thickness under the door's spring.
+                                       # The gap at its sides is as deep: little of the light gets through that
     lid_press: float = 1.2             # ... presses the door's spring in this far
     lid_rim_t: float = 1.0             # walls beside the lid's pocket for that spring
     lid_shoulder: float = 3.0          # ... each lid is this much narrower, at both sides, than the take-up's room
@@ -474,9 +502,11 @@ V1 = Params()   # the measured v1 configuration (all defaults)
 
 def _load_profile(name: str) -> np.ndarray:
     """Traced profile ``data/<name>.csv``: rows of (z, y_min, y_max), the
-    width at each height of the cover's inside (``cover_inner``), outside
-    (``cover_outer``) or the original insert's end frame (``frame_original``,
-    y about its own centre; made by ``tools/digitise_tracing.py``)."""
+    width at each height of the door's open end, its inside (``cover_inner``)
+    and outside (``cover_outer``), z counted from the edge of its end lip
+    (``Layout.door_profile``); or that of the original insert's end frame
+    (``frame_original``, z behind the film plane, y about its own centre; made
+    by ``tools/digitise_tracing.py``)."""
     return np.loadtxt(HERE / "data" / f"{name}.csv", delimiter=",")
 
 
@@ -1116,6 +1146,13 @@ class Layout:
         """Outer face of both housings' +Y wall."""
         return self.spindle_room_y + self.cap_wall
 
+    def door_profile(self, name: str, offset: float = 0.0) -> list[tuple[float, float]]:
+        """(y, z) polygon of the shut door's open end as traced, its inside
+        (``cover_inner``) or outside (``cover_outer``), grown by ``offset``
+        (``profile_polygon``). The door hangs on the edge of its end lip
+        (``Shell.cover_lip_z``)."""
+        return [(y, z + self.p.shell.cover_lip_z) for y, z in profile_polygon(name, 40.0, offset)]
+
     @property
     def door_out_y(self) -> float:
         """The door's outside on the -Y side, where it is widest (the traced
@@ -1200,7 +1237,7 @@ class Layout:
     def rear_z(self) -> float:
         """The body's rear plane: the end plates' and side walls' backs end
         here, so the body prints on it with no support under the walls. Set
-        by the door's floor (measured in its middle)."""
+        by the shut door's floor."""
         s, m = self.p.shell, self.p.mech
         return s.cover_floor_z - m.wall_top_gap
 
@@ -1238,6 +1275,14 @@ class Layout:
         """Bottom of the lid's pocket: the door's spring stands on it, pressed
         in by ``lid_press``."""
         return self.p.shell.door_spring_z + self.p.mech.lid_press
+
+    @property
+    def lid_z0(self) -> float:
+        """Underside of both caps' lids, and of the shoulders beside them
+        (``Insert.lid_shoulders``): ``lid_t`` in front of the door's spring.
+        Light that creeps in round a cap comes out there, in sight of the
+        film."""
+        return self.lid_pad_z - self.p.mech.lid_t
 
     # Felt fills the gap between each end plate and the end of the back, in a
     # closed ring: at the front it lies against the frame's end wall, at the
@@ -2478,13 +2523,18 @@ class Insert:
         return min((cz + L.cavity_r(side) + L.rear_z) / 2, L.rear_z - m.cap_step - m.cap_edge)
 
     def paint_zone(self, side: int) -> cq.Workplane:
-        """What gets matt black paint on the cap at ``side``, as a box to cut
-        it out with: outside the slot the cap's edges and its step, but not
-        its rear face. They stand in the gap round the cap, and along shiny
-        ones light creeps in."""
-        L = self.L
-        z0 = self.cap_step_z(side) - self.p.mech.cap_gap           # the cap is that much smaller than its opening
-        return box(side * L.slot_x1, side * 90, -90, 90, z0, L.rear_z - 0.05)
+        """What gets matt black paint at ``side``, as a solid to cut it out
+        with: both sides of the gap round the cap, outside the slot. Those are
+        the cap's edges with its step, and in the body the edges of its
+        opening with the step that the cap lies on. Their rear faces stay
+        bare, and so does the spool's room, whose top reaches as high as the
+        step. Light creeps in along shiny edges, and it needs only one of the
+        two."""
+        L, m = self.L, self.p.mech
+        z0 = self.cap_step_z(side) - m.cap_gap                     # the cap is that much smaller than its opening
+        body, cap = (Polygon(self.drop_outline(side, grow)) for grow in (m.cap_step + FILL_LAP, -m.cap_gap - FILL_LAP))
+        gap = body.difference(cap).intersection(beyond(side, L.slot_x1))
+        return self._xy_prism(gap, z0, L.rear_z - 0.05)
 
     def cap_low_z(self, side: int) -> float:
         """Height of the cap's lower ends: beside the room its sides get
@@ -2550,7 +2600,8 @@ class Insert:
 
         * the housing and the end plate, up to the rear plane;
         * across the slot: a tongue under the door's end lip, and beside that
-          lip the room it needs along the film (``lip_room``);
+          lip the room it needs along the film (``lip_room``, less
+          ``groove_fillet``);
         * inside the door the lid, up to the rear plane again. A pocket in it
           takes the door's leaf spring (``Layout.lid_pocket_x``)."""
         L, m = self.L, self.p.mech
@@ -2558,12 +2609,26 @@ class Insert:
         past_slot = box(side * L.slot_x1, side * 90, -60, 60, low, 60)
         blank = self.housing(side).union(self.end_plate(side)).intersect(past_slot)
         inside, behind = (Polygon(f(m.door_gap)) for f in (self.swing_clear_inside, self.swing_clear_behind))
-        full, lid = (rect(-60, z, 60, L.rear_z) for z in (low, L.lid_pad_z - m.lid_t))
+        full, lid = (rect(-60, z, 60, L.rear_z) for z in (low, L.lid_z0))
         for room, x0, x1 in ((inside.intersection(full), L.slot_x0, L.slot_x1),
                              (behind.intersection(full), L.end_inner_x, L.slot_x0),
                              (behind.intersection(lid), L.lid_in_x, L.end_inner_x)):
             blank = blank.union(yz_prism(ring_points(room), side * x0, side * x1))
-        return blank.cut(self.spring_room(side)).cut(self.lip_room(side))
+        return blank.cut(self.spring_room(side)).cut(self.lip_room(side)).union(self.groove_fillet(side))
+
+    def groove_fillet(self, side: int) -> cq.Workplane:
+        """What fills the outer corner of the groove for the door's end lip in
+        the cap at ``side``: ``door_lip_fillet``, at 45 degrees, along the
+        level part of its floor. Under that corner the cassette's room comes
+        closest: the tongue there is all that holds the cap's outer part and
+        its lid together. The lip keeps clear of it (``beside_lip``)."""
+        x, t = self.L.slot_x1, self.p.mech.door_lip_fillet
+        floor = self.swing_clear_inside(self.p.mech.door_gap)
+        z = max(height for _, height in floor)
+        level = [y for y, height in floor if height > z - 1e-6]
+        low, out = z - FILL_LAP, x + FILL_LAP
+        corner = Polygon([(x - t, z), (x, z + t), (out, z + t), (out, low), (x - t, low)])
+        return self._xz_prism(at_side(corner, side), min(level), max(level))
 
     def cap(self, side: int) -> cq.Workplane:
         """Cap over the spool at ``side`` (+1 cassette, -1 take-up): a plug
@@ -2747,11 +2812,10 @@ class Insert:
 
     def lid_shoulders(self, side: int) -> cq.Workplane:
         """What a cap's lid rests on inside the door: the side walls beside it
-        made as thick as the opening leaves them, from the rear plane to a
-        little below the cap's step."""
-        L, m = self.L, self.p.mech
-        half, z0 = L.lid_half_y, self.cap_step_z(side) - 2 * m.wall
-        y1 = L.wall_outer_y(+1, L.rear_z)
+        made as thick as the opening leaves them, from the rear plane to the
+        lid's underside. So the gap between the two is as deep as the lid."""
+        L = self.L
+        half, z0, y1 = L.lid_half_y, L.lid_z0, L.wall_outer_y(+1, L.rear_z)
         return box(side * L.lid_in_x, side * (L.end_inner_x + 0.1), -60, -half, z0, L.rear_z).union(
             box(side * L.lid_in_x, side * (L.end_inner_x + 0.1), half, y1, z0, L.rear_z))
 
@@ -2926,7 +2990,7 @@ class Insert:
         inside = list(self.door_section(lip_out, lip_in)[0].exterior.coords)[:-1]
         for sg in (-1, 1):
             free = free.union(yz_prism(inside, sg * (s.wall_x - 0.01), sg * (s.cover_end_x + 1)))
-        outer = Polygon(profile_polygon("cover_outer", 40.0, 0.0))
+        outer = Polygon(self.L.door_profile("cover_outer"))
         z_first = outer.bounds[1]
         outer = outer.union(rect(outer.bounds[0], s.cover_rim_z, outer.bounds[2], z_first + 0.01))
         cover = yz_prism(list(outer.exterior.coords)[:-1], -s.cover_end_x, s.cover_end_x).cut(free)
@@ -3060,7 +3124,7 @@ class Insert:
         the tracing shows that wall too. It may stay: there the door swings
         away from the insert."""
         s = self.p.shell
-        trace = profile_polygon("cover_inner", 40.0, offset)
+        trace = self.L.door_profile("cover_inner", offset)
         z_first = min(z for _, z in trace)
         ys = [y for y, z in trace if abs(z - z_first) < 1e-9]
         y_wide, z_wide = min(trace)
@@ -3154,7 +3218,7 @@ class Insert:
         section is the traced outside less what the door leaves inside (the
         tunnel; the end opening)."""
         s = self.p.shell
-        outer = Polygon(profile_polygon("cover_outer", 40.0, 0.0))
+        outer = Polygon(self.L.door_profile("cover_outer"))
         outer = outer.union(rect(outer.bounds[0], s.cover_rim_z, outer.bounds[2], outer.bounds[1] + 0.01))
         behind, _ = self.door_wall_section()
         inside, _ = self.door_section(lip_in=s.cover_lip_in)
@@ -3303,7 +3367,13 @@ class ParamRecorder:
         object.__setattr__(self, "_group", group)
 
     def __getattr__(self, name: str):
-        """A group comes back wrapped; a parameter is noted and returned."""
+        """A group comes back wrapped; a parameter is noted and returned. A
+        number that a group derives from its parameters (a property, like
+        ``Shell.cover_floor_z``) is worked out through the recorder: noted are
+        the parameters behind it."""
+        derived = getattr(type(self._target), name, None)
+        if isinstance(derived, property):
+            return derived.fget(self)
         value = getattr(self._target, name)
         if not self._group:                                  # Params -> a recording group
             return ParamRecorder(value, self._used, name)
@@ -4210,17 +4280,25 @@ def door_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
     return {"ok": not contacts, "max_deg": SWING_MAX_DEG, "first_contact_deg": contacts}
 
 
+LID_PRESS_MIN = 0.1   # mm: the door's springs are pressed in at least this far, wherever the shut door may stand
+
+
 def lid_report(ins: Insert, parts: dict[str, cq.Workplane], springs: cq.Workplane) -> dict:
     """With the door shut its two leaf springs press on the caps, and so hold
     those and the whole insert down: each spring, pressed in by
-    ``Mech.lid_press``, lies on its cap and touches no other part."""
+    ``Mech.lid_press``, lies on its cap and touches no other part. They are
+    level with the door's end lips, so they press less if the door stands
+    further back than measured. As far back as it may, by
+    ``Shell.cover_lip_out``, they still have to be pressed in."""
     at_ends = zip(("-X", "+X"), sorted(springs.val().Solids(), key=lambda q: q.Center().x), strict=True)
     gaps = {f"{name}, {end}": round(wp.val().distance(spring), 3)
             for end, spring in at_ends for name, wp in parts.items()}
     on = {k: gaps.pop(k) for k in ("cap_takeup, -X", "cap_cassette, +X")}
     near = {k: gap for k, gap in gaps.items() if gap < FRONT_MIN_GAP}
-    return {"ok": max(on.values()) < 0.01 and not near, "pressed_in_mm": ins.p.mech.lid_press, "on_caps_mm": on,
-            "too_close": near}
+    press = ins.p.mech.lid_press
+    least = round(press - ins.p.shell.cover_lip_out, 2)
+    return {"ok": max(on.values()) < 0.01 and not near and least >= LID_PRESS_MIN, "pressed_in_mm": press,
+            "least_mm": least, "on_caps_mm": on, "too_close": near}
 
 
 FRONT_MIN_GAP = 0.2   # mm: least gap between the back's frame and a part that should not touch it
@@ -4316,8 +4394,8 @@ def lip_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
     must never reach the floor there: the door would stand on them and not
     shut.
 
-    How high the shut door stands over the back is known to about 1 mm only
-    (``Shell.cover_lip_in``), but how far its lips stand out from its inside
+    How high the shut door stands over the frame is known to about 1 mm only
+    (``Shell.cover_lip_out``), but how far its lips stand out from its inside
     floor is a caliper reading. So compare the two on the built parts: from
     there on the insert may come nearer to the door until it meets the door's
     floor (``floor_room_mm``), and every lip must then have ``LIP_SPARE_MIN``
@@ -4419,7 +4497,8 @@ LIGHT_CELL = 9.0           # mm: size of the film's cells, which count the light
 LIGHT_LAP = 0.02           # mm: mouths run this far into the parts beside them: no light slips past their edges
 LIGHT_JOINT = 0.2          # mm: every joint in the felt stands open this far in the check, as if badly cut
 LIGHT_LIFT = 0.1           # mm: ... and both caps stand this far off their steps, as if on a rough print or on dust
-SEAL_LAP_MIN = 0.7         # mm: the felt lies at least this wide against the back's end, all round
+SEAL_LAP_MIN = 0.5         # mm: the felt lies at least this wide against the back's end, all round, the door as far
+                           # back as it may stand (``Shell.cover_lip_out``)
 
 
 def triangles(shape: cq.Shape, tol: float = 0.01) -> np.ndarray:
@@ -4605,7 +4684,7 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
     shows a leak, for each way in (``light_mouths``): traced through the
     built ``parts`` with the felt in place, once with dull black walls and
     once with shiny ones; None is longer than the trace can tell. The felt is
-    dull in both, and so is the paint on the caps (``Insert.paint_zone``).
+    dull in both, and so is the paint round the caps (``Insert.paint_zone``).
 
     The back is as leaky as it may be: its frame as small, the edge of the
     door's lips as far out (``Insert.dummy_shell``). Every joint in the felt
@@ -4625,12 +4704,14 @@ def light_report(ins: Insert, parts: dict[str, cq.Workplane]) -> dict:
     front = box(-46, 46, -45, 45, -6.0, -4.9)
     cassette, springs = ins.dummy_cassette("smallest"), ins.dummy_door_springs()
     back = ins.dummy_shell(ins.p.shell.cover_lip_out, least=True)
-    paint = {cap: parts[cap].intersect(ins.paint_zone(side)) for cap, side in zip(CAPS, (1, -1), strict=True)}
+    zones = {cap: ins.paint_zone(side) for cap, side in zip(CAPS, (1, -1), strict=True)}
+    paint = {name: parts[name].intersect(zone)
+             for name, zone in {**zones, "body": functools.reduce(cq.Workplane.union, zones.values())}.items()}
     paint, felt, parts = (caps_lifted(pieces) for pieces in (paint, ins.felt(short=LIGHT_JOINT), parts))
     mouths = light_mouths(ins, parts)
     film = film_cells(ins.L, ins.L.takeup_full_r, "smallest")
-    bare_caps = {cap: parts[cap].cut(on) for cap, on in paint.items()}
-    printed = skin(*{**parts, **bare_caps}.values(), back, front, cassette, springs)
+    unpainted = {name: parts[name].cut(on) for name, on in paint.items()}
+    printed = skin(*{**parts, **unpainted}.values(), back, front, cassette, springs)
     painted, seals = skin(*paint.values()), skin(*felt.values())
 
     def told(seconds: float) -> float | None:

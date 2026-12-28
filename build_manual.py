@@ -822,12 +822,13 @@ def brush(leaf: Leaf, x: float, y: float) -> None:
 
 
 def felt_page(kit: Kit, n: int) -> Leaf:
-    """The light seals. First the caps' edges get their paint. Then there is a
-    picture for every line of the cutting list, in the order in which the
-    pieces go on, with their size and how often it is to be done; what goes on
-    at both ends is shown at the take-up's. The strip at the rear goes over
-    body and cap in one piece and is cut once, along the cap: from then on the
-    cap takes its own piece along."""
+    """The light seals. First the caps' edges get their paint, and so do the
+    steps in the body that they lie on. Then there is a picture for every line
+    of the cutting list, in the order in which the pieces go on, with their
+    size and how often it is to be done; what goes on at both ends is shown at
+    the take-up's. The strip at the rear goes over body and cap in one piece
+    and is cut once, along the cap: from then on the cap takes its own piece
+    along."""
     leaf = Leaf()
     step_number(leaf, n)
     ins, L, m, strips = kit.ins, kit.ins.L, kit.ins.p.mech, kit.ins.felt_strips()
@@ -863,14 +864,22 @@ def felt_page(kit: Kit, n: int) -> Leaf:
 
     end, caps, up = kit.without("cap_cassette", "cap_takeup"), ["cap_cassette", "cap_takeup"], (0.0, 0.0, 16.0)
     x, top, y_mid, half = L.seal_x, L.rear_z, sum(L.seal_y) / 2, m.seal_wide_w / 2
-    # the paint: a cap lies on its rear face, as it was printed
-    lid, rim = kit.assembly.parts["cap_cassette"], ins.paint_zone(+1)
-    edge, z0 = lid.val().BoundingBox(), rim.val().BoundingBox().zmin
-    shot = shown(0, [Piece(mesh(lid.cut(rim)), COLOURS["cap_cassette"]), Piece(mesh(lid.intersect(rim)), INK)],
-                 View((0.75, -0.6, -0.6), up=(0, 0, -1)), margin=8.0)
-    brush(leaf, *shot.on_page((edge.xmax - m.cap_step / 2, edge.ymin + 14, z0 + m.cap_step / 2)))
+    # the paint: on a cap, which lies on its rear face as it was printed, and below it in the body, where that cap goes
+    leaf.panel(boxes[0])
+    small_number(leaf, boxes[0], 1)
+    rim, (x0, y0, x1, y1) = ins.paint_zone(+1), boxes[0]
+    between = y0 + 35                                       # mm on the page: the cap above it, the body below
+    lid = kit.assembly.parts["cap_cassette"]
+    opening = kit.assembly.parts["body"].intersect(box(36, 90, -90, 90, -90, 90))
+    for name, part, view, at in (
+            ("cap_cassette", lid, View((0.75, -0.6, -0.6), up=(0, 0, -1)), (x0 + 10, between, x1 - 17, y1 - 2)),
+            ("body", opening, View((-0.3, -0.35, 1.0)), (x0 + 2, y0 + 7, x1 - 6, between))):
+        shot = leaf.picture([kit.paint(name, mesh(part.cut(rim))), Piece(mesh(part.intersect(rim)), INK)], view, at,
+                            PANEL, margin=0.5)
+    edge = rim.val().BoundingBox()                          # the brush is at the last one: the body
+    brush(leaf, *shot.on_page((edge.xmax - m.cap_step / 2, y_mid, edge.zmin + m.cap_step / 2)))
     times(0, len(caps))
-    words(0, "edge and step\nmatt black")
+    words(0, "edges and steps matt black")
     # the pads, on the inner side of the end plates
     pads, rear, sides_gears, sides_slide, front_gears, front_slide = strips
     away, forward = 17.0, (0.0, 0.0, -14.0)
